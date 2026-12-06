@@ -1,0 +1,228 @@
+settle 8 120
+mark region
+input rdrag 150 450 550 150
+wait 2
+input click 600 421
+wait 3
+input click 748 339
+settle 12 240
+mark cityload
+input click 435 285
+wait 3
+input click 435 285
+wait 3
+input click 692 285
+wait 3
+input click 541 195
+wait 4
+input click 525 401
+wait 2
+input click 525 408
+settle 6 60
+mark tutorialexit
+input click 148 557
+settle 10 60
+input click 525 405
+wait 2
+input click 107 557
+wait 2
+input click 525 405
+wait 2
+input click 525 401
+wait 2
+input click 130 444
+settle 5 30
+mark mayor-mode
+input click 44 121
+wait 2
+input click 101 44
+wait 2
+input click 176 40
+wait 2
+input drag 430 100 720 100
+settle 6 40
+input drag 560 75 560 225
+settle 6 40
+mark road
+input key 0x1B
+wait 1
+input click 44 121
+wait 2
+input click 101 94
+wait 2
+input click 176 40
+wait 2
+input drag 430 130 720 130
+settle 6 40
+mark transport-2
+input key 0x1B
+wait 1
+input click 44 121
+wait 2
+input click 101 144
+wait 2
+input click 176 40
+wait 2
+input drag 430 160 720 160
+settle 6 40
+mark transport-3
+input key 0x1B
+wait 1
+input click 44 121
+wait 2
+input click 101 194
+wait 2
+input click 176 40
+wait 2
+input drag 430 190 720 190
+settle 6 40
+mark transport-4
+input key 0x1B
+wait 1
+input click 44 71
+wait 2
+input click 101 44
+wait 2
+input click 176 40
+wait 2
+input drag 450 105 520 125
+settle 6 40
+mark zone-residential
+input key 0x1B
+wait 1
+input click 44 71
+wait 2
+input click 101 94
+wait 2
+input click 176 40
+wait 2
+input drag 540 105 610 125
+settle 6 40
+mark zone-commercial
+input key 0x1B
+wait 1
+input click 44 71
+wait 2
+input click 101 144
+wait 2
+input click 176 40
+wait 2
+input drag 630 105 700 125
+settle 6 40
+mark zone-industrial
+input key 0x1B
+wait 1
+input click 44 171
+wait 2
+input click 101 44
+wait 2
+input click 176 40
+wait 2
+input click 470 210
+settle 6 40
+mark utilities-1
+input key 0x1B
+wait 1
+input click 44 171
+wait 2
+input click 101 94
+wait 2
+input click 176 40
+wait 2
+input click 540 210
+settle 6 40
+mark utilities-2
+input key 0x1B
+wait 1
+input click 44 171
+wait 2
+input click 101 144
+wait 2
+input click 176 40
+wait 2
+input click 610 210
+settle 6 40
+mark utilities-3
+input key 0x1B
+wait 1
+input click 44 221
+wait 2
+input click 101 44
+wait 2
+input click 176 40
+wait 2
+input click 680 210
+settle 6 40
+mark civic-1
+input key 0x1B
+wait 1
+input click 44 221
+wait 2
+input click 101 94
+wait 2
+input click 176 40
+wait 2
+input click 470 70
+settle 6 40
+mark civic-2
+input key 0x1B
+wait 1
+input click 44 221
+wait 2
+input click 101 144
+wait 2
+input click 176 40
+wait 2
+input click 540 70
+settle 6 40
+mark civic-3
+input key 0x1B
+wait 1
+input click 44 221
+wait 2
+input click 101 194
+wait 2
+input click 176 40
+wait 2
+input click 610 70
+settle 6 40
+mark civic-4
+input key 0x1B
+wait 1
+input click 36 275
+wait 2
+input drag 640 130 700 130
+settle 6 40
+mark bulldoze
+input key 0x1B
+wait 1
+input click 36 325
+wait 2
+input click 101 44
+wait 2
+input click 600 150
+settle 6 40
+mark menu-325
+input key 0x1B
+wait 1
+input click 36 375
+wait 2
+input click 101 44
+wait 2
+input click 600 180
+settle 6 40
+mark menu-375
+input key 0x1B
+wait 1
+input click 260 427
+settle 5 30
+input click 644 451
+settle 5 30
+input click 260 427
+wait 2
+mark data-views
+shot /run/media/eldritich/20TB_Gamingdrive/Development/Open City Builder/scratch/s123/marks20-placed.png
+input click 148 557
+settle 20 90
+mark grow
+end
