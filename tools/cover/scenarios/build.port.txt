@@ -1,0 +1,22 @@
+wait-region 3000
+open-city Big City Tutorial
+wait-city 6000
+tutorialend
+wait 1000
+netline 0 89 74 89 80
+netline 0 60 93 60 99
+netline 0 113 63 113 120
+netline 1 28 81 78 81
+zonerect 1 86 78 88 80
+zonerect 5 56 93 59 99
+zonerect 1 30 87 44 107
+demolish 113 70 113 75
+placelot b:1f470000 5 5 -1 120 120
+placelot b:1f4b0000 5 5 -1 120 120
+placelot b:03680000 5 5 -1 120 120
+simspeed 3
+simdays 150
+constructions
+savecity
+wait 3000
+quit

@@ -5,14 +5,18 @@
 # its caller's row. Read a row by finding the callee in the port caller's file, then the host method behind the call.
 #   python3 -I tools/names/port_frontier.py [EXE HITS...]
 # EXE is the coverage build (native/scripts/build_linux_game.sh cover), HITS its SC4_FUNC_COVERAGE files; the defaults are
-# the two runs of 2026-12-01. Rebuild and rerun them when the source has moved on: the hits are addresses in that EXE.
-# Writes re/names/port-frontier.tsv. Many rows are one retail event the port's run did not have (a building going up).
-import collections, os, subprocess, sys
+# the two runs of 2026-12-06 (tools/cover/scenarios/city.port.txt and build.port.txt, each run with SC4_FUNC_COVERAGE set). Rebuild and rerun them when the source has moved on: the hits are addresses in that EXE.
+# Writes re/names/port-frontier.tsv; its last column says whether the caller's file calls the callee's method by name
+# ('no call': a host method stands between, the port inlined the logic, or the call is missing: read these first). Many rows are one retail event the port's run did not have (a building going up).
+import collections, os, re, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import winlib as W
 import port_vtables as PV
 exe = sys.argv[1] if len(sys.argv) > 1 else os.path.join(W.ROOT, 'native', 'build', 'sc4_game_linux_cover')
-hits = sys.argv[2:] or [os.path.join(W.ROOT, 'scratch/s19/out/s119', n) for n in ('port-hits.txt', 'port-hits-tools.txt')]
+hits = sys.argv[2:] or [os.path.join(W.ROOT, 'scratch/s19/out/s125', n) for n in ('port-hits-city.txt', 'port-hits-build.txt')]
+for h in hits:
+    if os.path.getmtime(h) < os.path.getmtime(exe):
+        sys.exit('%s is older than %s: the hits are addresses in the build that wrote them, run the scenarios again' % (h, exe))
 out = subprocess.run(['nm', '-C', '--defined-only', exe], capture_output=True, text=True, check=True).stdout
 by_addr = {}
 for line in out.splitlines():
@@ -41,6 +45,17 @@ def state(a):
     if not any(n in symbols for n, _, _ in names):
         return 'inlined'
     return 'skipped'
+_text = {}
+def calls(path, name):
+    """'call' when the caller's file names the callee's method before a '(', else 'no call' (a host method stands between,
+    the port inlined the logic, or the call is missing)"""
+    if path not in _text:
+        try:
+            _text[path] = open(os.path.join(W.ROOT, path), encoding='utf-8', errors='replace').read()
+        except OSError:
+            _text[path] = ''
+    method = name.rsplit('::', 1)[-1]
+    return 'call' if re.search(r'\b%s\s*\(' % re.escape(method), _text[path]) else 'no call'
 rows = []
 cnt = collections.Counter()
 for a, stage in sorted(retail.items()):
@@ -62,12 +77,12 @@ for a, stage in sorted(retail.items()):
         c = next(c for c in cs if sts[c] == best)
         n, f, line = by_win[a][0]
         cn, cf, cl = by_win[c][0]
-        rows.append((cn, c, best, n, a, stage, '%s:%d' % (f, line), '%s:%d' % (cf, cl)))
+        rows.append((cn, c, best, n, a, stage, '%s:%d' % (f, line), '%s:%d' % (cf, cl), calls(cf, n)))
 for k, v in cnt.most_common():
     print('%5d %s' % (v, k))
 rows.sort()
 with open(os.path.join(W.N, 'port-frontier.tsv'), 'w') as f:
-    f.write('caller (port)\tcaller win\tcaller state\tskipped callee\twin\tretail stage\tcallee def\tcaller def\n')
+    f.write('caller (port)\tcaller win\tcaller state\tskipped callee\twin\tretail stage\tcallee def\tcaller def\tin the caller\'s file\n')
     for r in rows:
         f.write('\t'.join(r) + '\n')
 print(len(rows), 'frontier rows -> re/names/port-frontier.tsv')
