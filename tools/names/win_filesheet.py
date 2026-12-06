@@ -54,6 +54,10 @@ def batch(skip):
     """several small files in one sheet: files in list order until ROWS rows are on it"""
     led, port_of, by_file, seen = world()
     taken = {c[5].split(' ', 1)[0] for c in led.values() if c[5]}
+    if os.environ.get('FILE_RAN'):          # only the functions a retail run reached
+        ran = {W.a8(c[0]) for c in W.rows(os.path.join(W.N, 'win-cover.tsv'))}
+        by_file = {f: {a for a in rows if a in ran} for f, rows in by_file.items()}
+        by_file = {f: rows for f, rows in by_file.items() if rows}
     order = sorted(by_file, key=lambda k: (-len(by_file[k]), k))[skip:]
     w = packet.World()
     pops = W.pops()
@@ -66,11 +70,12 @@ def batch(skip):
                  if pf.rsplit('.', 1)[0] == stem and not win and '%s:%d' % (pf, line) not in taken]
         ports = [p for p in ports if not (p[0].split(':')[0].endswith('.h') and len(C.port_body(p[0])) == 1)][:int(os.environ.get('FILE_PORTS', '30'))]
         out.append('## %s' % f.replace('native/src/', ''))
+        line = []
         for loc, name in ports:
             pn += 1
-            body = C.port_body(loc)
             ports_key.append('P%03d\t%s %s' % (pn, loc, name))
-            out.append('P%03d :%s %s' % (pn, loc.rsplit(':', 1)[1], (body[0].strip() if body else name)[:120]))
+            line.append('P%03d %s:%s' % (pn, name.split('::')[-1] if name.count('::') == 1 else name, loc.rsplit(':', 1)[1]))
+        out.append(' | '.join(line))
         out.append('')
         for a in sorted(by_file[f]):
             n += 1
