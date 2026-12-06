@@ -37,6 +37,10 @@ def nxt(n):
             port_of[a] = c[5]
     w = packet.World()
     tabs, names = W.tables(), W.names()
+    pairs = {}
+    for c in W.rows(os.path.join(W.N, 'win-pair.tsv')):
+        if len(c) >= 3:
+            pairs[c[0]] = ['%s (%s)' % (c[i].replace('native/src/', ''), c[i + 1]) for i in range(1, len(c) - 1, 2)][:3]
     def caller_of(a):
         m = re.match(r'called at run time from ([0-9a-f]{8})', led[a][3])
         cs = ([m.group(1)] if m else []) + sorted(w.S.callers_of.get(a, ()))
@@ -89,6 +93,8 @@ def nxt(n):
                 hints.append('%s holds %s' % (t, ', '.join(dict.fromkeys(W.plain(x)[:60] for x in named[:3]))))
         if hints:
             out.append('class tables stored: ' + '; '.join(hints[:3]))
+        if a in pairs:
+            out.append('ranker: ' + ' | '.join(pairs[a]))
         out.extend(C.cap(text, HEAD))
         out.append('')
     open(os.path.join(DIR, 'sheet.md'), 'w').write('\n'.join(out) + '\n')
