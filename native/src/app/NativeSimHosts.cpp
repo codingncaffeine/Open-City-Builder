@@ -374,6 +374,17 @@ public:
         return true;
     }
 
+    // A city record's plant reference: the adapter of the occupant behind it.
+    IPollutionOccupant* Occupant(cIGZUnknown* object) override {
+        void* raw = nullptr;
+        if (!object || !object->QueryInterface(kGZIID_cISC4Occupant, &raw) || !raw) return nullptr;
+        auto* occupant = static_cast<cISC4Occupant*>(raw);
+        occupant->Release();
+        auto& adapter = occupants_[occupant];
+        if (!adapter) adapter = std::make_unique<PollutionOccupant>(occupant);
+        return adapter.get();
+    }
+
     // the adapter the simulator lists for `occupant` (the query tool's rows), null when the simulator never saw it
     IPollutionOccupant* Adapter(cISC4Occupant* occupant) {
         auto it = occupants_.find(occupant);

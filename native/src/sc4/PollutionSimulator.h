@@ -176,6 +176,9 @@ public:
     // line 10 it is added to (removed from) the budget; any line stores its cost in the int64 property 0x2a58d350.
     virtual void BookSanitationBuilding(cISCPropertyHolder* holder, bool added) { (void)holder; (void)added; }
     virtual bool OccupantFootprint(void* occupant, PollutionOccupantFootprint& out) = 0;    // false: not a city occupant
+    // A city record's plant reference as the lists keep it (Windows 0x005db3c0 reads each list's cISC4Occupant references
+    // straight into the list); null when the object is not a city occupant.
+    virtual IPollutionOccupant* Occupant(cIGZUnknown* /*object*/) { return nullptr; }
     // cSC4PowerSimulator::IsOccupantPowered (i386 vslot 0x7c): GetCurrentOccupantEfficiency asks SL::spPowerSim, GetCurrentCapacity
     // the power simulator it keeps at +0x34; both pass the occupant.
     virtual bool OccupantPowered(IPollutionOccupant* occupant) = 0;
@@ -328,6 +331,7 @@ public:
     std::list<IPollutionOccupant*>& WasteToEnergyList() { return wasteToEnergy_; }
     std::list<IPollutionOccupant*>& RecyclingList() { return recyclingCenters_; }
     static bool AddOrRemoveOccupant(std::list<IPollutionOccupant*>& list, IPollutionOccupant* occupant, bool add);
+    void AdoptFileLists();   // the plant references of a city record become the live lists
     int GetWaterTreatmentPlantCount() const { return static_cast<int>(waterTreatment_.size()); }
     int GetWasteToEnergyBuildingCount() const { return static_cast<int>(wasteToEnergy_.size()); }
     int GetRecyclingCenterCount() const { return static_cast<int>(recyclingCenters_.size()); }
@@ -381,8 +385,6 @@ private:
     std::uint32_t refCount_ = 0;                                        // +0x24
     PollutionTunables tunables_;
     SimGridPtr<std::int16_t> valueGrids_[4];          // +0x78
-    // what a city file carries that the port does not model (written back as read)
-    bool fromCityFile_ = false;
     bool loaded_ = false;                             // this[0x11]: Read filled the state, Init keeps it
     bool running_ = false;                            // this[0x10]: agents and notifications registered
     bool effectsShown_ = true;                        // this[0x21c]: the surface view is shown (PreViewLevelChange level 1)
@@ -390,7 +392,8 @@ private:
     std::int64_t file2d0_ = 0, sanitationCost_ = 0, producedThisMonth_ = 0, importedThisMonth_ = 0;
     RandomIterator walk_;
     cRetainedReference fileWaterGrid_;
-    cRetainedReferences fileLists_[4];
+    cRetainedReferences fileLists_[4];                // a city record's plant references until Init adopts them
+    cRetainedReferences adopted_;                     // the references of the adopted plants, held until the plant is removed
     SimGridPtr<std::int16_t> sourceGrids_[4];         // +0x98
     cSC4ResponseCurve propRequestCurve_, garbageTransportCapacity_, ageCurve_, efficiencyCurve_, fundingEfficiencyCurve_;
     std::list<IPollutionOccupant*> waterTreatment_, incinerators_, wasteToEnergy_, recyclingCenters_;

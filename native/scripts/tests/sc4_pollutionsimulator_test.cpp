@@ -96,6 +96,7 @@ std::vector<std::uint8_t> WithoutObjectIds(std::vector<std::uint8_t> bytes) {
     }
     return bytes;
 }
+using TestOccupant = Occupant;
 class Host final : public IPollutionHost {
 public:
     bool poweredOccupants = true;
@@ -133,6 +134,14 @@ public:
     void BookSanitationBuilding(cISCPropertyHolder* holder, bool added) override { booked.push_back({holder, added}); }
     int dealRefreshes = 0;
     void RefreshNeighborDeals() override { ++dealRefreshes; }
+    // A record's plant reference: with nameObjects the host names every object (as the one adapter `named`).
+    bool nameObjects = false;
+    TestOccupant named;
+    IPollutionOccupant* Occupant(cIGZUnknown* object) override {
+        if (!nameObjects) return nullptr;
+        named.object = object;
+        return &named;
+    }
 };
 }  // namespace
 
@@ -464,11 +473,49 @@ int main() {
         bool nullDepartment = true;
         for (std::size_t i = first.size() - 4; i < first.size(); ++i) nullDepartment = nullDepartment && first[i] == 0;
         CHECK(nullDepartment);
+        // Init adopts the record's plant references the host can name: the incinerator is a live plant again, and the record is
+        // saved unchanged.
+        Host h4;
+        h4.nameObjects = true;
+        cSC4PollutionSimulator adopted(&h4);
+        if (cSC4DBSegment* seg = OpenSegment(path, false)) {
+            CHECK(seg->LoadClassObjects(0x41));
+            cISC4DBSegmentIStream* is = nullptr;
+            CHECK(seg->OpenIStream(key, &is));
+            CHECK(adopted.Read(*is));
+            seg->CloseIStream(is);
+            is->Release();
+            seg->Close();
+            seg->Release();
+        }
+        CHECK(adopted.GetIncineratorCount() == 0);
+        CHECK(adopted.Init());
+        CHECK(adopted.GetIncineratorCount() == 1 && adopted.GetWaterTreatmentPlantCount() == 0);
+        CHECK(adopted.IncineratorList().size() == 1 && adopted.IncineratorList().front() == &h4.named);
+        CHECK(adopted.Init() && adopted.GetIncineratorCount() == 1);            // a second Init adds nothing
+        unlink(again.c_str());
+        if (cSC4DBSegment* seg = OpenSegment(again, true)) {
+            cISC4DBSegmentOStream* os = nullptr;
+            CHECK(seg->OpenOStream(key, &os, true));
+            CHECK(adopted.Write(*os));
+            CHECK(seg->CloseOStream(os));
+            os->Release();
+            seg->Close();
+            seg->Release();
+        }
+        std::vector<std::uint8_t> third;
+        if (cSC4DBSegment* seg = OpenSegment(again, false)) {
+            third = RecordBytes(seg, key);
+            seg->Close();
+            seg->Release();
+        }
+        CHECK(WithoutObjectIds(third) == WithoutObjectIds(first));
         unlink(path.c_str());
         unlink(again.c_str());
         SetSerializableFactory(nullptr);
         fresh.Shutdown();
         back.Shutdown();
+        adopted.Shutdown();
         plantObject->Release();
     }
     std::printf(failures ? "FAILED\n" : "sc4_pollutionsimulator: all passed\n");

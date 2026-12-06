@@ -5,6 +5,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <ctime>
 
 #include "rz/cRZRandomSuper.h"
@@ -77,9 +79,8 @@ std::uint32_t cSC4PollutionSimulator::Release() {
 bool cSC4PollutionSimulator::Write(cIGZOStream& stream) const { return WriteCityRecord(stream); }
 
 // Read mirrors Write: a city-file stream reads the original's record (ReadCityRecord), any other stream the reduced one.
-// 0x100096588: the record of a city file. The eight grids are kept; the four building lists are object references (consumed: the port
-// finds the buildings through the occupant manager); the counters, totals and flags are kept under their original offsets. A stream that is
-// not a city-file segment stream (the unit tests) carries the port's own reduced record, read below.
+// 0x100096588: the record of a city file. The eight grids are kept; the four building lists are object references, kept until Init
+// adopts them into the live lists (AdoptFileLists); the counters, totals and flags are kept under their original offsets.
 bool cSC4PollutionSimulator::ReadCityRecord(cIGZIStream& stream) {
     std::uint16_t version = 0;
     stream.GetUint16(version);
@@ -96,7 +97,6 @@ bool cSC4PollutionSimulator::ReadCityRecord(cIGZIStream& stream) {
     std::int64_t s64 = 0;
     double f64 = 0.0;
     std::uint8_t u8 = 0;
-    fromCityFile_ = true;
     loaded_ = true;
     stream.GetUint32(cellX_);                                // +0xb8
     stream.GetUint32(cellZ_);                                // +0xbc
@@ -166,29 +166,27 @@ bool cSC4PollutionSimulator::ReadCityRecord(cIGZIStream& stream) {
     return !stream.GetError();
 }
 
-// The city-file record, as ReadCityRecord reads it (i386 0x0006e8c8, version 4). A city that came from a file writes its building lists
-// and its department reference back as the file had them. A city that did not writes its own building lists (water treatment,
-// incinerators, waste to energy, recycling: the occupants the host hands out as objects; the others are left out) and a null department
-// (the port keeps the sanitation department outside this class; the original's Init answers a null one with a new department).
+// The city-file record, as ReadCityRecord reads it (i386 0x0006e8c8, version 4). The building lists (water treatment, incinerators,
+// waste to energy, recycling) are written as the occupants the host hands out as objects (the others are left out), after any
+// reference of a read record that Init could not adopt. A city that came from a file writes its department reference back as the
+// file had it; one that did not writes a null department (the port keeps the sanitation department outside this class; the
+// original's Init answers a null one with a new department).
 bool cSC4PollutionSimulator::WriteCityRecord(cIGZOStream& stream) const {
     stream.SetUint16(4);
     for (auto& grid : valueGrids_) SC4WriteGZSerializable(stream, static_cast<cISC4SimGridBase*>(grid.get()));
     for (auto& grid : sourceGrids_) SC4WriteGZSerializable(stream, static_cast<cISC4SimGridBase*>(grid.get()));
     stream.SetUint32(cellX_);                                // +0xb8
     stream.SetUint32(cellZ_);                                // +0xbc
-    if (fromCityFile_) {
-        for (const auto& kept : fileLists_) {                 // +0xc0 / +0xd8 / +0xf0 / +0x108
-            stream.SetUint32(std::uint32_t(kept.size()));
-            for (const cRetainedReference& occupant : kept) occupant.Write(stream);
-        }
-    } else {
-        for (const std::list<IPollutionOccupant*>* list : {&waterTreatment_, &incinerators_, &wasteToEnergy_, &recyclingCenters_}) {
-            std::vector<cIGZUnknown*> objects;
-            for (IPollutionOccupant* occupant : *list)
-                if (cIGZUnknown* object = occupant ? occupant->Object() : nullptr) objects.push_back(object);
-            stream.SetUint32(std::uint32_t(objects.size()));
-            for (cIGZUnknown* object : objects) SC4WriteGZSerializable(stream, object);
-        }
+    // +0xc0 / +0xd8 / +0xf0 / +0x108: each list is the references Init could not adopt (as read), then the live plants
+    std::size_t index = 0;
+    for (const std::list<IPollutionOccupant*>* list : {&waterTreatment_, &incinerators_, &wasteToEnergy_, &recyclingCenters_}) {
+        const cRetainedReferences& kept = fileLists_[index++];
+        std::vector<cIGZUnknown*> objects;
+        for (IPollutionOccupant* occupant : *list)
+            if (cIGZUnknown* object = occupant ? occupant->Object() : nullptr) objects.push_back(object);
+        stream.SetUint32(std::uint32_t(kept.size() + objects.size()));
+        for (const cRetainedReference& occupant : kept) occupant.Write(stream);
+        for (cIGZUnknown* object : objects) SC4WriteGZSerializable(stream, object);
     }
     stream.SetUint32(recyclingCenterCountSnapshot);           // +0x208
     stream.SetSint32(averageAir_);                            // +0x20c
@@ -429,6 +427,30 @@ int cSC4PollutionSimulator::GetRequestedShare(int x0, int z0, int x1, int z1) co
     const std::uint32_t area = static_cast<std::uint32_t>(((z1 + 1) - z0) * ((x1 + 1) - x0));
     const float average = static_cast<float>(static_cast<std::uint64_t>(total) / area) * (1.0f / 32767.0f);   // Windows 0x006e3c49 multiplies
     return RoundToEven(propRequestCurve_.GetOutputValue(average));
+}
+
+// Windows 0x006e5270 reads the four plant lists of a city record straight into the live lists (0x005db3c0, one cISC4Occupant
+// reference per plant). The port reads them as references and adopts them here, once the host can name the occupants (Init);
+// a reference the host cannot name stays as read and is written back.
+void cSC4PollutionSimulator::AdoptFileLists() {
+    std::list<IPollutionOccupant*>* const lists[4] = {&waterTreatment_, &incinerators_, &wasteToEnergy_, &recyclingCenters_};
+    const std::size_t references = fileLists_[0].size() + fileLists_[1].size() + fileLists_[2].size() + fileLists_[3].size();
+    for (std::size_t i = 0; i < 4; ++i) {
+        cRetainedReferences left;
+        for (cRetainedReference& ref : fileLists_[i]) {
+            IPollutionOccupant* occupant = ref.get() ? host_->Occupant(ref.get()) : nullptr;
+            if (!occupant) {
+                left.push_back(ref);
+                continue;
+            }
+            if (std::find(lists[i]->begin(), lists[i]->end(), occupant) == lists[i]->end()) lists[i]->push_back(occupant);
+            adopted_.push_back(ref);   // the read's reference, as the original's list holds it
+        }
+        fileLists_[i].swap(left);
+    }
+    if (std::getenv("SC4_POLLUTIONDEBUG"))
+        std::fprintf(stderr, "pollution: %zu plant references read; plants now %zu water treatment, %zu incinerators, %zu waste to energy, %zu recycling\n",
+                     references, waterTreatment_.size(), incinerators_.size(), wasteToEnergy_.size(), recyclingCenters_.size());
 }
 
 bool cSC4PollutionSimulator::AddOrRemoveOccupant(std::list<IPollutionOccupant*>& list, IPollutionOccupant* occupant,
@@ -997,6 +1019,7 @@ bool cSC4PollutionSimulator::Init() {
         dirtyRadiation = dirtyAir = dirtyWater = dirtyGarbage = false;
         host_->AddPropRequester(this);   // spPropDeveloper vslot 0x14 (this + 8)
     }
+    AdoptFileLists();
     if (!running_) {
         running_ = true;
         ReadSimulatorTunableValues(host_->SimulatorExemplar());
@@ -1360,6 +1383,13 @@ void cSC4PollutionSimulator::DoOccupantChanged(void* occupant, bool added) {
     }
     IPollutionOccupant* plant = footprint.occupant;
     if (!plant) return;
+    cRetainedReferences released;   // a removed plant's adopted reference: dropped when this function is done with the plant
+    if (!added) {
+        cIGZUnknown* const object = plant->Object();
+        const auto first = std::stable_partition(adopted_.begin(), adopted_.end(), [object](const cRetainedReference& r) { return r.get() != object; });
+        released.assign(first, adopted_.end());
+        adopted_.erase(first, adopted_.end());
+    }
     const auto startEmpty = [&](std::uint32_t usedProperty, std::uint32_t savedProperty) {
         cSCPropertyHelp::SetPropertyValue(holder, usedProperty, std::uint32_t{0});
         cSCPropertyHelp::SetPropertyValue(holder, savedProperty, std::uint32_t{0});
