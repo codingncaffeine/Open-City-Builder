@@ -17,10 +17,10 @@ public:
     int GetVolume() const { return currentVolume_; }          // @ 0x1003baa0a
     // @ 0x1003baa14: moves the current position/volume at most speed * seconds towards the targets.
     void Update(float seconds);
-    // @ 0x1003baaec: speeds in units per second (stored per millisecond, /1000 as in the original).
+    // @ 0x1003baaec: speeds in units per second (stored per millisecond: times 0.001, as the Windows build does).
     void SetDelta(float positionSpeed, float volumeSpeed) {
-        positionStep_ = positionSpeed / 1000.0f;
-        volumeStep_ = volumeSpeed / 1000.0f;
+        positionStep_ = positionSpeed * 0.001f;
+        volumeStep_ = volumeSpeed * 0.001f;
     }
 
 private:
