@@ -50,6 +50,29 @@ def port_body(loc):
 def cap(lines, n):
     return lines if len(lines) <= n + 3 else lines[:n - 5] + ['  ... %d lines ...' % (len(lines) - n)] + lines[-5:]
 
+def hopeless(a, cand):
+    """Pairs that cannot be right by their kind, so they are not shown: a body that stores a class table against a
+    candidate that is neither constructor nor destructor (or the other of the two), and a Release / AddRef candidate
+    for a body that counts nothing."""
+    name = cand.split(' ', 1)[1] if ' ' in cand else cand
+    parts = name.split('::')
+    ctor = len(parts) >= 2 and parts[-1] == parts[-2]
+    dtor = parts[-1].startswith('~')
+    text = W.decompile(a)
+    lines = [l.strip() for l in text.split('\n')]
+    sig = next((l for l in lines if 'FUN_' in l and '(' in l and not l.startswith('/*')), '')
+    body = [l for l in lines[lines.index('{') + 1:] if l and not re.match(r'^[A-Za-z_][\w \*]*\b\w+( \[\d+\])*;$', l)] if '{' in lines else []
+    stores = bool(body) and bool(re.match(r'(\*param_1|param_1\[\d+\]) = &PTR_', body[0]))
+    if stores:
+        if not (ctor or dtor):
+            return True
+        returns_this = sig.startswith('undefined4 *') or sig.startswith('int *')
+        if (ctor and not returns_this and 'param_2' not in sig) or (dtor and returns_this and 'byte param_2' not in sig):
+            return True
+    if parts[-1] in ('Release', 'AddRef') and not re.search(r'\+ -1|- 1|\+ 1', text):
+        return True
+    return False
+
 def nxt(n):
     led = ledger()
     seen = {c[0] for c in W.rows(SEEN, skip=0)} if os.path.exists(SEEN) else set()
@@ -62,7 +85,9 @@ def nxt(n):
     rows.sort(reverse=True)
     best, one = set(), []
     for r in rows:              # a port definition is asked about once per batch, for its best-scoring row
-        if r[2] not in best:
+        if len(one) >= n:
+            break
+        if r[2] not in best and not hopeless(r[1], r[2]):
             best.add(r[2])
             one.append(r)
     real = one[:n]
