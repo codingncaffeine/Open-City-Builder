@@ -5,6 +5,9 @@
 # with both bodies side by side, best score first.
 #   python3 -I tools/names/win_confirm.py --next 24     writes re/names/confirm/batch.md (rows C01.., no addresses)
 #   python3 -I tools/names/win_confirm.py --take        reads re/names/confirm/verdicts.tsv: Cnn <TAB> y|n <TAB> evidence
+# A row that is not the candidate but is plain from its own body may be answered in place of n with covered,
+# replaced or compiler and the evidence (an inlined member constructor, a typed setter the port folds into one
+# template, a static-instance accessor); it becomes that answer in win-hand.tsv with no port function.
 # Known rows are mixed in (a reader-paired function shown with the ranker's best candidate, which is its real
 # definition or not); --take scores the answers on them and refuses the batch under 90%. A yes becomes a wired row of
 # re/names/win-hand.tsv; a no is remembered and not asked again. Then win_hand.py and win_ledger.py.
@@ -18,6 +21,7 @@ SEEN = os.path.join(W.N, 'confirm-seen.tsv')
 FLOOR = float(os.environ.get('CONFIRM_FLOOR', '1.0'))
 HEAD = int(os.environ.get('CONFIRM_LINES', '24'))
 READERS = ('win_packet.py', 'win_hand.py')
+OTHER = ('covered', 'replaced', 'compiler')
 
 def ledger():
     out = {}
@@ -56,7 +60,12 @@ def nxt(n):
             lead = float(c[2]) - (float(c[4]) if len(c) > 4 else -9)
             rows.append((float(c[2]) + min(lead, 2.0) + (3.0 if c[0] in ran else 0.0), c[0], c[1]))   # retail-run rows first
     rows.sort(reverse=True)
-    real = rows[:n]
+    best, one = set(), []
+    for r in rows:              # a port definition is asked about once per batch, for its best-scoring row
+        if r[2] not in best:
+            best.add(r[2])
+            one.append(r)
+    real = one[:n]
     rnd = random.Random(len(seen) * 7919 + len(real))
     pool = [a for a, c in led.items() if c[7] in READERS and c[4] == 'wired' and c[5]]
     ctl = rnd.sample(pool, max(3, n // 5))
@@ -109,15 +118,21 @@ def take():
     for k, c in key.items():
         if len(c) > 3 and c[3]:
             n += 1
-            ok += ver[k][1] == c[3]
-            if ver[k][1] != c[3]:
+            said = 'y' if ver[k][1] == 'y' else 'n'
+            ok += said == c[3]
+            if said != c[3]:
                 print('known row %s: said %s, truth %s (%s)' % (k, ver[k][1], c[3], c[2]))
                 wrong_yes += ver[k][1] == 'y'
     print('known rows: %d of %d right, %d wrong yes' % (ok, n, wrong_yes))
     if wrong_yes:           # a wrong yes would write a false pairing; a wrong no only leaves a row open
         sys.exit('a yes on a known wrong pair: nothing taken, read the batch again')
     today = datetime.date.today().isoformat()
-    yes = no = 0
+    yes = no = other = 0
+    for k, v in ver.items():
+        if v[1] in OTHER and not (len(v) > 2 and v[2].strip()):
+            sys.exit('%s: %s needs its evidence' % (k, v[1]))
+        if v[1] not in OTHER and v[1] not in ('y', 'n'):
+            sys.exit('%s: the verdict is y, n, %s' % (k, ', '.join(OTHER)))
     with open(os.path.join(W.N, 'win-hand.tsv'), 'a', encoding='utf-8') as hand, open(SEEN, 'a', encoding='utf-8') as seen:
         for k, c in key.items():
             if len(c) > 3 and c[3]:
@@ -128,9 +143,12 @@ def take():
                 ev = v[2].strip() if len(v) > 2 and v[2].strip() else 'bodies read side by side in the confirm queue'
                 hand.write('%s\twired\t%s\t%s\t%s\n' % (c[1], c[2], ev, today))
                 yes += 1
+            elif v[1] in OTHER:
+                hand.write('%s\t%s\t\t%s\t%s\n' % (c[1], v[1], v[2].strip(), today))
+                other += 1
             else:
                 no += 1
-    print('taken: %d yes (wired rows added to win-hand.tsv), %d no' % (yes, no))
+    print('taken: %d yes (wired rows added to win-hand.tsv), %d answered otherwise, %d no' % (yes, other, no))
 
 if __name__ == '__main__':
     if '--next' in sys.argv:
