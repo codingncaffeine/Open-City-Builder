@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+# Phase 6l, where the port's path leaves retail's: paired functions retail ran and the port never ran (as
+# tools/names/port_cover.py lists them) whose run-time Windows caller is paired with a port function that DID run. That
+# caller holds the branch or the host call that went another way; a callee whose caller never ran either only repeats
+# its caller's row. Read a row by finding the callee in the port caller's file, then the host method behind the call.
+#   python3 -I tools/names/port_frontier.py [EXE HITS...]
+# EXE is the coverage build (native/scripts/build_linux_game.sh cover), HITS its SC4_FUNC_COVERAGE files; the defaults are
+# the two runs of 2026-12-01. Rebuild and rerun them when the source has moved on: the hits are addresses in that EXE.
+# Writes re/names/port-frontier.tsv. Many rows are one retail event the port's run did not have (a building going up).
+import collections, os, subprocess, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import winlib as W
+import port_vtables as PV
+exe = sys.argv[1] if len(sys.argv) > 1 else os.path.join(W.ROOT, 'native', 'build', 'sc4_game_linux_cover')
+hits = sys.argv[2:] or [os.path.join(W.ROOT, 'scratch/s19/out/s119', n) for n in ('port-hits.txt', 'port-hits-tools.txt')]
+out = subprocess.run(['nm', '-C', '--defined-only', exe], capture_output=True, text=True, check=True).stdout
+by_addr = {}
+for line in out.splitlines():
+    p = line.split(' ', 2)
+    if len(p) == 3 and p[1] in 'tTwW':
+        by_addr[int(p[0], 16)] = PV.strip_ns(W.plain(p[2]))
+symbols = set(by_addr.values())
+ran = set()
+for h in hits:
+    for line in open(h):
+        n = by_addr.get(int(line.strip() or '0', 16))
+        if n:
+            ran.add(n)
+retail = {c[0]: c[1] for c in W.rows(os.path.join(W.N, 'win-cover.tsv'))}
+by_win = collections.defaultdict(list)
+for f, line, name, win in W.port_defs():
+    if win:
+        by_win[win].append((PV.strip_ns(name), f, line))
+callers = {c[0]: c[1] for c in W.rows(os.path.join(W.N, 'win-callers.tsv'))}
+def state(a):
+    names = by_win.get(a)
+    if not names:
+        return 'unpaired'
+    if any(n in ran for n, _, _ in names):
+        return 'ran'
+    if not any(n in symbols for n, _, _ in names):
+        return 'inlined'
+    return 'skipped'
+rows = []
+cnt = collections.Counter()
+for a, stage in sorted(retail.items()):
+    if state(a) != 'skipped':
+        continue
+    ret = callers.get(a)
+    if not ret:
+        cnt['no caller captured'] += 1
+        continue
+    cs = [W.owner_of(int(r, 16)) for r in ret.split(',')]
+    cs = [c for c in cs if c]
+    if not cs:
+        cnt['caller not in a function'] += 1
+        continue
+    sts = {c: state(c) for c in cs}
+    best = next((k for k in ('ran', 'inlined', 'skipped', 'unpaired') if k in sts.values()))
+    cnt['caller ' + best] += 1
+    if best in ('ran', 'inlined'):
+        c = next(c for c in cs if sts[c] == best)
+        n, f, line = by_win[a][0]
+        cn, cf, cl = by_win[c][0]
+        rows.append((cn, c, best, n, a, stage, '%s:%d' % (f, line), '%s:%d' % (cf, cl)))
+for k, v in cnt.most_common():
+    print('%5d %s' % (v, k))
+rows.sort()
+with open(os.path.join(W.N, 'port-frontier.tsv'), 'w') as f:
+    f.write('caller (port)\tcaller win\tcaller state\tskipped callee\twin\tretail stage\tcallee def\tcaller def\n')
+    for r in rows:
+        f.write('\t'.join(r) + '\n')
+print(len(rows), 'frontier rows -> re/names/port-frontier.tsv')
