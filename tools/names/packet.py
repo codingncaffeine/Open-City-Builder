@@ -172,7 +172,7 @@ def make_packet(w, pid, addrs, index):
         far = [a for a in w.order if a not in addrs and a not in controls and abs(int(a, 16) - mid) < 0x18000
                and (w.control_truth(a) or ('', ''))[0] in ('wired', 'covered')]
         far.sort(key=lambda a: min(abs(int(a, 16) - lo), abs(int(a, 16) - hi)))
-        for a in far[:6 - len(controls)]:
+        for a in far[:max(0, min(6, minc + libn) - len(controls))]:
             truth[a] = w.control_truth(a)
             controls.append(a)
         span = [a for a in w.order if min(lo - pad, min(int(c, 16) for c in controls) if controls else lo) <= int(a, 16)
