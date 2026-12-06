@@ -75,7 +75,7 @@ def sheet(t):
             out.append('s%-3d ### %s  (%s bytes%s%s)' % (i, rid, w.sizes.get(a, '?'), ', pops %d' % pops[a] if a in pops else '',
                                                         ', also in %d other tables' % (len(S.slots[a]) - 1) if len(S.slots[a]) > 1 else ''))
             text = [l for l in w.decompile(a, {}) if not re.match(r'^  [A-Za-z_][\w \*]*\b\w+( \[\d+\])*;$', l)]
-            out.extend('     ' + l for l in C.cap(text, HEAD)[1:])
+            out.extend('     ' + l for l in C.cap(text, max(HEAD, 6))[1:])
         else:
             out.append('s%-3d %s' % (i, w.label(a, {}) if not (c and c[5]) else c[5].split(' ', 1)[-1] + ' (' + c[4] + ')' if c else w.label(a, {})))
     os.makedirs(DIR, exist_ok=True)
