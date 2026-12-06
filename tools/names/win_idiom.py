@@ -8,6 +8,7 @@
 #   pool      take a block from a per-class free-list pool and count it                -> replaced
 #   table     a function that only stores one class table pointer                      -> compiler
 #   init      a constructor that only stores class tables and constant initial values  -> covered by the port class
+#   com       Release and QueryInterface of a reference-counted class                   -> covered by the port's bases
 #   variant   a typed scalar setter of cRZVariant                                      -> covered by the port's setter macro
 #   python3 -I tools/names/win_idiom.py     writes answers (tool win_idiom.py), then win_ledger.py
 import collections, os, re, sys
@@ -29,6 +30,7 @@ _T = (r'(?:param_1\[(?:0x[0-9a-f]+|\d+)\]|\*param_1|\*\(\w+ \*+\)\(?(?:\(int\))?
       r'|\*puVar\d|\*\(\w+ \*\)puVar\d)')
 _STORE = re.compile(r'%s = %s' % (_T, _C))
 _CALL = re.compile(r'(?:[pui]Var\d = (?:\(\w+ \*+\))?)?(?:thunk_)?FUN_[0-9a-f]{8}\((?:%s)?(?:,%s)*\)' % (_C, _C))
+_F = r'(?:param_1\[(?:0x[0-9a-f]+|\d+)\]|\*\(\w+ \*\)\(param_1 \+ -?(?:0x[0-9a-f]+|\d+)\))'
 
 def only_initializes(s):
     """A constructor that has no control flow and no argument: class table stores, constant field stores and at most
@@ -64,6 +66,11 @@ def kind(a, size):
         return 'covered', '', 'typed scalar setter of the variant (destroys another type, stores the type code and the value): the port generates these from one macro over SetScalar in rz/cRZVariant.h'
     if only_initializes(s):
         return 'covered', '', 'constructor without arguments or branches: stores the class tables and constant initial field values, runs member constructors; the port class declares the same initial state'
+    if size <= 40 and re.fullmatch(r'\{ if \(1 < \(uint\)(%s)\) \{ (\w+) = \1 (?:- 1|\+ -1); \1 = \2; return \2; \} \(\*\*\(code \*\*\)\(\*param_1 \+ (?:0x[0-9a-f]+|\d+)\)\)\(1\);.*\}' % _F, s):
+        return 'covered', '', 'Release of a reference-counted class: decrements the count, deletes the object at the last reference; the port classes get it from their reference-count base'
+    if size <= 140 and 'param_3' in s and re.search(r'if \(param_2 [!=]= -?(?:0x[0-9a-f]+|\d+)\)', s) and '*param_3 = ' in s \
+            and re.search(r'\(\*\*\(code \*\*\)\(\*?[^;]*\+ 4\)\)\(\);', s) and not re.search(r'\b(do|while|for)\b', s) and len(calls) <= 1:
+        return 'covered', '', 'QueryInterface of a class: compares the interface id, stores the adjusted object pointer, adds a reference, else asks the base; the port classes answer interface queries in their own QueryInterface'
     if size <= 8 and re.fullmatch(r'\{ \*param_1 = &PTR_\w+; return; \}', s):
         return 'compiler', '', 'stores one class table pointer and returns (base constructor or destructor step), no source of its own'
     return None
