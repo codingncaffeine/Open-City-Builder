@@ -162,16 +162,29 @@ if '--eval' in sys.argv:
 if not th_rd:
     sys.exit('the bar is not met on the reader-labelled rows: nothing written')
 TH = max(th_rd[0], th_all[0] if th_all else th_rd[0])
+# the bar per number of callers: a function with one caller is far more often a container or copy helper than one
+# with many, so its bar sits lower. Each stratum is held to the same PREC on its own reader-labelled hold-out rows.
+def stratum(a):
+    n = len(callers.get(a, ()))
+    return '0' if n == 0 else '1' if n == 1 else '2-3' if n <= 3 else '4+'
+TH_S = {}
+for st in ('0', '1', '2-3', '4+'):
+    t = threshold([(sc[a], led[a] not in OWN) for a in reader if stratum(a) == st])
+    if t and t[0] < TH:
+        TH_S[st] = t
+        print('  callers %-3s: score >= %.2f takes %d hold-out rows, %d right' % (st, t[0], t[1], t[2]))
 m1 = train([(FV[a][0], FV[a][1], y1[a]) for a in lab])
 pos = [a for a in lab if y1[a] == 1.0]
 m2 = train([(FV[a][0], FV[a][1], 1.0 if led[a] == 'replaced' else 0.0) for a in pos])
 out = []
 for a in opn:
     s = score(m1, *FV[a])
-    if s >= TH:
+    t = TH_S.get(stratum(a))
+    bar, ok, n = (t[0], t[2], t[1]) if t else (TH, th_rd[2], th_rd[1])
+    if s >= bar:
         k = 'replaced' if score(m2, *FV[a]) >= 0.0 else 'compiler'
-        out.append(dict(address=a, answer=k, evidence='library / compiler classifier, score %.2f (bar %.2f: hold-out %d of %d right on reader-labelled rows)' % (
-            s, TH, th_rd[2], th_rd[1])))
+        out.append(dict(address=a, answer=k, evidence='library / compiler classifier, score %.2f (bar %.2f for %s callers: hold-out %d of %d right on reader-labelled rows)' % (
+            s, bar, stratum(a), ok, n)))
 with open(os.path.join(W.N, 'win-lib-scores.tsv'), 'w') as f:        # for the packet sheets: how library-like a row is
     f.write('address\tscore\n')
     for a in lab + opn:
