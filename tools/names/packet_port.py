@@ -98,6 +98,46 @@ def sheet(pid):
             c = ln.split('\t')
             if len(c) > 1 and scores.get(c[1][-8:].lower(), -9) >= float(os.environ.get('SHEET_LIB', '1.5')):
                 lib.add(c[0])
+    # the learned pairing's best candidates (win_pair.py) are printed under each row with their bodies, so the port
+    # side is read in the same pass; rows of every kind get them, library-like rows excepted
+    cands = {}
+    kp = os.path.join(ROOT, 're', 'names', 'packet-keys', pid + '.tsv')
+    key = {c[0]: c[1][-8:].lower() for c in (ln.split('\t') for ln in open(kp).read().split('\n')) if len(c) > 1 and c[0].startswith('R')}
+    if os.environ.get('SHEET_CANDS', '1') != '0':
+        import subprocess
+        r = subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'names', 'win_pair.py'), '--cands'] + sorted(set(key.values())),
+                           capture_output=True, text=True)
+        for ln in r.stdout.split('\n'):
+            c = ln.split('\t')
+            if len(c) >= 4:
+                cands[c[0]] = [(c[i], c[i + 1], float(c[i + 2])) for i in range(1, len(c) - 2, 3)]
+    shown = set()
+    def cand_lines(rid):
+        got = cands.get(key.get(rid, ''), [])
+        floor = float(os.environ.get('SHEET_FLOOR', '1.5'))
+        got = [g for g in got if g[2] >= floor]
+        if rid in lib or not got:
+            return []
+        o = ['candidates (score):']
+        for n, (loc, name, sc) in enumerate(got):
+            f, ln = loc.rsplit(':', 1)
+            o.append('  [%d] %s %s (%.1f)' % (n + 1, loc.replace('native/src/', ''), name, sc))
+            lead = got[0][2] - got[1][2] if len(got) > 1 else 9.0
+            if loc in shown:
+                o[-1] += '  (body above)'
+                continue
+            if n == 0 or (n == 1 and lead < 2.0):
+                shown.add(loc)
+                try:
+                    lines = open(os.path.join(ROOT, f), errors='replace').read().split('\n')
+                except OSError:
+                    continue
+                text = clean(globals()['body'](lines, int(ln)))
+                cap = 14 if n == 0 else 9
+                o.extend('      ' + t.strip()[:150] for t in text[:cap])
+                if len(text) > cap:
+                    o.append('      ... %d more lines' % (len(text) - cap))
+        return o
     cur = ''
     decl = re.compile(r'^  [A-Za-z_][\w \*]*\b\w+( \[\d+\])*;$')
     for line in src:
@@ -109,6 +149,7 @@ def sheet(pid):
                 elif len(body) > head_n + tail_n + 3:
                     body = body[:head_n] + [f'  ... {len(body) - head_n - tail_n} lines ...'] + body[-tail_n:]
                 out.extend(body)
+                out.extend(cand_lines(cur))
                 code = []
             in_code = not in_code
             continue

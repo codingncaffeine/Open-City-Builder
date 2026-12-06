@@ -155,7 +155,10 @@ def make_packet(w, pid, addrs, index):
     pad = 0x600
     span = [a for a in w.order if lo - pad <= int(a, 16) <= hi + pad]
     pool = [a for a in span if a not in addrs and w.control_truth(a) and lo - 0x200 <= int(a, 16) <= hi + 0x200]
-    want = max(4, round(len(addrs) * 0.15))
+    # readers that are agents get at least 4 controls and 2 library ones a packet; the main session, whose reading
+    # has been scored over many packets, sets PACKET_MIN_CONTROLS=2 PACKET_LIB_CONTROLS=1
+    minc, libn = int(os.environ.get('PACKET_MIN_CONTROLS', '4')), int(os.environ.get('PACKET_LIB_CONTROLS', '2'))
+    want = max(minc, round(len(addrs) * (0.15 if minc >= 4 else 0.08)))
     truth = {a: w.control_truth(a) for a in pool}
     handc = [a for a in pool if a in w.hand and truth[a][0] != 'replaced']
     rnd.shuffle(handc)
@@ -163,8 +166,8 @@ def make_packet(w, pid, addrs, index):
     rnd.shuffle(libc)
     rest = [a for a in pool if a not in w.hand and truth[a][0] != 'replaced']
     rnd.shuffle(rest)
-    controls = (handc[:want // 2] + rest)[:want] + libc[:2]
-    if len(controls) < 5:       # a stretch with hardly a known function: the nearest ones outside it, by distance
+    controls = (handc[:want // 2] + rest)[:want] + libc[:libn]
+    if len(controls) < min(5, minc + libn):       # a stretch with hardly a known function: the nearest ones outside it, by distance
         mid = (lo + hi) // 2
         far = [a for a in w.order if a not in addrs and a not in controls and abs(int(a, 16) - mid) < 0x18000
                and (w.control_truth(a) or ('', ''))[0] in ('wired', 'covered')]
