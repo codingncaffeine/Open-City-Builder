@@ -4,6 +4,7 @@
 # yet, and the open Windows functions whose paired callers (or callees) are defined in that file.
 #   python3 -I tools/names/win_filesheet.py --list            port files by the number of such open rows
 #   python3 -I tools/names/win_filesheet.py --next [FILE]     writes re/names/filesheet/sheet.md (rows R01.., port list P01..)
+#   python3 -I tools/names/win_filesheet.py --batch [SKIP]    several small files on one sheet (no known rows)
 #   python3 -I tools/names/win_filesheet.py --take            verdicts.tsv: Rnn <TAB> Pnn | file:line Name | covered | replaced | compiler | n <TAB> evidence
 # Rows already shown are not shown again. Known rows (reader-paired functions of the file) are mixed in.
 import collections, os, random, re, sys
@@ -48,6 +49,47 @@ def listing():
     led, port_of, by_file, seen = world()
     for f, rows in sorted(by_file.items(), key=lambda t: -len(t[1]))[:int(os.environ.get('FILE_LIST', '40'))]:
         print('%3d  %s' % (len(rows), f.replace('native/src/', '')))
+
+def batch(skip):
+    """several small files in one sheet: files in list order until ROWS rows are on it"""
+    led, port_of, by_file, seen = world()
+    taken = {c[5].split(' ', 1)[0] for c in led.values() if c[5]}
+    order = sorted(by_file, key=lambda k: (-len(by_file[k]), k))[skip:]
+    w = packet.World()
+    pops = W.pops()
+    out, key, ports_key, n, pn = ['# File sheet (several files). For each row R: a P of its file, a file:line Name, covered / replaced / compiler, or n.', ''], [], [], 0, 0
+    for f in order:
+        if n >= ROWS:
+            break
+        stem = f.rsplit('.', 1)[0]
+        ports = [('%s:%d' % (pf, line), name) for pf, line, name, win in W.port_defs()
+                 if pf.rsplit('.', 1)[0] == stem and not win and '%s:%d' % (pf, line) not in taken]
+        ports = [p for p in ports if not (p[0].split(':')[0].endswith('.h') and len(C.port_body(p[0])) == 1)][:int(os.environ.get('FILE_PORTS', '30'))]
+        out.append('## %s' % f.replace('native/src/', ''))
+        for loc, name in ports:
+            pn += 1
+            body = C.port_body(loc)
+            ports_key.append('P%03d\t%s %s' % (pn, loc, name))
+            out.append('P%03d :%s %s' % (pn, loc.rsplit(':', 1)[1], (body[0].strip() if body else name)[:120]))
+        out.append('')
+        for a in sorted(by_file[f]):
+            n += 1
+            rid = 'R%02d' % n
+            key.append('%s\t%s\t' % (rid, a))
+            cs = sorted(w.S.callers_of.get(a, ()))
+            out.append('### %s  (%s bytes%s)' % (rid, w.sizes.get(a, '?'), ', pops %d' % pops[a] if a in pops else ''))
+            if cs:
+                out.append('called by: ' + ', '.join(w.label(c, {}) for c in cs[:4]) + (' ... %d more' % (len(cs) - 4) if len(cs) > 4 else ''))
+            text = [l for l in w.decompile(a, {}) if not re.match(r'^  [A-Za-z_][\w \*]*\b\w+( \[\d+\])*;$', l)]
+            out.extend(C.cap(text, max(HEAD, 6)))
+            out.append('')
+    os.makedirs(DIR, exist_ok=True)
+    open(os.path.join(DIR, 'sheet.md'), 'w').write('\n'.join(out) + '\n')
+    open(os.path.join(DIR, 'sheet.key'), 'w').write('\n'.join(key) + '\n')
+    open(os.path.join(DIR, 'ports.key'), 'w').write('\n'.join(ports_key) + '\n')
+    if os.path.exists(os.path.join(DIR, 'verdicts.tsv')):
+        os.remove(os.path.join(DIR, 'verdicts.tsv'))
+    print('%d rows, %d port definitions in re/names/filesheet/sheet.md' % (n, pn))
 
 def nxt(want):
     led, port_of, by_file, seen = world()
@@ -107,6 +149,9 @@ if __name__ == '__main__':
     elif '--next' in sys.argv:
         i = sys.argv.index('--next')
         nxt(sys.argv[i + 1] if len(sys.argv) > i + 1 else None)
+    elif '--batch' in sys.argv:
+        i = sys.argv.index('--batch')
+        batch(int(sys.argv[i + 1]) if len(sys.argv) > i + 1 else 0)
     elif '--take' in sys.argv:
         S.DIR, S.SEEN = DIR, SEEN
         S.take()
