@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-# tools/identity/savediff.py A.sc4 B.sc4 [--ignore TYPE[,TYPE...]] [--names FILE]
+# tools/identity/savediff.py A.sc4 B.sc4 [--ignore TYPE[,TYPE...]] [--names FILE] [--packed]
 # Compares two saved cities record by record (a save is a packed file of records keyed type/group/instance). Prints every
 # record that is in only one file or whose bytes differ, with the first differing offset of the unpacked bytes, and ends
 # with "identical" (exit 0) or "N records differ" (exit 1). The header's dates and the index layout are not compared.
 # --ignore: record types (hex) that are left out; --names: lines "TYPEHEX NAME" used to name the records.
+# --packed: the records are compared as stored (packed records stay packed), so a difference in the packing shows too.
 import struct, sys
 
 DIR = 0xE86B1EEF
@@ -37,7 +38,7 @@ def unpack(data):
     return bytes(out)
 
 
-def load(path):
+def load(path, packed_bytes=False):
     d = open(path, 'rb').read()
     if d[:4] != b'DBPF':
         sys.exit('%s: not a packed file' % path)
@@ -51,13 +52,15 @@ def load(path):
                 packed.add(struct.unpack_from('<III', d, o + j * 16))
             continue
         records[(t, g, i)] = d[o:o + s]
-    return {k: (unpack(v) if k in packed else v) for k, v in records.items()}
+    return {k: (unpack(v) if k in packed and not packed_bytes else v) for k, v in records.items()}
 
 
 
 def main():
     args = sys.argv[1:]
     ignore, names = set(), {}
+    stored = '--packed' in args
+    args = [x for x in args if x != '--packed']
     while len(args) > 2:
         if args[2] == '--ignore':
             ignore |= {int(x, 16) for x in args[3].split(',')}
@@ -66,9 +69,9 @@ def main():
                 p = line.split(None, 1)
                 if len(p) == 2: names[int(p[0], 16)] = p[1].strip()
         else:
-            sys.exit('usage: savediff.py A B [--ignore TYPES] [--names FILE]')
+            sys.exit('usage: savediff.py A B [--ignore TYPES] [--names FILE] [--packed]')
         del args[2:4]
-    a, b = load(args[0]), load(args[1])
+    a, b = load(args[0], stored), load(args[1], stored)
     bad = 0
     for key in sorted(set(a) | set(b)):
         if key[0] in ignore:
