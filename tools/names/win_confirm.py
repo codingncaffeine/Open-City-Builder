@@ -104,16 +104,17 @@ def take():
     missing = [k for k in key if k not in ver]
     if missing:
         sys.exit('no verdict for: ' + ' '.join(missing))
-    ok = n = 0
+    ok = n = wrong_yes = 0
     for k, c in key.items():
         if len(c) > 3 and c[3]:
             n += 1
             ok += ver[k][1] == c[3]
             if ver[k][1] != c[3]:
                 print('known row %s: said %s, truth %s (%s)' % (k, ver[k][1], c[3], c[2]))
-    print('known rows: %d of %d right' % (ok, n))
-    if n and ok / n < 0.9:
-        sys.exit('under 90% on the known rows: nothing taken')
+                wrong_yes += ver[k][1] == 'y'
+    print('known rows: %d of %d right, %d wrong yes' % (ok, n, wrong_yes))
+    if wrong_yes:           # a wrong yes would write a false pairing; a wrong no only leaves a row open
+        sys.exit('a yes on a known wrong pair: nothing taken, read the batch again')
     today = datetime.date.today().isoformat()
     yes = no = 0
     with open(os.path.join(W.N, 'win-hand.tsv'), 'a', encoding='utf-8') as hand, open(SEEN, 'a', encoding='utf-8') as seen:
