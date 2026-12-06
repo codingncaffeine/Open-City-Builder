@@ -7,6 +7,7 @@
 
 #include "app/NativeTutorial.h"
 #include "app/NativeCity.h"
+#include "app/NativeMiniMap.h"
 #include "app/NativeUi.h"
 #include "gz/Buffer.h"
 #include "gz/GZFont.h"
@@ -97,6 +98,30 @@ public:
     }
     cIGZBuffer* WindowBuffer(IWinBuffer* buffer) override { return buffer ? buffer->AsGZBuffer() : nullptr; }
 };
+
+// cSC4LineGraph's segment line (Windows 0x0076b660 -> DrawLineAntialiased 0x00986670 with no clip rectangle): a thickness
+// other than 1 is the buffer's own line; otherwise the line is clipped to the buffer and drawn anti-aliased on its pixels.
+class GraphLineDrawing final : public IGraphLineDrawing {
+public:
+    void DrawLineAntialiased(cIGZBuffer* buffer, int x0, int y0, int x1, int y1, int color,
+                             std::uint32_t thickness) override {
+        if (!buffer) return;
+        if (thickness != 1) {
+            buffer->DrawLine(x0, y0, x1, y1, color, thickness);
+            return;
+        }
+        if (!buffer->Lock(cIGZBuffer::kLockWrite)) return;
+        gz::cGZBufferSurfaceDesc surface;
+        surface.pixels = static_cast<std::uint8_t*>(buffer->GetColorSurfaceBits());
+        surface.pitch = buffer->GetColorSurfaceStride();
+        surface.width = buffer->Width();
+        surface.height = buffer->Height();
+        surface.format = static_cast<std::uint32_t>(buffer->GetColorType().type);
+        surface.bytesPerPixel = buffer->GetBytesPerPixel();
+        DrawLineAntialiasedOnSurface(surface, x0, y0, x1, y1, static_cast<std::uint32_t>(color));
+        buffer->Unlock(cIGZBuffer::kLockWrite);
+    }
+};
 }  // namespace
 
 void InstallGraphsViewHost() {
@@ -104,6 +129,8 @@ void InstallGraphsViewHost() {
     sc4::SetGraphsViewHost(&host);
     static GraphHost graphs;
     gz::SetGraphHost(&graphs);
+    static GraphLineDrawing lines;
+    sc4::SetGraphLineDrawing(&lines);
 }
 
 }  // namespace native

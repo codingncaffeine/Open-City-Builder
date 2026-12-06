@@ -979,9 +979,13 @@ bool cSTETerrainView3D::MarkSelected(const TerrainRect& r, int color, bool on) {
 bool cSTETerrainView3D::MarkSelected(std::pair<int, int> p, int color, bool on) {                            // 0x10074d8ea
     return selection_ ? selection_->MarkSelected(p, color, on) : false;
 }
-bool cSTETerrainView3D::MarkSelected(std::pair<int, int> p, std::uint64_t key, std::uint32_t keyInstance, std::uint8_t a,
-                                     bool b, int color, std::uint8_t c, bool d) {                             // 0x10074d926 / 0x10074d96a
-    return selection_ ? selection_->MarkSelected(p, key, keyInstance, a, b, color, c, d) : false;
+bool cSTETerrainView3D::MarkSelected(std::pair<int, int> cell, const SelectionTextureKey& key, std::uint8_t rotation, bool flip,
+                                     int colorIndex, std::uint8_t alpha, bool clear) {                        // Windows 0x007526c0
+    return selection_ ? selection_->MarkSelected(cell, key, rotation, flip, colorIndex, alpha, clear) : false;
+}
+bool cSTETerrainView3D::MarkSelected(std::pair<int, int> cell, const SelectionTextureKey& key, std::uint8_t rotation, bool flip,
+                                     std::uint32_t rgba, int mode, bool clear) {                              // Windows 0x007526e0
+    return selection_ ? selection_->MarkSelected(cell, key, rotation, flip, rgba, mode, clear) : false;
 }
 
 // ===============================================================================================================

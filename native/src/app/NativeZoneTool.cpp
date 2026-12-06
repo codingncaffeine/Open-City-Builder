@@ -20,10 +20,12 @@
 #include "sc4/ViewInputControlZone.h"
 #include "sc4/ZoneDeveloper.h"
 #include "sc4/cSC4City.h"
+#include "sc4/cSTETerrainView3D.h"
 #include "sc4/cSC4ZoneManager.h"
 #include "sc4/cSTETerrain.h"
 
 namespace native {
+extern sc4::cSTETerrainView3D* g_terrainView;   // app/NativeTerrainView.cpp
 namespace {
 
 // cRZMessage2ZoneChange (i386 ctor 0x00674f36, dtor 0x00674e9a): a standard message that owns the SC4CellRegion in void2 and
@@ -74,20 +76,29 @@ sc4::cISC4OccupantManager* Occupants() {
     return manager;
 }
 
-// The drag preview and the zones already placed are drawn by NativeZoneOverlay.
+// The zone tool's highlights go to the terrain view's selection, as in the GOG Windows build (cSTESelectedTerrainArea,
+// sc4/TerrainSelection.cpp): each dragged cell textured with the zone's texture in combine mode 4 (0x007526e0), a refused
+// area as red cells after a clear (0x00752680 with colour 0), and the selection cleared (0x00751ed0). The zones already
+// placed are still drawn by NativeZoneOverlay.
 class TerrainViewAdapter final : public sc4::IZoneToolTerrainView {
 public:
     bool QueryInterface(std::uint32_t, void**) override { return false; }
     std::uint32_t AddRef() override { return 2; }
     std::uint32_t Release() override { return 2; }
-    void HighlightCell(int x, int z, std::uint32_t color) override { SetDragHighlightCell(x, z, 0x90000000u | (color >> 8)); }   // RRGGBBAA -> 0xAARRGGBB
-    void HighlightRegionError(const sc4::SC4Rect<int>& rect) override { SetDragErrorRect(rect.x0, rect.z0, rect.x1, rect.z1); }
-    void ClearHighlight() override { ClearDragHighlight(); ClearDragError(); }
-    bool SetGridShown(bool shown) override { const bool old = grid_; grid_ = shown; return old; }
-    bool GridShown() override { return grid_; }
-
-private:
-    bool grid_ = false;
+    void HighlightCell(int x, int z, const cGZPersistResourceKey& texture, std::uint32_t color) override {
+        if (g_terrainView)
+            g_terrainView->MarkSelected({x, z}, sc4::SelectionTextureKey{texture.type, texture.group, texture.instance}, 0, false, color, 4, false);
+    }
+    void HighlightRegionError(const sc4::SC4Rect<int>& rect) override {
+        if (g_terrainView) g_terrainView->MarkSelected(sc4::TerrainRect{rect.x0, rect.z0, rect.x1, rect.z1}, 0, true);
+    }
+    void ClearHighlight() override {
+        if (g_terrainView) g_terrainView->ClearCurrentSelections();
+    }
+    bool SetAutomaticCellCursorUpdate(bool on) override {
+        return g_terrainView ? g_terrainView->SetAutomaticCellCursorUpdateStatus(on) : false;
+    }
+    bool DisplayGridShown() override { return g_terrainView && g_terrainView->GetDisplayGridFlag(); }
 };
 TerrainViewAdapter g_terrainView;
 

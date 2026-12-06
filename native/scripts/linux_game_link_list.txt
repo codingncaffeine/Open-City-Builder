@@ -202,6 +202,7 @@ src/sc4/PathFinder.cpp
 src/sc4/PathInfo.cpp
 src/sc4/PathInfoFactory.cpp
 src/sc4/cSTETerrainView3D.cpp
+src/sc4/TerrainSelection.cpp
 src/sc4/ViewInputControl.cpp
 src/sc4/AutomataTuningParams.cpp
 src/sc4/Disaster.cpp

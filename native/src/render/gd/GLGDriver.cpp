@@ -669,6 +669,10 @@ std::unique_ptr<cGLGDriver> cGLGDriver::Create(std::uint32_t width, std::uint32_
     m.currentMode.bitsPerPixel = 32;
     m.currentMode.flags[0] = 1u << 16;   // byte 2 = 1 for every entry; byte 0 (full screen) = 0: windowed
     m.currentMode.reserved30 = SoftwareRendering() ? 0 : 1;   // +0x30: 0 = a software driver (the Graphic Options' Software)
+    // +0x29: texture combine supported. The GOG Windows build's OpenGL driver sets it from GL_EXT_texture_env_combine
+    // (0x0087e500), present on every card this build runs on; this driver's stages take combiner records (SetCombiner).
+    // The draw context copies it (SC4DrawContext::Init) and the terrain selection tints its textures only with it.
+    reinterpret_cast<std::uint8_t*>(&m.currentMode)[0x29] = 1;
     if (modes) m.modeList = std::make_unique<cVideoModeList>(modes);
     return d;
 }

@@ -26,6 +26,7 @@
 #include "rz/cRZMessage2Standard.h"
 #include "sc4/cSTETerrain.h"
 #include "sc4/cSTETerrainView3D.h"
+#include "sc4/TerrainSelection.h"
 #include "app/NativePlumbing.h"
 #include "sc4/OccupantManager.h"
 #include "sc4/PipeConnectionOccupant.h"
@@ -135,8 +136,56 @@ bool ForCellOccupants(int x, int z, Fn&& fn) {
     return ok;
 }
 
+// The terrain view's selection (cSTESelectedTerrainArea, made by Init through CreateSelection) and the renderer it draws
+// with: the GOG Windows build registers it as a render layer (AddRenderLayer(selection, 5, 1000)), drawn after the models.
+sc4::cSTESelectedTerrainArea* g_selection = nullptr;
+sc4::cSC43DRender* g_selectionRender = nullptr;
+
+class SelectionObject final : public cISC4ViewObject3D {
+public:
+    bool QueryInterface(std::uint32_t, void**) override { return false; }
+    std::uint32_t AddRef() override { return ++refs_; }
+    std::uint32_t Release() override { return --refs_; }
+    void DrawViewObject(SC4DrawContext& context) override {
+        if (g_selection) g_selection->Draw(context);
+    }
+
+private:
+    std::uint32_t refs_ = 1;
+};
+SelectionObject g_selectionObject;
+
 class ViewHost final : public sc4::ITerrainViewHost {
 public:
+    std::shared_ptr<sc4::ITerrainSelection> CreateSelection(sc4::cSTETerrain& terrain) override {
+        auto selection = std::make_shared<sc4::cSTESelectedTerrainArea>(this);
+        selection->Init(terrain);
+        g_selection = selection.get();
+        if (std::getenv("SC4_SELECTIONDEBUG")) std::fprintf(stderr, "selection: created %p\n", static_cast<void*>(g_selection));
+        return selection;
+    }
+    bool RenderPropertyBool(std::uint32_t index) const override { return RenderBool(index); }
+    // The texture binding factory's binding of exactly {type, group, instance} (the model texture cache, FshTextureId, tries
+    // the model group first and holds other images under the same instances), kept for the session.
+    unsigned SelectionTexture(const sc4::SelectionTextureKey& key) override {
+        if (key.type != kFshType) return 0;
+        static std::map<std::pair<std::uint32_t, std::uint32_t>, std::shared_ptr<sc4::TerrainTextureBinding>> cache;
+        auto it = cache.find({key.group, key.instance});
+        if (it == cache.end()) it = cache.emplace(std::make_pair(key.group, key.instance), LoadFsh(key.instance, key.group)).first;
+        return it->second && !it->second->ids.empty() ? it->second->ids.front() : 0u;
+    }
+    void AddRenderLayer(const void* object, int layer, int priority) override {
+        if (std::getenv("SC4_SELECTIONDEBUG")) std::fprintf(stderr, "selection: add layer %p (current %p) render %p\n", object, static_cast<const void*>(g_selection), static_cast<void*>(g_selectionRender));
+        if (object && object == g_selection && g_selectionRender)
+            g_selectionRender->AddViewObject(&g_selectionObject, layer, static_cast<std::uint32_t>(priority));
+    }
+    void RemoveRenderLayer(const void* object) override {
+        if (std::getenv("SC4_SELECTIONDEBUG")) std::fprintf(stderr, "selection: remove layer %p (current %p)\n", object, static_cast<const void*>(g_selection));
+        if (object && object == g_selection) {
+            if (g_selectionRender) g_selectionRender->RemoveViewObject(&g_selectionObject);
+            g_selection = nullptr;
+        }
+    }
     std::shared_ptr<sc4::TerrainTextureBinding> LoadWaterTexture(int zoom, bool polluted) override {
         // 0x10074d478: {FSH, 0x891b0e1a, 0x9187300 + zoom} (polluted: 0x9187400 + zoom)
         return LoadFsh(static_cast<std::uint32_t>((polluted ? 0x9187400 : 0x9187300) + zoom));
@@ -484,6 +533,7 @@ bool AttachTerrainView(sc4::cSC43DRender& render, sc4::cSTETerrain& terrain, gd:
             }
         }
     }
+    g_selectionRender = &render;
     const bool ok = view->Init(&terrain);
     std::printf("city view: terrain view %s\n", ok ? "up" : "FAILED");
     if (!ok) return false;

@@ -274,11 +274,19 @@ struct BuildingDevelopmentApi final : IZoneDeveloperBuildingDevelopmentApi {
 
 struct PlainService final : IZoneDeveloperService {} g_renderer, g_trafficSim;   // only AddRef / Release reach these
 
-// The terrain view's highlight textures: the drag preview is the native overlay's (NativeZoneOverlay).
+// The terrain view's highlight textures, as in the GOG Windows build (UpdateHighlightTextures 0x0072db60 -> terrain view
+// 0x007526e0 -> cSTESelectedTerrainArea, sc4/TerrainSelection.cpp): each parcel cell gets the FSH {type, group, highlight
+// scale + the boundary rule's texture} turned by the rule's shape, flipped by its flag, in the zone colour, combine mode
+// `layer` (3), without clearing; ClearHighlight clears the selection.
 struct TerrainViewApi final : IZoneDeveloperTerrainViewApi {
-    void ClearHighlight() override { ClearDragHighlight(); }
-    void PlaceHighlightTexture(const sc4::SC4Point<int>& cell, const ZoneHighlightTexture&, std::uint8_t, bool, std::uint32_t zoneColor, int) override {
-        SetDragHighlightCell(cell.x, cell.z, 0x90000000u | (zoneColor >> 8));   // RRGGBBAA -> 0xAARRGGBB
+    void ClearHighlight() override {
+        if (g_terrainView) g_terrainView->ClearCurrentSelections();
+    }
+    void PlaceHighlightTexture(const sc4::SC4Point<int>& cell, const ZoneHighlightTexture& texture, std::uint8_t shape, bool flag,
+                               std::uint32_t zoneColor, int layer) override {
+        if (!g_terrainView) return;
+        const sc4::SelectionTextureKey key{texture.type, texture.group, static_cast<std::uint32_t>(texture.texture)};
+        g_terrainView->MarkSelected({cell.x, cell.z}, key, shape, flag, zoneColor, layer, false);
     }
 } g_terrainViewApi;
 

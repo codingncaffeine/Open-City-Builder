@@ -102,7 +102,7 @@ bool cSC4ViewInputControlZone::DoMessage(cIGZMessage2* message) {
     if (!initialized_) return false;
     const std::uint32_t type = message->GetType();
     if (type == kZoneToolMsgGridChanged) {
-        const bool gridShown = terrainView_ && terrainView_->GridShown();
+        const bool gridShown = terrainView_ && terrainView_->DisplayGridShown();
         localGrid_.ShowEffect(gridShown ? false : !dragging_);
     } else if (type == kZoneToolMsgTick) {
         void* standard = nullptr;
@@ -234,15 +234,17 @@ bool cSC4ViewInputControlZone::ComputeAndMarkSelectedArea() {
             SetCursorTextIfChanged(text);
         }
         const std::uint32_t color = zones->GetZoneDragColor(0);
+        cGZPersistResourceKey texture{};
+        zones->GetTextureForZone(zoneType_, texture);   // the GOG Windows build asks first (zone manager vslot 0x38)
         if (zoneType_ == 14) {                                              // landfill: the cells themselves
             for (int z = selected_.z0; z <= selected_.z1; ++z)
                 for (int x = selected_.x0; x <= selected_.x1; ++x)
-                    if (region->Test(x, z) && terrainView_) terrainView_->HighlightCell(x, z, color);
+                    if (region->Test(x, z) && terrainView_) terrainView_->HighlightCell(x, z, texture, color);
         } else if (zoneType_ == 0) {
             const SC4Rect<int> bounds = flood_ ? flood_->bounds : selected_;
             for (int z = bounds.z0; z <= bounds.z1; ++z)
                 for (int x = bounds.x0; x <= bounds.x1; ++x)
-                    if ((!flood_ || flood_->Test(x, z)) && terrainView_) terrainView_->HighlightCell(x, z, color);
+                    if ((!flood_ || flood_->Test(x, z)) && terrainView_) terrainView_->HighlightCell(x, z, texture, color);
         } else if (g_host->ZoneDeveloper()) {
             g_host->ZoneDeveloper()->HighlightParcels(*region, zoneType_, nullptr, nullptr);
         }
@@ -319,7 +321,7 @@ bool cSC4ViewInputControlZone::OnMouseDownL(int x, int y, std::uint32_t modifier
     SetCapture();
     start_ = {static_cast<int>(position[0] / cellSize_), static_cast<int>(position[2] / cellSize_)};
     end_ = start_;
-    savedGrid_ = terrainView_ ? terrainView_->SetGridShown(false) : false;
+    savedCursorUpdate_ = terrainView_ ? terrainView_->SetAutomaticCellCursorUpdate(false) : false;
     ComputeAndMarkSelectedArea();
     g_host->StartTick(AsTarget(), kZoneToolTickInterval);
     restMs_ = 0.0f;
@@ -337,7 +339,7 @@ bool cSC4ViewInputControlZone::OnMouseMove(int x, int y, std::uint32_t modifiers
         return false;
     }
     localGrid_.SetPosition(cS3DVector3{position[0], position[1], position[2]});
-    const bool gridShown = terrainView_ && terrainView_->GridShown();
+    const bool gridShown = terrainView_ && terrainView_->DisplayGridShown();
     localGrid_.ShowEffect(gridShown ? false : !dragging_);
     if (outline_) {
         outline_->SetCell(std::floor(position[0] / cellSize_), std::floor(position[2] / cellSize_));
@@ -388,9 +390,9 @@ bool cSC4ViewInputControlZone::OnMouseUpL(int x, int y, std::uint32_t modifiers)
     if (outline_ && !outline_->IsStarted()) outline_->Start(0);
     if (terrainView_) {
         terrainView_->ClearHighlight();
-        terrainView_->SetGridShown(savedGrid_);                          // 0x50(this[0x38])
+        terrainView_->SetAutomaticCellCursorUpdate(savedCursorUpdate_);           // slot 10 with the state saved at the press
     }
-    localGrid_.ShowEffect(!(terrainView_ && terrainView_->GridShown()));
+    localGrid_.ShowEffect(!(terrainView_ && terrainView_->DisplayGridShown()));
     g_host->StopTick(AsTarget(), kZoneToolTickInterval);
     flood_.reset();
     ReleaseCapture();

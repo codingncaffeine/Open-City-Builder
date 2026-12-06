@@ -105,15 +105,26 @@ struct TerrainViewMessage {
     std::uint32_t type = 0, data1 = 0, data2 = 0;
 };
 
-class ITerrainSelection {                                                         // cSTESelectedTerrainArea
+// The texture a textured selection cell lays on the terrain: an FSH resource key.
+struct SelectionTextureKey {
+    std::uint32_t type = 0, group = 0, instance = 0;
+};
+
+// cSTESelectedTerrainArea (sc4/TerrainSelection.h). The GOG Windows build's terrain view forwards five forms
+// (0x00752660 / 0x00752680 / 0x007526a0 / 0x007526c0 / 0x007526e0) and ClearCurrentSelections (0x00751ed0).
+class ITerrainSelection {
 public:
     virtual ~ITerrainSelection() = default;
     virtual void ClearCurrentSelections() {}
     virtual void Shutdown() {}
+    // colour cells: colour index 0 red, 1 green, 2 blue, 3 yellow (alpha 0.5), 4 the last colour (alpha 1)
     virtual bool MarkSelected(const std::vector<std::pair<int, int>>&, int, bool) { return false; }
     virtual bool MarkSelected(const TerrainRect&, int, bool) { return false; }
     virtual bool MarkSelected(std::pair<int, int>, int, bool) { return false; }
-    virtual bool MarkSelected(std::pair<int, int>, std::uint64_t, std::uint32_t, std::uint8_t, bool, int, std::uint8_t, bool) { return false; }
+    // textured cells: (cell, texture, rotation, flip, colour table index, alpha, clear first) ...
+    virtual bool MarkSelected(std::pair<int, int>, const SelectionTextureKey&, std::uint8_t, bool, int, std::uint8_t, bool) { return false; }
+    // ... and (cell, texture, rotation, flip, colour 0xRRGGBBAA, combine mode, clear first)
+    virtual bool MarkSelected(std::pair<int, int>, const SelectionTextureKey&, std::uint8_t, bool, std::uint32_t, int, bool) { return false; }
 };
 
 class ITerrainVertBufExtn;
@@ -191,6 +202,10 @@ public:
     virtual bool ReadPlumbingColor(std::uint32_t /*propertyId*/, std::uint32_t&) { return false; }
     virtual bool HasTuningExemplar() { return false; }
     // services
+    // the selection's services: the renderer's render-property bools (29 kNoAddSigned, 33 kPreferOpaque) and the driver
+    // texture of an FSH key (0 when it is missing)
+    virtual bool RenderPropertyBool(std::uint32_t /*index*/) const { return false; }
+    virtual unsigned SelectionTexture(const SelectionTextureKey& /*key*/) { return 0; }
     virtual void AddRenderLayer(const void* /*object*/, int /*layerType*/, int /*priority*/) {}
     virtual void RemoveRenderLayer(const void* /*object*/) {}
     virtual void RegisterMessage(std::uint32_t) {}
@@ -351,7 +366,10 @@ public:
     bool MarkSelected(const std::vector<std::pair<int, int>>& pts, int color, bool on);
     bool MarkSelected(const TerrainRect& r, int color, bool on);
     bool MarkSelected(std::pair<int, int> p, int color, bool on);
-    bool MarkSelected(std::pair<int, int> p, std::uint64_t key, std::uint32_t keyInstance, std::uint8_t a, bool b, int color, std::uint8_t c, bool d);
+    bool MarkSelected(std::pair<int, int> cell, const SelectionTextureKey& key, std::uint8_t rotation, bool flip, int colorIndex,
+                      std::uint8_t alpha, bool clear);
+    bool MarkSelected(std::pair<int, int> cell, const SelectionTextureKey& key, std::uint8_t rotation, bool flip, std::uint32_t rgba,
+                      int mode, bool clear);
 
     // ---- level cells --------------------------------------------------------------------------------------
     void LevelCell(int x, int z, float height);
@@ -427,7 +445,7 @@ private:
     bool initialized_ = false;
     bool restoredFromStream_ = false;           // +0x31
     cSTETerrain* terrain_ = nullptr;
-    bool cursorAutoUpdate_ = true;              // +0x60 (initialised to 0 then 1 by ctor: 0x100 at +0x60)
+    bool cursorAutoUpdate_ = false;             // +0x60 (the ctor stores 0x100: this byte 0, the next 1; the GOG Windows build's ctor 0x007567c0 clears it too, +0x30)
     bool lightingDone_ = false;                 // +0x61
     TerrainRect lightRect_{};                   // +0x64
     float nightFactor_ = 0;                     // +0x74

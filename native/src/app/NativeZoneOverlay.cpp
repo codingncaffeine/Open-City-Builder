@@ -25,9 +25,6 @@ struct Vertex {   // V3F_C4UB_T2F
 
 sc4::cSC4ZoneManager* g_zones = nullptr;
 sc4::cSTETerrain* g_terrain = nullptr;
-std::map<std::pair<int, int>, std::uint32_t> g_drag;
-bool g_hasError = false;
-int g_error[4] = {};
 
 class OverlayObject final : public cISC4ViewObject3D {
 public:
@@ -56,10 +53,6 @@ public:
                     if (type > 0 && type < 16) add(x, z, (g_zones->GetZoneDragColor(type) >> 8) | 0xff000000u, 110);   // the colours are stored RRGGBBAA
                 }
         }
-        for (const auto& cell : g_drag) add(cell.first.first, cell.first.second, cell.second, 255);
-        if (g_hasError)
-            for (int x = g_error[0]; x <= g_error[2]; ++x)
-                for (int z = g_error[1]; z <= g_error[3]; ++z) add(x, z, 0x80ff2020u, 255);
         if (quads.empty()) return;
         static cSC4PackedRenderState state;
         static bool packed = false;
@@ -86,9 +79,5 @@ void AttachZoneOverlay(sc4::cSC43DRender& render, sc4::cSTETerrain& terrain) {
     render.AddViewObject(new OverlayObject(), 3, 200);
 }
 void SetZoneOverlayManager(sc4::cSC4ZoneManager* zones) { g_zones = zones; }
-void SetDragHighlightCell(int x, int z, std::uint32_t argb) { g_drag[{x, z}] = argb; }
-void ClearDragHighlight() { g_drag.clear(); }
-void SetDragErrorRect(int x0, int z0, int x1, int z1) { g_hasError = true; g_error[0] = x0; g_error[1] = z0; g_error[2] = x1; g_error[3] = z1; }
-void ClearDragError() { g_hasError = false; }
 
 }  // namespace native

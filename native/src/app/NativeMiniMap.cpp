@@ -370,4 +370,14 @@ void InstallMiniMapHost() {
     sc4::SetMiniMapHost(&host);
 }
 
+bool DrawLineAntialiasedOnSurface(const gz::cGZBufferSurfaceDesc& surface, int x0, int y0, int x1, int y1,
+                                  std::uint32_t colour) {
+    if (!surface.pixels || (surface.bytesPerPixel != 2 && surface.bytesPerPixel != 4) || !surface.width || !surface.height)
+        return false;
+    if (!ClipLine(x0, y0, x1, y1, 0, 0, static_cast<int>(surface.width) - 1, static_cast<int>(surface.height) - 1))
+        return false;
+    DrawLineNoClip(surface, x0, y0, x1, y1, colour);
+    return true;
+}
+
 }  // namespace native

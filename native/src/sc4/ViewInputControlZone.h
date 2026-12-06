@@ -51,13 +51,16 @@ extern const std::uint32_t kZonePlopSound[16];
 // cSTETerrainView3D's zone-highlight calls (SL::spTerrain vslot 0x210).
 class IZoneToolTerrainView : public cIGZUnknown {
 public:
-    // vslot 0x38: one highlighted cell (the original passes shape 0, 0, layer 4, the zone colour and 0).
-    virtual void HighlightCell(int x, int z, std::uint32_t zoneColor) = 0;
+    // vslot 0x38 (GOG Windows build terrain view 0x007526e0): one highlighted cell with the zone's texture (zone manager
+    // GetTextureForZone), rotation 0, no flip, the zone colour 0xRRGGBBAA, combine mode 4, without clearing.
+    virtual void HighlightCell(int x, int z, const cGZPersistResourceKey& texture, std::uint32_t zoneColor) = 0;
     // vslot 0x28(rect, 0, 1): the failed selection.
     virtual void HighlightRegionError(const SC4Rect<int>& rect) = 0;
     virtual void ClearHighlight() = 0;               // vslot 0x48
-    virtual bool SetGridShown(bool shown) = 0;       // vslot 0x50: returns the previous state
-    virtual bool GridShown() = 0;                    // vslot 0xa0
+    // slot 10 (GOG Windows build 0x00752860): the terrain view's automatic cell cursor on or off, answering the previous
+    // state; the zone tool switches it off while it drags (OnMouseDown 0x004db980) and restores it at the release (0x004d9970)
+    virtual bool SetAutomaticCellCursorUpdate(bool on) = 0;
+    virtual bool DisplayGridShown() = 0;             // slot 20 (0x00752ae0): the terrain's display-grid switch
 };
 
 // The tile-outline effect under the cursor (SL::spEffectsManager "local_tile_outline").
@@ -148,7 +151,7 @@ private:
     cSC4LocalGridHelper localGrid_;             // +0xe8
     IZoneToolEffect* outline_ = nullptr;        // +0xf0
     IZoneToolTerrainView* terrainView_ = nullptr;   // +0x48
-    bool savedGrid_ = false;                    // +0x38
+    bool savedCursorUpdate_ = false;            // +0x38: the automatic cell cursor state saved at the press
     bool ticking_ = false;
 };
 
