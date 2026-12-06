@@ -62,6 +62,10 @@ def nxt(want):
     stem = f.rsplit('.', 1)[0]
     ports = [('%s:%d' % (pf, line), name) for pf, line, name, win in W.port_defs()
              if pf.rsplit('.', 1)[0] == stem and not win and '%s:%d' % (pf, line) not in taken]
+    def trivial(loc):                      # one-line header bodies: accessors and empty defaults crowd the list
+        b = C.port_body(loc)
+        return loc.split(':')[0].endswith('.h') and len(b) == 1 and len(b[0]) < 130 and not os.environ.get('FILE_ALL')
+    ports = [p for p in ports if not trivial(p[0])]
     rnd = random.Random(len(seen) * 7919 + len(rows))
     pool = [a for a, c in led.items() if c[7] in C.READERS and c[4] == 'wired' and c[5] and c[5].split(':')[0].rsplit('.', 1)[0] == stem]
     ctl = rnd.sample(pool, min(len(pool), max(2, len(rows) // 6)))
