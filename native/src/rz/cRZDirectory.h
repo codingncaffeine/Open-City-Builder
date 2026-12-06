@@ -6,7 +6,7 @@
 // are added in front by hand when the platform did not report them and the filter is the default one.
 // String-list reads take flags: 1 ".", 2 "..", 4 directories, 8 files.
 // Quirks kept: SplitDirectoryPath hands back the last component and the parent in the order (name, directory);
-// RemoveDirectoryA returns true when rmdir fails; Alphabetize sorts the list with operator<.
+// RemoveDirectoryA removes the contents first when `recursive` is set; Alphabetize sorts the list with operator<.
 #pragma once
 #include <cstdint>
 #include <list>

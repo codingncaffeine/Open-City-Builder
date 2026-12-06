@@ -81,8 +81,19 @@ int main() {
     cRZDirectory::AlphabetizeEntryList(sorted);
     CHECK(std::string(sorted.front().ToChar()) == "apple" && std::string(sorted.back().ToChar()) == "pear");
 
-    // rmdir fails on a non-empty directory: the original reports that as true
-    CHECK(cRZDirectory::RemoveDirectoryA(cRZString((root + "/sub").c_str())));
+    // a non-empty directory: the plain remove fails and leaves it, the recursive one empties and removes it
+    {
+        const std::string tree = root + "/tree";
+        const std::string make = "mkdir -p " + tree + "/inner/deep && touch " + tree + "/a.txt " + tree + "/inner/b.txt " + tree + "/inner/deep/c.txt";
+        (void)std::system(make.c_str());
+        struct stat st {};
+        CHECK(!cRZDirectory::RemoveDirectoryA(cRZString(tree.c_str())) && stat(tree.c_str(), &st) == 0);
+        CHECK(cRZDirectory::RemoveDirectoryA(cRZString(tree.c_str()), true) && stat(tree.c_str(), &st) != 0);
+        CHECK(!cRZDirectory::RemoveDirectoryA(cRZString(tree.c_str()), true));        // already gone
+        const std::string empty = root + "/empty";
+        (void)std::system(("mkdir -p " + empty).c_str());
+        CHECK(cRZDirectory::RemoveDirectoryA(cRZString(empty.c_str())) && stat(empty.c_str(), &st) != 0);
+    }
     std::string cleanup = "rm -rf " + root;
     (void)std::system(cleanup.c_str());
     if (failures == 0) std::puts("rz_directory: all passed");

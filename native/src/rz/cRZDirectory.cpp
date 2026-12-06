@@ -3,9 +3,11 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <cerrno>
 #include <cstring>
 
 #include "gz/FileFind.h"
+#include "rz/cRZFile.h"
 
 namespace {
 const char* const kCurrentDirName = ".";
@@ -283,7 +285,41 @@ bool cRZDirectory::DoesAnyEntryExistThatMatchesPattern(const cRZString& pattern)
     return found != nullptr;
 }
 
-bool cRZDirectory::RemoveDirectoryA(const cRZString& path, bool) { return rmdir(path.ToChar()) != 0; }
+// Windows 1.1.641: removes the directory; when that fails and `recursive` is set, for a directory that exists on
+// writable media, it removes every subdirectory through itself, every file through cRZFile::Remove, and then the
+// directory again. Stops at the first entry that cannot be removed. Returns whether the directory was removed.
+bool cRZDirectory::RemoveDirectoryA(const cRZString& path, bool recursive) {
+    cRZString directory(path);
+    if (directory.str().empty() || directory.str().back() != '/') directory.str().push_back('/');
+    bool removed = rmdir(directory.ToChar()) == 0;
+    if (removed || !recursive) return removed;
+    const int error = errno;
+    if (error == ENOENT || error == ENOTDIR || error == EROFS || !DoesDirectoryExist(directory)) return false;
+
+    cRZDirectory entries(directory, false, false, false);
+    removed = true;
+    std::list<cRZString> names;
+    if (entries.ReadDirectorySpecificEntriesIntoStringList(names, 4)) {
+        for (const cRZString& name : names) {
+            cRZString child;
+            child.str() = directory.str() + name.str();
+            removed = RemoveDirectoryA(child, true);
+            if (!removed) break;
+        }
+    }
+    if (!removed) return false;
+    names.clear();
+    if (entries.ReadDirectorySpecificEntriesIntoStringList(names, 8)) {
+        for (const cRZString& name : names) {
+            cRZString child;
+            child.str() = directory.str() + name.str();
+            removed = cRZFile::Remove(child);
+            if (!removed) break;
+        }
+    }
+    if (!removed) return false;
+    return rmdir(directory.ToChar()) == 0;
+}
 
 bool cRZDirectory::SplitDirectoryPath(const cRZString& path, cRZString& name, cRZString& directory) {
     char buffers[2][256];

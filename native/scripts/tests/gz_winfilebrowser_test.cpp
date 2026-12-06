@@ -153,11 +153,10 @@ int main() {
     // delete: only below the current directory, never the directory itself
     CHECK(!fb->DeleteDirectory(cRZString((r + "a/").c_str())));
     CHECK(!fb->DeleteDirectory(cRZString((r + "a/b/").c_str())));
-    // Quirk (cRZDirectory::RemoveDirectoryA answers true when rmdir FAILS, 0x100033f08): a successful delete reports false,
-    // a failed one (non-empty directory) reports true and runs UpdatePath.
-    CHECK(!fb->DeleteDirectory(cRZString((r + "a/b/Docs").c_str())) && !fs::exists(root / "a" / "b" / "Docs"));
-    std::ofstream(root / "a" / "b" / "New Folder" / "keep") << "x";
-    CHECK(fb->DeleteDirectory(cRZString((r + "a/b/New Folder").c_str())) && fs::exists(root / "a" / "b" / "New Folder"));
+    // an empty directory is removed; one with contents is emptied and removed as well (the delete is recursive)
+    CHECK(fb->DeleteDirectory(cRZString((r + "a/b/Docs").c_str())) && !fs::exists(root / "a" / "b" / "Docs"));
+    std::ofstream(root / "a" / "b" / "New Folder (3)" / "keep") << "x";
+    CHECK(fb->DeleteDirectory(cRZString((r + "a/b/New Folder (3)").c_str())) && !fs::exists(root / "a" / "b" / "New Folder (3)"));
     CHECK(!fb->DeleteDirectory(cRZString("/nonexistent/x")));
 
     // selection by path
