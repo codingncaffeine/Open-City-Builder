@@ -3,6 +3,7 @@
 // and without workers, a ParallelFor inside a chunk runs in order on that chunk's thread, and without a pool the chunks
 // run in order on the caller. Built with the thread sanitizer too (SAN=thread scripts/run_tests.sh).
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <thread>
@@ -59,9 +60,13 @@ int main() {
         // more than one thread took part (with more than one worker and enough chunks, over a few tries)
         std::atomic<int> others{0}, wrongThreadAnswer{0};
         const std::thread::id self = std::this_thread::get_id();
+        // The caller holds its own chunk until a worker has taken one (up to ten seconds in all): on a loaded machine
+        // the caller could otherwise finish every chunk before a worker is scheduled.
+        const auto giveUp = std::chrono::steady_clock::now() + std::chrono::seconds(10);
         for (int round = 0; round < 50 && others.load() == 0; ++round)
             jobs::ParallelFor(4000, 1, [&](std::size_t, std::size_t, std::size_t) {
                 if (std::this_thread::get_id() != self) others.fetch_add(1, std::memory_order_relaxed);
+                else while (others.load(std::memory_order_relaxed) == 0 && std::chrono::steady_clock::now() < giveUp) std::this_thread::yield();
                 // what the main-thread check (platform/MainThread.h) decides by: only the caller is the main thread
                 if (platform::OnMainThread() != (std::this_thread::get_id() == self)) wrongThreadAnswer.fetch_add(1, std::memory_order_relaxed);
             });

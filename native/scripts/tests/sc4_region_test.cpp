@@ -341,16 +341,14 @@ int main() {
         CHECK(minimum == 70 && maximum == 140);
         reloaded->Release();
 
-        // Delete runs Shutdown again (a no-op now), removes region.ini and config.bmp and then rmdir's the
-        // directory. Quirk: the placed city's file is only deleted for cities still in the cell map, so after
-        // Shutdown A.sc4 remains and the directory removal fails.
+        // Delete runs Shutdown again (a no-op now), removes region.ini and config.bmp and then removes the
+        // directory with its contents, as the Windows build asks for (RemoveDirectoryA(directory, recursive)).
+        // The placed city's own delete only runs for cities still in the cell map, so after Shutdown A.sc4 is
+        // still there: the directory removal takes it along.
         region->Delete();
-        CHECK(!fs::exists(regions / "MyRegion" / "region.ini"));
-        CHECK(!fs::exists(regions / "MyRegion" / "config.bmp"));
-        CHECK(fs::exists(regions / "MyRegion" / "A.sc4"));
-        CHECK(fs::exists(regions / "MyRegion"));
-        fs::remove(regions / "MyRegion" / "A.sc4");
-        region->Delete();
+        CHECK(!fs::exists(regions / "MyRegion" / "A.sc4"));
+        CHECK(!fs::exists(regions / "MyRegion"));
+        region->Delete();                       // nothing left to remove
         CHECK(!fs::exists(regions / "MyRegion"));
 
         region->Release();
