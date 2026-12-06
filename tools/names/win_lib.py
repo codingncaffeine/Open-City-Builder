@@ -172,6 +172,10 @@ for a in opn:
         k = 'replaced' if score(m2, *FV[a]) >= 0.0 else 'compiler'
         out.append(dict(address=a, answer=k, evidence='library / compiler classifier, score %.2f (bar %.2f: hold-out %d of %d right on reader-labelled rows)' % (
             s, TH, th_rd[2], th_rd[1])))
+with open(os.path.join(W.N, 'win-lib-scores.tsv'), 'w') as f:        # for the packet sheets: how library-like a row is
+    f.write('address\tscore\n')
+    for a in lab + opn:
+        f.write('%s\t%.2f\n' % (a, score(m1, *FV[a])))
 have = {o['address'] for o in out}
 kept = [r for r in W.load_answers() if r['tool'] == TOOL and r['address'] not in have]   # earlier rounds stay
 W.write_answers(TOOL, out + kept)

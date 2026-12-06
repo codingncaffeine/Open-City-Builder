@@ -85,17 +85,35 @@ def sheet(pid):
     head_n, tail_n = int(os.environ.get('SHEET_HEAD', '22')), int(os.environ.get('SHEET_TAIL', '6'))
     src = open(os.path.join(PACKETS, pid, 'packet.md')).read().split('\n')
     out, code, in_code = [], [], False
+    # rows the library classifier scores as library-like (win_lib.py) keep only a few lines of their body
+    scores, lib = {}, set()
+    sp = os.path.join(ROOT, 're', 'names', 'win-lib-scores.tsv')
+    if os.path.exists(sp):
+        for ln in open(sp).read().split('\n')[1:]:
+            if '\t' in ln:
+                a, v = ln.split('\t')
+                scores[a] = float(v)
+        kp = os.path.join(ROOT, 're', 'names', 'packet-keys', pid + '.tsv')
+        for ln in open(kp).read().split('\n'):
+            c = ln.split('\t')
+            if len(c) > 1 and scores.get(c[1][-8:].lower(), -9) >= float(os.environ.get('SHEET_LIB', '1.5')):
+                lib.add(c[0])
+    cur = ''
     decl = re.compile(r'^  [A-Za-z_][\w \*]*\b\w+( \[\d+\])*;$')
     for line in src:
         if line.startswith('```'):
             if in_code:
                 body = [c for c in code if not decl.match(c) and not c.startswith('/* WARNING')]
-                if len(body) > head_n + tail_n + 3:
+                if cur in lib and len(body) > 9:
+                    body = body[:7] + ['  ... %d lines, library-like ...' % (len(body) - 7)]
+                elif len(body) > head_n + tail_n + 3:
                     body = body[:head_n] + [f'  ... {len(body) - head_n - tail_n} lines ...'] + body[-tail_n:]
                 out.extend(body)
                 code = []
             in_code = not in_code
             continue
+        if line.startswith('### R'):
+            cur = line.split()[1]
         if in_code:
             code.append(line)
         elif line.startswith('definitions no Windows function has yet'):

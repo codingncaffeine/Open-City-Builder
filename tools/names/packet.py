@@ -312,6 +312,12 @@ def rebuild(pids):
             print('%s: with a reader or read, left alone' % pid)
             continue
         addrs = [c[1] for c in W.rows(os.path.join(KEYS, pid + '.tsv')) if c[2] == 'real' and w.S.is_open(c[1])]
+        if not addrs:               # every row was answered since the packet was built: nothing left to read
+            index.pop(pid, None)
+            if os.path.exists(os.path.join(d, 'packet.md')):
+                os.replace(os.path.join(d, 'packet.md'), os.path.join(d, 'packet.answered.md'))
+            print('%s: 0 rows, retired' % pid)
+            continue
         row = []
         make_packet(w, pid, addrs, row)
         index[pid] = [str(x) for x in row[0]]
