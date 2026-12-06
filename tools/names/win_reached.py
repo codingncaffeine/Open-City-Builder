@@ -36,6 +36,7 @@ def nxt(n):
         if c[4] == 'wired' and c[5]:
             port_of[a] = c[5]
     w = packet.World()
+    tabs, names = W.tables(), W.names()
     def caller_of(a):
         m = re.match(r'called at run time from ([0-9a-f]{8})', led[a][3])
         cs = ([m.group(1)] if m else []) + sorted(w.S.callers_of.get(a, ()))
@@ -80,6 +81,14 @@ def nxt(n):
         if cs:
             out.append('also called by: ' + ', '.join(w.label(c, {}) for c in cs[:5]) + (' ... %d more' % (len(cs) - 5) if len(cs) > 5 else ''))
         text = [l for l in w.decompile(a, {}) if not re.match(r'^  [A-Za-z_][\w \*]*\b\w+( \[\d+\])*;$', l)]
+        raw = W.decompile(a)
+        hints = []
+        for t in dict.fromkeys(re.findall(r'&PTR_(?:FUN|PTR|thunk_FUN_[0-9a-f]{8})_(00[0-9a-f]{6})', raw)):
+            named = [names[x] for x in tabs.get(t, ()) if x in names and '::' in names[x]]
+            if named:
+                hints.append('%s holds %s' % (t, ', '.join(dict.fromkeys(W.plain(x)[:60] for x in named[:3]))))
+        if hints:
+            out.append('class tables stored: ' + '; '.join(hints[:3]))
         out.extend(C.cap(text, HEAD))
         out.append('')
     open(os.path.join(DIR, 'sheet.md'), 'w').write('\n'.join(out) + '\n')
