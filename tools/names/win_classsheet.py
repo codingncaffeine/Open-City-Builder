@@ -37,6 +37,17 @@ def nxt(want):
         alld[k][loc] = name
         if k and not win and loc not in taken:
             free[k].append((loc, name))
+    files_of = collections.defaultdict(set)
+    for f, line, name, win in W.port_defs():
+        if cls_of(name):
+            files_of[cls_of(name)].add(f)
+    helpers = collections.defaultdict(list)       # free functions of the class's own source files
+    for f, line, name, win in W.port_defs():
+        loc = '%s:%d' % (f, line)
+        if '::' not in name and f.endswith('.cpp') and not win and loc not in taken:
+            for k, fs in files_of.items():
+                if f in fs and len(fs) <= 14:
+                    helpers[k].append((loc, name))
     opn = collections.defaultdict(list)
     for a, c in led.items():
         if c[4] == 'open' and c[2] and a not in seen:
@@ -53,7 +64,7 @@ def nxt(want):
     pool = [a for a, c in led.items() if c[2] == owner and c[7] in C.READERS and c[4] == 'wired' and c[5]
             and c[5].split(' ', 1)[0] in alld[owner]]
     ctl = rnd.sample(pool, min(len(pool), max(2, len(rows) // 6)))
-    ports = list(free[owner]) + [(led[a][5].split(' ', 1)[0], led[a][5].split(' ', 1)[1]) for a in ctl]
+    ports = list(free[owner]) + helpers.get(owner, [])[:60] + [(led[a][5].split(' ', 1)[0], led[a][5].split(' ', 1)[1]) for a in ctl]
     ports = sorted(set(ports))
     pid = {loc: 'P%02d' % i for i, (loc, _n) in enumerate(ports, 1)}
     items = [(a, None) for a in rows] + [(a, pid[led[a][5].split(' ', 1)[0]]) for a in ctl]
