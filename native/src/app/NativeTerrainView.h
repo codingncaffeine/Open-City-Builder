@@ -21,6 +21,8 @@ void DetachTerrainView();
 void KeepLoadedTerrainView(sc4::cSTETerrainView3D* view);
 // The kit's `terraingrid [toggle]`: the grid switch (message 0x277a9364 to the view, as its key does) and the view's flag.
 void NativeTerrainGridCommand(bool toggle);
+// The kit's `levelcells [X Z]`: how many cells the terrain view draws level under lots, or one cell's level height.
+void NativeLevelCellsCommand(bool one, int x, int z);
 // The terrain view's draw-frustum culling of the last frame (cSTETerrainView3D::GetCullingInfo: rows are z cells, colStart[z]..colEnd[z]
 // the x cells drawn in that row); false before the view exists.
 bool TerrainCullingInfo(int& rowBegin, int& rowEnd, const std::int32_t*& colStart, const std::int32_t*& colEnd);

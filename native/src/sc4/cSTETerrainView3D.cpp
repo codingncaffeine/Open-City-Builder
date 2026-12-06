@@ -1075,6 +1075,20 @@ void cSTETerrainView3D::RemoveCellLevelling(int x, int z) {                     
     SetTriangleIndicesForCell(z, x);
 }
 
+std::size_t cSTETerrainView3D::LevelledCellCount() const {
+    std::size_t count = 0;
+    for (const auto& row : S().levelCellInfos) count += row.size();
+    return count;
+}
+
+bool cSTETerrainView3D::CellLevelHeight(int x, int z, float& height) const {
+    const Shared& s = S();
+    if (x < 0 || z < 0 || static_cast<std::size_t>(z) >= s.levelCellInfos.size()) return false;
+    for (const TerrainLevelCellInfo& info : s.levelCellInfos[static_cast<std::size_t>(z)])
+        if (info.column == static_cast<std::uint32_t>(x)) { height = info.height; return true; }
+    return false;
+}
+
 // ===============================================================================================================
 // Picking
 // ===============================================================================================================

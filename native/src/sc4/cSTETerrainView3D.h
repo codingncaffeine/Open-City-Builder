@@ -339,6 +339,9 @@ public:
     bool Read(const std::vector<std::uint8_t>& stream);       // version u16 (1) + bool displayGrid
     std::vector<std::uint8_t> Write() const;
     bool GetDisplayGridFlag() const { return S().displayGrid; }
+    // The cells drawn level (LevelCell) and not yet returned to the terrain (RemoveCellLevelling), and one cell's level height.
+    std::size_t LevelledCellCount() const;
+    bool CellLevelHeight(int x, int z, float& height) const;
     void SetDisplayGridFlag(bool on);
     bool SetAutomaticCellCursorUpdateStatus(bool on) { bool old = cursorAutoUpdate_; cursorAutoUpdate_ = on; return old; }
     bool HandleCheatCommand(const std::vector<std::string>& args);

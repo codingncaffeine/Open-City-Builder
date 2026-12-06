@@ -50,6 +50,7 @@
 #include "sc4/cSC4City.h"
 #include "sc4/cSC4ZoneManager.h"
 #include "sc4/cSTETerrain.h"
+#include "sc4/cSTETerrainView3D.h"
 #include "sc4/Exemplar.h"
 #include "gz/cGZPersistResourceManager.h"
 #include "sc4/SurfaceWater.h"
@@ -59,6 +60,7 @@
 #include "sc4/LotConfiguration.h"
 
 namespace native {
+extern sc4::cSTETerrainView3D* g_terrainView;   // app/NativeTerrainView.cpp
 int NativeViewZoom();   // NativeAutomataManagerHost.cpp
 std::uint8_t NativeLandValueAt(int x, int z);   // NativeGrowthMaps.cpp (LandValueSimulator.h clashes with this file's headers)
 namespace {
@@ -464,7 +466,12 @@ struct LotHost final : ILotHost {
         m->Release();
         object->Release();
     }
-    void SetLotHighlight(int x, int z, bool on, float altitude) override {}
+    // cSC4Lot::SetFlags (Windows 0x006bf220): the terrain view levels the cell at the lot's altitude, or stops levelling it.
+    void SetLotHighlight(int x, int z, bool on, float altitude) override {
+        if (!g_terrainView) return;
+        if (on) g_terrainView->LevelCell(x, z, altitude);
+        else g_terrainView->RemoveCellLevelling(x, z);
+    }
     // The lot's destination capacity (property 0x8a0b4100 through the traffic simulator's slots 19 / 20).
     std::int32_t TrafficJobs(const cSC4Lot& lot, int kind) override {
         return static_cast<std::int32_t>(cSC4TrafficSimulator::GetMaxTripCapacity(&const_cast<cSC4Lot&>(lot).Properties(), std::uint32_t(kind)));

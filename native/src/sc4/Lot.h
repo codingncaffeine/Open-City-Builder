@@ -82,7 +82,8 @@ public:
     virtual cISC4LotConfigurationRef* LotConfigurationById(std::uint32_t id) = 0;   // lot cfg manager 0x40
     virtual void PostLotMessage(std::uint32_t message, const cSC4Lot& snapshot, std::uint32_t oldValue,
                                 std::uint32_t newValue, std::uint32_t buildingType, std::int32_t wealth) = 0;
-    // Cells the lot reacts on (terrain view colouring when the lot gains/loses the "locked" flag).
+    // A cell of the lot when its flag bit 0 changes (Windows 0x006bf220): on, the terrain view draws the cell level at the lot's
+    // altitude (SL::TerrainView vslot 0x40, LevelCell); off, it draws the terrain again (vslot 0x44, RemoveCellLevelling).
     virtual void SetLotHighlight(int x, int z, bool on, float altitude) = 0;
     // Traffic simulator job counts per kind 0..2 (vslot 0x98 set / 0xa0 get).
     virtual std::int32_t TrafficJobs(const cSC4Lot& lot, int kind) = 0;

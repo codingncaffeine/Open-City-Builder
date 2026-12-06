@@ -411,6 +411,14 @@ void NativeTerrainGridCommand(bool toggle) {
     std::printf("terraingrid: grid %d\n", int(g_terrainView->GetDisplayGridFlag()));
 }
 
+void NativeLevelCellsCommand(bool one, int x, int z) {
+    if (!g_terrainView) { std::printf("levelcells: no terrain view\n"); return; }
+    if (!one) { std::printf("levelcells: %zu\n", g_terrainView->LevelledCellCount()); return; }
+    float height = 0.0f;
+    if (g_terrainView->CellLevelHeight(x, z, height)) std::printf("levelcells: cell %d %d level at %.3f\n", x, z, height);
+    else std::printf("levelcells: cell %d %d not level\n", x, z);
+}
+
 void DetachTerrainView() {
     if (!g_terrainView) return;
     if (g_retiredTerrainView) g_retiredTerrainView->Release();

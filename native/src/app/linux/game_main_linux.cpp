@@ -1629,6 +1629,10 @@ int RunScenario(const std::string& path) {
         } else if (command == "terraingrid") {   // terraingrid [toggle]: the terrain view's grid switch (toggle: as the grid key's message)
             std::string what; words >> what;
             native::NativeTerrainGridCommand(what == "toggle");
+        } else if (command == "levelcells") {   // levelcells [X Z]: the cells the terrain view draws level under lots
+            int x = -1, z = -1;
+            const bool one = static_cast<bool>(words >> x >> z);
+            native::NativeLevelCellsCommand(one, x, z);
         } else if (command == "zonealpha") {   // zonealpha N: the zone overlay's alpha as a data view sets it (-1: back to the default)
             int alpha = -1; words >> alpha;
             native::NativeZoneAlpha(alpha);
