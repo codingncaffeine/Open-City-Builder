@@ -800,7 +800,6 @@ void cSC4DemandSimulator::DoIdle(std::uint32_t elapsedMs) {
     const std::uint64_t deadline =
         h->NowCycles() + static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<float>(static_cast<int>(elapsedMs)) *
                                                                               h->MillisecondsToCycles()));
-    bool timedOut = false;
     int limit = 0x400;
     CensusInfo* census = census_;
     if (!census) {
@@ -809,11 +808,9 @@ void cSC4DemandSimulator::DoIdle(std::uint32_t elapsedMs) {
     }
     for (;;) {
         limit += 0x400;
-        if ((limit & 0x3ff) == 0 && h->NowCycles() > deadline) {
-            timedOut = true;
-            break;
-        }
-        if (timedOut) break;
+        // Windows 0x006a7020: out of time leaves the walk where it is; the next idle call goes on from that cell and
+        // only a finished walk is applied
+        if ((limit & 0x3ff) == 0 && h->NowCycles() > deadline) return;
         int x = 0;
         if (census->state == 0) {
             census->state = 1;

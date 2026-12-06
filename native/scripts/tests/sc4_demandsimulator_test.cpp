@@ -130,6 +130,7 @@ struct FakeHost final : IDemandSimulatorHost {
     int shutdownCallbacks = 0;
     std::uint32_t day = 1000;
     std::uint64_t cycles = 0;
+    std::uint64_t cycleStep = 0;         // the clock moves this far on every reading
     float msToCycles = 1000.0f;
     int cellX = 2, cellZ = 1;
     std::uint32_t airportTrips = 3, seaportTrips = 1;
@@ -171,7 +172,7 @@ struct FakeHost final : IDemandSimulatorHost {
         (void)type;
     }
     std::uint32_t CurrentDayNumber() override { return day; }
-    std::uint64_t NowCycles() override { return cycles; }
+    std::uint64_t NowCycles() override { cycles += cycleStep; return cycles; }
     float MillisecondsToCycles() override { return msToCycles; }
     void ExemplarKeysOfType(std::uint32_t, std::vector<cGZPersistResourceKey>& out) override {
         for (const auto& entry : exemplars) out.push_back(entry.first);
@@ -461,7 +462,17 @@ int main() {
     CHECK(sim->State() == 0);
     sim->DoIdle(5);                                // state 0 -> 1
     CHECK(sim->State() == 1);
-    sim->DoIdle(5);                                // census over a 2x1 city -> state 2
+    // The walk runs out of time after one cell (Windows 0x006a7020): nothing is applied, the next call goes on from
+    // that cell, and the finished walk counts both cells once.
+    const float pendingBefore = sim->GetDemand(0x1011, 0)->QueryNewDemand();
+    host.cycleStep = 4000;                         // budget 6 ms = 6000: two clock readings fit, the third is late
+    sim->DoIdle(6);
+    CHECK(sim->State() == 1);
+    CHECK_NEAR(sim->GetDemand(0x1011, 0)->QueryNewDemand(), pendingBefore);
+    int calls = 1;
+    while (sim->State() == 1 && calls < 10) { sim->DoIdle(6); ++calls; }
+    host.cycleStep = 0;
+    CHECK(calls == 3);
     CHECK(sim->State() == 2);
     CHECK_NEAR(sim->CensusForTest().at(0x2112), 100.0);   // 2 cells * (workforce 0.5 * 100)
     CHECK_NEAR(sim->CensusForTest().at(0x1011), 200.0);   // 2 cells * 100: the wealth total takes no workforce share (i386 0x00192b0c)
