@@ -4,7 +4,7 @@
 # beside every definition of that class in the port that no Windows function is paired with yet.
 #   python3 -I tools/names/win_classsheet.py --next [CLASS]   writes re/names/owner/sheet.md (rows R01.., port list P01..)
 #   python3 -I tools/names/win_classsheet.py --take           reads re/names/owner/verdicts.tsv:
-#                                                        Rnn <TAB> Pnn | covered | replaced | compiler | n <TAB> evidence
+#                                                        Rnn <TAB> Pnn | file:line Name | covered | replaced | compiler | n <TAB> evidence
 # Known rows are mixed in: functions of the class a reader already paired, with their definition back in the port
 # list. --take refuses the sheet when a known row is given another definition. A Pnn answer becomes a wired row of
 # re/names/win-hand.tsv; an n leaves the row open and it is not shown again. Then win_hand.py and win_ledger.py.
@@ -110,6 +110,14 @@ def take():
     missing = [k for k in key if k not in ver]
     if missing:
         sys.exit('no verdict for: ' + ' '.join(missing))
+    defs = {'%s:%d %s' % (f, line, name) for f, line, name, win in W.port_defs()}
+    for k, v in ver.items():                # a port definition outside the sheet's list: file:line Name
+        if ' ' in v[1] and ':' in v[1]:
+            full = v[1] if v[1].startswith('native/src/') else 'native/src/' + v[1]
+            if full not in defs:
+                sys.exit('%s: the port does not define %s' % (k, v[1]))
+            ports['@' + k] = full
+            v[1] = '@' + k
     used = collections.Counter(v[1] for k, v in ver.items() if v[1] in ports)
     twice = [p for p, n in used.items() if n > 1]
     if twice:
