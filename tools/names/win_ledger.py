@@ -105,6 +105,13 @@ def report(out):
     done = n - tot['open']
     print('Windows functions answered: %d of %d (%.1f%%), %.1f%% of the bytes; open %d' % (
         done, n, 100.0 * done / n, 100.0 * (b - byt['open']) / b, tot['open']))
+    # the open rows split by whether any coverage run of the original ever reached them (re/names/win-cover.tsv):
+    # the ones retail runs are the work list; the ones it never ran in any scenario so far come after
+    cov = os.path.join(W.N, 'win-cover.tsv')
+    if os.path.exists(cov):
+        ran = {W.a8(c[0]) for c in W.rows(cov)}
+        o_ran = sum(1 for r in out if r[4] == 'open' and W.a8(r[0]) in ran)
+        print('open that retail ran: %d; open that no retail run has reached: %d' % (o_ran, tot['open'] - o_ran))
     owned = sum(1 for r in out if r[2])
     print('with an owner: %d (%d of the open ones)' % (owned, sum(1 for r in out if r[2] and r[4] == 'open')))
 

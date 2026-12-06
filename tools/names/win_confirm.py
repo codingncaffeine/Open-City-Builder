@@ -50,10 +50,11 @@ def nxt(n):
     led = ledger()
     seen = {c[0] for c in W.rows(SEEN, skip=0)} if os.path.exists(SEEN) else set()
     rows = []
+    ran = {W.a8(c[0]) for c in W.rows(os.path.join(W.N, 'win-cover.tsv'))}
     for c in W.rows(os.path.join(W.N, 'win-pair.tsv')):
         if len(c) >= 3 and led.get(c[0], [''] * 5)[4] == 'open' and c[0] not in seen and float(c[2]) >= FLOOR:
             lead = float(c[2]) - (float(c[4]) if len(c) > 4 else -9)
-            rows.append((float(c[2]) + min(lead, 2.0), c[0], c[1]))
+            rows.append((float(c[2]) + min(lead, 2.0) + (3.0 if c[0] in ran else 0.0), c[0], c[1]))   # retail-run rows first
     rows.sort(reverse=True)
     real = rows[:n]
     rnd = random.Random(len(seen) * 7919 + len(real))
