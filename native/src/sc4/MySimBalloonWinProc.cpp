@@ -156,7 +156,9 @@ bool cSC4MySimBalloonWinProc::Init() {
 void cSC4MySimBalloonWinProc::on_paint() {
     if (!dirty_) return;
     cIGZWin* window = Win();
-    auto* target = window ? static_cast<cIGZBuffer*>(window->GetPrivateBuffer()) : nullptr;   // 0x194
+    // 0x194: the window's private buffer, as the cIGZBuffer the original holds there (the port's window buffer is an IWinBuffer)
+    auto* privateBuffer = window ? static_cast<IWinBuffer*>(window->GetPrivateBuffer()) : nullptr;
+    cIGZBuffer* target = privateBuffer ? privateBuffer->AsGZBuffer() : nullptr;
     if (!target || icons_.empty() || !icons_[0]) return;
     cIGZBuffer* first = icons_[0].get();
     const auto lockFlags = static_cast<cIGZBuffer::eLockFlags>(0x8010);
