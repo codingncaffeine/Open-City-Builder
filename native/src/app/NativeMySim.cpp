@@ -1575,6 +1575,16 @@ static void PrintOpinionFields(cSC4MySim& sim, int slot) {
 sc4::cSC4MySimAgentSimulator* NativeMySimAgentSimulator() { return Agent(); }
 
 // Kit command `mysims`: the agent simulator's sims and their state (read only).
+bool NativeOpenQueryDialog(sc4::cISC4Occupant* occupant);   // app/NativeQuery.cpp
+// Kit: the query dialog of the MySim's residence, opened as the advisors' window_query opens one (querymysim kit command).
+bool NativeMySimQueryHome(int slot) {
+    cSC4MySimAgentSimulator* agent = Agent();
+    cISC4MySim* sim = agent && slot >= 0 && slot < kMySimAgentSlots ? agent->Sim(slot) : nullptr;
+    cISC4BuildingOccupant* home = sim ? sim->GetResidence() : nullptr;
+    std::printf("querymysim: slot %d home %s\n", slot, home ? "yes" : "none");
+    return home && NativeOpenQueryDialog(home->AsOccupant());
+}
+
 void NativeMySimReport() {
     cSC4MySimAgentSimulator* agent = Agent();
     if (!agent) { std::printf("mysims: no agent simulator\n"); return; }

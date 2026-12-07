@@ -26,6 +26,7 @@
 #include "sc4/SLBuffer.h"
 #include "sc4/SLString.h"
 #include "sc4/ServiceLocator.h"
+#include "sc4/AuraSimulator.h"
 #include "sc4/StringDetokenizer.h"
 #include "sc4/TrafficSimulator.h"
 #include "sc4/View3DWin.h"
@@ -728,6 +729,15 @@ public:
     // IsOccupantSubwayStation) a subway connection. Each is made with one reference, placed at the center of the lot's center
     // cell (spCity vslot 0x184) at the placement height, Init, given the building, inserted into the occupant manager (vslot
     // 0x50, data 0) and released.
+    void AddTransientAuraEffect(float x, float z, int effect) override {
+        cSC4City* city = HostCity();
+        cIGZUnknown* object = city ? city->GetComponent(CityComponent::AuraSimulator) : nullptr;
+        void* raw = nullptr;
+        if (!object || !object->QueryInterface(kGZIID_cISC4AuraSimulator, &raw) || !raw) return;
+        auto* aura = static_cast<cISC4AuraSimulator*>(raw);
+        aura->AddTransientEffect(x, z, static_cast<TransientAuraEffect>(effect));
+        aura->Release();
+    }
     void ConnectLotUtilities(cSC4Lot* lot, const SC4Rect<int>& rect, const cS3DVector3& position) override {
         cIGZUnknown* building = lot ? lot->GetBuilding() : nullptr;
         void* view = nullptr;

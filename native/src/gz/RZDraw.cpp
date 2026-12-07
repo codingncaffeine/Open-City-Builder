@@ -1,6 +1,7 @@
 #include "gz/RZDraw.h"
 
 #include <algorithm>
+#include <list>
 
 #include "rz/SpanList.h"
 
@@ -392,4 +393,115 @@ bool RZDrawDrawCircle(cIGZBuffer* buffer, int left, int top, int right, int bott
         } while (x < radius);
     }
     return true;
+}
+
+namespace {
+// One row segment of the seed fill: the row it was found on, its span and the direction to look next (y + dy).
+struct FillSegment {
+    int y, left, right, dy;
+};
+
+// The seed fill of one bit depth (GOG Windows build 0x008d9990 / 0x008d9be0 / 0x008d9e30 / 0x008da100). `Read` gives
+// the compared value of a pixel, `Write` stores the colour. Deviation: the original pushes its first two segments
+// unchecked, so a seed on the last row reads one row past the buffer; here rows outside the buffer are skipped.
+template <class Read, class Write>
+void SeedFill(int x, int y, int width, int height, std::uint32_t color, Read read, Write write) {
+    if ((x | y) < 0 || x >= width || y >= height) return;
+    const std::uint32_t old = read(x, y);
+    if (old == color) return;
+    std::list<FillSegment> queue;
+    queue.push_back({y, x, x, 1});
+    queue.push_back({y + 1, x, x, -1});
+    while (!queue.empty()) {
+        const FillSegment segment = queue.front();
+        queue.pop_front();
+        const int row = segment.y + segment.dy;
+        const int x1 = segment.left, x2 = segment.right, dy = segment.dy;
+        if (row < 0 || row >= height) continue;
+        int at = x1;
+        for (; at >= 0 && read(at, row) == old; --at) write(at, row);
+        int left = 0;
+        if (at >= x1) goto skip;
+        left = at + 1;
+        if (left < x1 && row - dy >= 0 && row - dy < height) queue.push_back({row, left, x1 - 1, -dy});
+        at = x1 + 1;
+        do {
+            for (; at < width && read(at, row) == old; ++at) write(at, row);
+            if (row + dy >= 0 && row + dy < height) queue.push_back({row, left, at - 1, dy});
+            if (at > x2 + 1 && row - dy >= 0 && row - dy < height) queue.push_back({row, x2 + 1, at - 1, -dy});
+        skip:
+            for (++at; at <= x2 && read(at, row) != old; ++at) {}
+            left = at;
+        } while (at <= x2);
+    }
+}
+}  // namespace
+
+bool RZDrawFloodFill(cIGZBuffer* buffer, int x, int y, std::uint32_t color) {
+    auto* bits = static_cast<std::uint8_t*>(buffer->GetColorSurfaceBits());
+    const std::size_t stride = buffer->GetColorSurfaceStride();
+    const int width = static_cast<int>(buffer->Width()), height = static_cast<int>(buffer->Height());
+    if (!bits) return false;
+    auto at = [&](int px, int py, int size) { return bits + static_cast<std::size_t>(py) * stride + static_cast<std::size_t>(px) * size; };
+    switch (buffer->GetBitsPerPixel()) {
+    case 8:
+        SeedFill(x, y, width, height, color, [&](int px, int py) -> std::uint32_t { return *at(px, py, 1); },
+                 [&](int px, int py) { *at(px, py, 1) = static_cast<std::uint8_t>(color); });
+        return true;
+    case 16:
+        SeedFill(x, y, width, height, color,
+                 [&](int px, int py) -> std::uint32_t { return *reinterpret_cast<std::uint16_t*>(at(px, py, 2)); },
+                 [&](int px, int py) { *reinterpret_cast<std::uint16_t*>(at(px, py, 2)) = static_cast<std::uint16_t>(color); });
+        return true;
+    case 24:
+        SeedFill(x, y, width, height, color,
+                 [&](int px, int py) -> std::uint32_t {
+                     const std::uint8_t* p = at(px, py, 3);
+                     return static_cast<std::uint32_t>(p[0]) | static_cast<std::uint32_t>(p[1]) << 8 | static_cast<std::uint32_t>(p[2]) << 16;
+                 },
+                 [&](int px, int py) {
+                     std::uint8_t* p = at(px, py, 3);
+                     p[0] = static_cast<std::uint8_t>(color);
+                     p[1] = static_cast<std::uint8_t>(color >> 8);
+                     p[2] = static_cast<std::uint8_t>(color >> 16);
+                 });
+        return true;
+    case 32: {
+        // the area's colour and every compare drop the top byte; the colour itself is compared and written whole
+        SeedFill(x, y, width, height, color,
+                 [&](int px, int py) -> std::uint32_t { return *reinterpret_cast<std::uint32_t*>(at(px, py, 4)) & 0xffffffu; },
+                 [&](int px, int py) { *reinterpret_cast<std::uint32_t*>(at(px, py, 4)) = color; });
+        return true;
+    }
+    default:
+        return false;
+    }
+}
+
+bool GenericBufferClip(cIGZBuffer* buffer, cRZRect& source, cRZRect& dest, const cRZRect* clip) {
+    cRZRect area;
+    buffer->GetBufferArea(area);
+    int over = dest.right - area.right;
+    if (over > 0) { dest.right -= over; source.right -= over; }
+    if (dest.right <= dest.left) return false;
+    over = -dest.left;
+    if (over > 0) { dest.left += over; source.left += over; }
+    if (dest.left >= dest.right) return false;
+    over = dest.bottom - area.bottom;
+    if (over > 0) { dest.bottom -= over; source.bottom -= over; }
+    if (dest.bottom <= dest.top) return false;
+    over = -dest.top;
+    if (over > 0) { dest.top += over; source.top += over; }
+    if (dest.top >= dest.bottom) return false;
+    if (clip) {
+        over = dest.right - clip->right;
+        if (over > 0) { dest.right -= over; source.right -= over; }
+        over = clip->left - dest.left;
+        if (over > 0) { dest.left += over; source.left += over; }
+        over = dest.bottom - clip->bottom;
+        if (over > 0) { dest.bottom -= over; source.bottom -= over; }
+        over = clip->top - dest.top;
+        if (over > 0) { dest.top += over; source.top += over; }
+    }
+    return dest.left < dest.right && dest.top < dest.bottom;
 }

@@ -698,6 +698,7 @@ void Frame() {
     gLaps.Lap("anim");
     native::EndFrameJobs();
     native::TickAudio();   // the framework's tick of the radio and the soundscape and ambience managers
+    native::TickScriptServer();   // the framework's tick of the script server (its scripts run here)
     PumpTimers();
     gLaps.Lap("jobs+audio");
     cSC4App* app = native::BootApplication();
@@ -1491,6 +1492,10 @@ int RunScenario(const std::string& path) {
             std::string code;
             std::getline(words, code);
             native::NativeRunCityLua(code.c_str());
+        } else if (command == "slua") {   // slua CODE: run CODE in the script server's Lua (the sc4app command table); it runs on the next ticks
+            std::string code;
+            std::getline(words, code);
+            native::NativeRunScriptServerLua(code.c_str());
         } else if (command == "alua") {   // alua CODE: run CODE in the app's Lua (the advisors' VM) and print what it returns
             std::string code;
             std::getline(words, code);
@@ -1851,6 +1856,14 @@ int RunScenario(const std::string& path) {
             int limit = 40;
             words >> skip >> limit;
             native::NativeQueryReport(skip.empty() ? 0u : static_cast<std::uint32_t>(std::strtoul(skip.c_str(), nullptr, 16)), limit);
+        } else if (command == "queryui") {   // queryui UI: the query dialog of the first building whose query window is UI (hex)
+            std::string ui;
+            words >> ui;
+            native::NativeQueryOpenUi(static_cast<std::uint32_t>(std::strtoul(ui.c_str(), nullptr, 16)));
+        } else if (command == "querymysim") {   // querymysim [SLOT]: the query dialog of a MySim's residence
+            int slot = 0;
+            words >> slot;
+            native::NativeMySimQueryHome(slot);
         } else if (command == "querydump") {   // querydump X Z: the debug query's Query.txt dump of a city cell (what its click writes)
             int x = 0, z = 0;
             words >> x >> z;
@@ -2734,6 +2747,7 @@ int main(int argc, char** argv) {
         // dialog: what a dialog posts is delivered while it is open (the Audio Options dialog's switches, sliders, Preview
         // and Stop reach the radio at once) and the radio goes on to its next song.
         native::TickAudio();
+        native::TickScriptServer();
         if (cSC4App* app = native::BootApplication()) {
             app->RunMessageServerPump(0, 64, 4);
             app->RunMessageServer2Pump(0, 64, 4);

@@ -354,6 +354,41 @@ std::int32_t SFILTER_unpackf(Addr self, std::int32_t frames, Addr, Addr out, std
 
 std::int32_t SFILTER_unpackfgetframe(Addr self) { return rds32(self + 0x20); }   // @ 0x005948d0
 
+// SFILTER_unpacklf (GOG Windows build 0x00873440): the looped PCM sample. Frames are copied from the play position up to
+// the loop end (inclusive); past it the position goes back to the loop start, until the request is filled.
+std::int32_t SFILTER_unpacklf(Addr self, std::int32_t frames, Addr, Addr out, std::int32_t) {
+    while (frames > 0) {
+        const std::uint32_t at = rd32(self + 0x20);
+        std::int32_t count = static_cast<std::int32_t>(rd32(self + 0x28) - at + 1);
+        if (frames < count) count = frames;
+        if (rd32(self + 0x2c) != 0) {
+            const std::uint32_t fn = rd32(g_sndmix + 0x200);
+            if (fn == code::decode16x87) _decode16x87(count, rd32(self + 0x1c) + at * 2, out);
+            else std::fprintf(stderr, "sndsys: decode16 routine %08x unknown\n", fn);
+        } else {
+            _decode8x87(count, at + rd32(self + 0x1c), out);
+        }
+        const std::uint32_t next = at + static_cast<std::uint32_t>(count);
+        frames -= count;
+        wr32(self + 0x20, next);
+        out += static_cast<Addr>(count) * 4;
+        if (next > rd32(self + 0x28)) wr32(self + 0x20, rd32(self + 0x24));
+    }
+    return 1;
+}
+
+// SFILTER_unpacklfinit (GOG Windows build 0x008734b0): the sample, position 0, the loop start and end, the 16-bit flag;
+// the frame position is read through the one-shot reader.
+void SFILTER_unpacklfinit(Addr self, Addr params) {
+    wr32(self, code::SFILTER_unpacklf);
+    wr32(self + 0x1c, rd32(params));
+    wr32(self + 0x20, 0);
+    wr32(self + 0x24, rd32(params + 0x10));
+    wr32(self + 0x28, rd32(params + 0x14));
+    wr32(self + 0x2c, rd32(params + 0x18));
+    wr32(params + 0x24, code::SFILTER_unpackfgetframe);
+}
+
 // SFILTER_unpackfinit @ 0x005949ce
 void SFILTER_unpackfinit(Addr self, Addr params) {
     wr32(self, code::SFILTER_unpackf);
@@ -373,6 +408,7 @@ std::int32_t CallFilterProcess(std::uint32_t fn, Addr state, std::int32_t frames
     case code::SFILTER_unpackxaf: return SFILTER_unpackxaf(state, frames, in, out, channel);
     case code::SFILTER_unpackxalf: return SFILTER_unpackxalf(state, frames, in, out, channel);
     case code::SFILTER_unpackf: return SFILTER_unpackf(state, frames, in, out, channel);
+    case code::SFILTER_unpacklf: return SFILTER_unpacklf(state, frames, in, out, channel);
     case code::SFILTER_rsf: return SFILTER_rsf(state, frames, in, out, channel);
     case code::SFILTER_ft16: return SFILTER_ft16(state, frames, in, out, channel);
     case code::SFILTER_lpfRC: return SFILTER_lpfRC(state, frames, in, out, channel);
@@ -397,6 +433,7 @@ void CallFilterInit(std::uint32_t fn, Addr state, Addr params) {
     case code::SFILTER_unpackxafinit: SFILTER_unpackxafinit(state, params); return;
     case code::SFILTER_unpackxalfinit: SFILTER_unpackxalfinit(state, params); return;
     case code::SFILTER_unpackfinit: SFILTER_unpackfinit(state, params); return;
+    case code::SFILTER_unpacklfinit: SFILTER_unpacklfinit(state, params); return;
     default: std::fprintf(stderr, "sndsys: filter init %08x not ported\n", fn);
     }
 }

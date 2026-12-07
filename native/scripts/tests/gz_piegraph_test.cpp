@@ -30,6 +30,7 @@ bool Near(float a, float b) { return std::fabs(a - b) < 1e-4f; }
 int main() {
     FakeMgr mgr; Host host; SetGraphHost(&host);
     FakeWinGraphics graphics; SetWinGraphics(&graphics);
+    IPieDrawing* builtIn = PieDrawing();                                 // the GOG Windows build's own drawing
     Draw draw; SetPieDrawing(&draw);
     auto* canvas = new cGZBuffer(); canvas->AddRef();
     canvas->Init(200, 120, cGZBufferColorType{kBufferColorRGB565, 16});
@@ -171,6 +172,48 @@ int main() {
     pie->Shutdown();
     CHECK(pie->Release() == 0);
     face->Release(); side->Release(); canvas->Release();
+
+    // the built-in drawing: the flood fill (0x008da370) stops at a line of another colour (the control: the far side
+    // keeps its colour), on 16 and 32 bits
+    CHECK(builtIn != nullptr && builtIn != &draw);
+    for (std::uint32_t bits : {16u, 32u}) {
+        auto* area = new cGZBuffer(); area->AddRef();
+        area->Init(12, 6, cGZBufferColorType{bits == 16 ? kBufferColorRGB565 : kBufferColorXRGB8888, bits});
+        area->Fill(0x10, nullptr);
+        for (std::uint32_t y = 0; y < 6; ++y) area->SetPixel(5, y, 0x20);
+        CHECK(area->Lock(static_cast<cIGZBuffer::eLockFlags>(0x8400)));
+        builtIn->FloodFill(area, 1, 5, 0x30);                            // a seed on the last row
+        area->Unlock(static_cast<cIGZBuffer::eLockFlags>(0x8400));
+        int filled = 0, kept = 0;
+        for (std::uint32_t y = 0; y < 6; ++y)
+            for (std::uint32_t x = 0; x < 12; ++x) {
+                if (x < 5 && area->GetPixel(x, y) == 0x30) ++filled;
+                if (x > 5 && area->GetPixel(x, y) == 0x10) ++kept;
+            }
+        CHECK(filled == 30 && kept == 36 && area->GetPixel(5, 3) == 0x20);
+        area->Release();
+    }
+    // the saturation mask blit (0x009b58de / 0x009b2fe0): mask 0x80 keeps the pixel, 0xff lightens, 0x00 blacks out,
+    // 0x40 halves; the target is clipped to the destination (the last mask column falls outside)
+    {
+        auto* dest = new cGZBuffer(); dest->AddRef(); dest->Init(4, 1, cGZBufferColorType{kBufferColorRGB565, 16});
+        const std::uint32_t grey = dest->ConvertRGBValueToNative(128, 128, 128);
+        dest->Fill(grey, nullptr);
+        auto* mask = new cGZBuffer(); mask->AddRef(); mask->Init(5, 1, cGZBufferColorType{kBufferColorDefault, 8});
+        auto* bytes = static_cast<std::uint8_t*>(mask->GetColorSurfaceBits());
+        const std::uint8_t values[5] = {0x80, 0xff, 0x00, 0x40, 0xff};
+        for (int i = 0; i < 5; ++i) bytes[i] = values[i];
+        builtIn->SaturationMaskBlt(dest, mask, cRZRect{0, 0, 5, 1}, cRZPoint{0, 0});
+        std::uint8_t r[4], g[4], b[4];
+        for (std::uint32_t x = 0; x < 4; ++x) dest->ConvertNativeValueToRGB(dest->GetPixel(x, 0), r[x], g[x], b[x]);
+        std::uint8_t r0, g0, b0;
+        dest->ConvertNativeValueToRGB(grey, r0, g0, b0);
+        CHECK(r[0] == r0 && g[0] == g0 && b[0] == b0);
+        CHECK(r[1] > 240 && g[1] > 240 && b[1] > 240);
+        CHECK(r[2] == 0 && g[2] == 0 && b[2] == 0);
+        CHECK(r[3] < r0 && r[3] >= r0 / 2 - 8 && r[3] <= r0 / 2 + 8);
+        mask->Release(); dest->Release();
+    }
     std::printf(failures ? "FAILED\n" : "gz_piegraph ok\n");
     return failures != 0;
 }

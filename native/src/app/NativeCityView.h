@@ -77,6 +77,8 @@ sc4::cSC4OccupantFilter* NativeQueryFilter(int kind);
 // The bulldozer's cSC4DemolishableOccupantFilter, one reference (app/NativeDemolishTool.cpp).
 sc4::cSC4OccupantFilter* NativeDemolishableFilter();
 void NativeQueryReport(std::uint32_t skipUi, int limit);   // the query tool's buildings (querylist kit command; app/NativeQuery.cpp)
+bool NativeQueryOpenUi(std::uint32_t ui);   // the query dialog of the first building with that query window (queryui kit command)
+bool NativeMySimQueryHome(int slot);        // the query dialog of a MySim's residence (querymysim kit command; app/NativeMySim.cpp)
 void NativeTrailerReport(int limit);  // the trailer vehicles on screen and the cars they pull (app/NativeAutomataGenerator.cpp)
 void NativeCarReport(int samples);  // the vehicle manager's traffic automata: paths, states, samples over time (app/NativeTrafficReport.cpp)
 void NativeMySimReport();                  // kit command `mysims`: the MySims of the city and their state (app/NativeMySim.cpp)

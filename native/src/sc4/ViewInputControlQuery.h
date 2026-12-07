@@ -46,6 +46,8 @@ namespace sc4 {
 struct cSC4TripData;   // sc4/Lot.h
 struct TractGrowthAttemptRecord;   // sc4/TractDeveloper.h
 struct TractGrowthRecord;
+class cISC4BuildingOccupant;   // sc4/BuildingOccupant.h
+class cISC4MySim;              // sc4/MySim.h
 
 constexpr std::uint32_t kGZIID_cSC4ViewInputControlQuery = 0x452294aa;   // cIGZMessageTarget2 sub-object
 
@@ -548,6 +550,11 @@ public:
     virtual std::uint32_t DeveloperTypeOf(std::uint32_t buildingType, std::uint32_t wealth) { (void)buildingType; (void)wealth; return 0; }
     // cSLBuffer(key {0x856ddbac, 0x46a006b0, instance}, 1): a hover tip image (one reference), null when missing.
     virtual cIGZBuffer* LoadTipImage(std::uint32_t instance) { (void)instance; return nullptr; }
+    // spCity vslot 0x11c (the MySim agent simulator) -> vslot 0x24: the MySim living in the building (not counted), null
+    // when none.
+    virtual cISC4MySim* MySimLivesHere(cISC4BuildingOccupant* building) { (void)building; return nullptr; }
+    // SL::spSC4 vslot 0xf4 GetMySimDirectory.
+    virtual bool MySimDirectory(cIGZString& out) { (void)out; return false; }
     virtual bool TerrainCellHasWater(int x, int z) { (void)x; (void)z; return false; }   // SL::spCity vslot 0x2a0 (terrain) -> vslot 0x110
     virtual std::uint32_t ZoneTypeAt(int x, int z) { (void)x; (void)z; return 0xff; }     // SL::spZoneManager vslot 0x60
     // SC4LoadExemplarString @ 0x100121132: the localized string the property names; false when it has none.
@@ -842,6 +849,12 @@ public:
     static bool SetOrGetRCIBuildingTraffic(cIGZWin* win, std::uint32_t id, bool set, cISC4Occupant* occupant);     // @ 0x1002da462
     static bool SetOrGetResidentialBuildingEQ(cIGZWin* win, std::uint32_t id, bool set, cISC4Occupant* occupant);  // @ 0x1002da724
     static bool SetOrGetResidentialBuildingHQ(cIGZWin* win, std::uint32_t id, bool set, cISC4Occupant* occupant);  // @ 0x1002da7b2
+    // Rows the GOG Windows row table fills and the Mac-named batches above lack (6o item 3).
+    static bool SetOrGetAirportOccupantNoisePollution(cIGZWin* win, std::uint32_t id, bool set, cISC4Occupant* occupant);   // Windows 0x004cc120
+    static bool SetOrGetWaterPollutionVolume(cIGZWin* win, std::uint32_t id, bool set, cISC4Occupant* occupant);   // Windows 0x004c7910
+    static bool SetOrGetAirPollutionVolume(cIGZWin* win, std::uint32_t id, bool set, cISC4Occupant* occupant);     // Windows 0x004c8420
+    static bool SetOrGetRCIBuildingWealth(cIGZWin* win, std::uint32_t id, bool set, cISC4Occupant* occupant);      // Windows 0x004d3500
+    static bool SetOrGetResidentialBuildingMySim(cIGZWin* win, std::uint32_t id, bool set, cISC4Occupant* occupant);   // Windows 0x004cdcc0
     static bool SetOrGetNeighborConnectionNeighborCityName(cIGZWin* win, std::uint32_t id, bool set, int x, int z,
                                                            int connectionType);                     // @ 0x1002d90d6
     static bool SetOrGetNeighborConnectionNeighborCityMayorName(cIGZWin* win, std::uint32_t id, bool set, int x,

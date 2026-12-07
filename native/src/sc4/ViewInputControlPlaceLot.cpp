@@ -1087,6 +1087,17 @@ bool cSC4ViewInputControlPlaceLot::PlaceLot(const cS3DVector3& position, int fac
             if (host->Budget()) host->Budget()->Deposit(cost);
         } else {
             if (cost != 0 && host->Budget()) host->Budget()->Withdraw(cost);
+            // GOG Windows build 0x004be150 (called by PlaceLot 0x004c1c27): a transient aura effect of kind 2 at the new
+            // building's position.
+            void* raw = nullptr;
+            cIGZUnknown* building = lot->GetBuilding();
+            if (building && building->QueryInterface(kGZIID_cISC4Occupant, &raw) && raw) {
+                auto* occupant = static_cast<cISC4Occupant*>(raw);
+                float at[3] = {0.0f, 0.0f, 0.0f};
+                occupant->GetPosition(at);
+                host->AddTransientAuraEffect(at[0], at[2], 2);
+                occupant->Release();
+            }
             host->ConnectLotUtilities(lot, rect, position);
             if (playEffects) {
                 const int largest = std::max(rect.x1 - rect.x0, rect.z1 - rect.z0);

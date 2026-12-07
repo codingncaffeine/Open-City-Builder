@@ -19,6 +19,8 @@ void AudioPreAppInit(cGZFramework& framework);
 bool AudioPostAppInit(cGZFramework& framework);
 // One frame: the framework's tick of the radio, the soundscape manager and the ambience manager.
 void TickAudio();
+void TickScriptServer();                       // app/NativeLuaScriptServer.cpp: the framework tick of the script server
+int NativeRunScriptServerLua(const char* code);   // the slua kit command
 // The directors' PreAppShutdown, the sound services' Shutdown and the sound output's end (before the platform's audio closes).
 void AudioPreAppShutdown();
 bool AudioRunning();   // the sound services are up

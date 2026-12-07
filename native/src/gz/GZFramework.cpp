@@ -427,6 +427,16 @@ bool cGZFramework::RunHooks(int phase) {
     return true;
 }
 
+// GOG Windows build 0x00879685: the tick paused around a warning box titled "Exception encountered" (no text: the
+// default "??? Unknown exception ??").
+void cGZFramework::ReportException(const char* text) {
+    if (!text) text = "??? Unknown exception ??";
+    ToggleTick(false);
+    if (sPlatform) sPlatform->ShowWarningBox("Exception encountered", text);
+    else std::fprintf(stderr, "Exception encountered: %s\n", text);
+    ToggleTick(true);
+}
+
 bool cGZFramework::HookPreFrameWorkInit() { return RunHooks(0); }
 bool cGZFramework::HookPreAppInit() { return RunHooks(1); }
 bool cGZFramework::HookPostAppInit() { return RunHooks(2); }

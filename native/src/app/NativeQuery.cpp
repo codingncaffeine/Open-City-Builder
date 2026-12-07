@@ -76,6 +76,9 @@
 #include "sc4/NetworkOccupant.h"
 #include "sc4/cSC4City.h"
 #include "sc4/cSC4ZoneManager.h"
+#include "app/NativeBoot.h"
+#include "sc4/App.h"
+#include "sc4/MySimAgentSimulator.h"
 
 namespace native {
 sc4::IQueryPathView* NativeCreatePathView();          // app/NativePathView.cpp
@@ -93,6 +96,7 @@ const sc4::cSC4SimGrid<std::uint8_t>* NativeFlammabilityGrid();   // app/NativeA
 
 void NativeSwitchStoplightStates(cIGZUnknown* object);               // NativeTrafficNetworkMap.cpp
 void NativeFollowAutomaton(cIGZUnknown* automaton);                   // NativeAutomataManagerHost.cpp
+sc4::cSC4MySimAgentSimulator* NativeMySimAgentSimulator();            // app/NativeMySim.cpp
 namespace {
 using namespace sc4;
 
@@ -1231,6 +1235,16 @@ public:
         if (!types) return 0;
         return cSC4BuildingDevelopmentSimulator::GetDeveloperType_Static(types->Profile(type).purpose, static_cast<std::int32_t>(wealth));
     }
+    cISC4MySim* MySimLivesHere(cISC4BuildingOccupant* building) override {
+        cSC4MySimAgentSimulator* agent = NativeMySimAgentSimulator();
+        return agent ? agent->MySimLivesHere(building) : nullptr;
+    }
+    bool MySimDirectory(cIGZString& out) override {
+        cSC4App* app = BootApplication();
+        if (!app) return false;
+        app->GetMySimDirectory(out);
+        return true;
+    }
     cIGZBuffer* LoadTipImage(std::uint32_t instance) override {
         cSLBuffer image(cGZPersistResourceKey{0x856ddbac, 0x46a006b0, instance}, 1, false);
         cIGZBuffer* buffer = image.GetBuffer();
@@ -1303,6 +1317,31 @@ void NativeQueryReport(std::uint32_t skipUi, int limit) {
 // cSC4ViewInputControlQuery::DoQueryDialog for the advisors' window_query (i386 LUAExtension_window_query 0x00445ab4).
 bool NativeOpenQueryDialog(sc4::cISC4Occupant* occupant) {
     return occupant && sc4::cSC4ViewInputControlQuery::DoQueryDialog(occupant);
+}
+
+// Kit: the query dialog of the first building (by cell) whose query window is `ui`, opened as the advisors' window_query
+// opens it (the `queryui` kit command); false when the city has none.
+bool NativeQueryOpenUi(std::uint32_t ui) {
+    cSC4City* city = HostCity();
+    if (!city) return false;
+    for (int x = 0; x < static_cast<int>(city->CellCountX()); ++x) {
+        for (int z = 0; z < static_cast<int>(city->CellCountZ()); ++z) {
+            cSC4Lot* lot = NativeLotAtCell(x, z, false);
+            sc4::cISC4Occupant* occupant = lot ? AsOccupant(lot->GetBuilding()) : nullptr;
+            if (!occupant) continue;
+            std::uint32_t value = 0;
+            sc4::cISCPropertyHolder* holder = occupant->AsPropertyHolder();
+            const bool match = holder && cSCPropertyHelp::GetPropertyValue(holder, 0x2a499f85, value) && value == ui;
+            if (match) {
+                std::printf("queryui: %08x at cell %d,%d\n", ui, x, z);
+                NativeOpenQueryDialog(occupant);
+            }
+            occupant->Release();
+            if (match) return true;
+        }
+    }
+    std::printf("queryui: no building with %08x\n", ui);
+    return false;
 }
 
 void InstallQueryHost() {

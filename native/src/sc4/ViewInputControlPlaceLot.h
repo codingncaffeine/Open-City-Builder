@@ -377,6 +377,8 @@ public:
     // The lot's utility connections (i386 0x002d814a, after a successful construction): a building whose property holder has
     // property 0x88ed3303 gets a cSC4PipeConnectionOccupant, a subway station (SL::NetworkManager() IsOccupantSubwayStation)
     // a cSC4SubwayConnectionOccupant, each at the center cell of `rect` at the height of the placement position.
+    // SL::spAuraSim slot 0x18 AddTransientEffect(x, z, effect) (GOG Windows build 0x004be150 passes kind 2).
+    virtual void AddTransientAuraEffect(float x, float z, int effect) { (void)x; (void)z; (void)effect; }
     virtual void ConnectLotUtilities(cSC4Lot* lot, const SC4Rect<int>& rect, const cS3DVector3& position) = 0;
     // RZ::WM()->vslot 0x98, the window manager's end-of-mouse-move housekeeping.
     virtual void MouseMoved() = 0;

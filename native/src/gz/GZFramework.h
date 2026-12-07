@@ -19,6 +19,7 @@
 //  * AbortiveQuit calls Quit(code) and then _exit with the stored code.
 //  * SetCommandLine copies the command line object including its reference count field.
 #pragma once
+#include <cstdio>
 #include <cstdint>
 #include <functional>
 #include <list>
@@ -42,6 +43,8 @@ public:
     virtual bool IsSystemLocked() = 0;           // MacGlobals::IsSystemLocked
     virtual void EndRun() = 0;                   // stop text input
     virtual void ExitProcess(int code) = 0;      // _exit
+    // MessageBoxA(null, text, title, MB_ICONWARNING); a platform without one writes the box to stderr.
+    virtual void ShowWarningBox(const char* title, const char* text) { std::fprintf(stderr, "%s: %s\n", title, text); }
 };
 
 namespace cRZAppCmdLine {
@@ -112,7 +115,7 @@ public:
     bool SetStream(int which, cIGZUnknown* stream) override;         // @ 0x10002d284
     void SetApplication(cIGZApp* app) override;                      // @ 0x10002b6d4
     cIGZApp* Application() const override { return sApp; }           // @ 0x10002ccae
-    void ReportException(const char*) override {}                    // @ 0x10002d65c
+    void ReportException(const char* text) override;                 // @ 0x10002d65c, GOG Windows build 0x00879685
     cIGZUnknown* ExceptionNotificationObj() const override;          // @ 0x10002cf7c
 
     cIGZFrameWork* AsIGZFrameWork() override { return this; }        // @ 0x10002d688

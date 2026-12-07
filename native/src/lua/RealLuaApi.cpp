@@ -131,4 +131,11 @@ ILuaApi* RealLuaApi() {
     return &api;
 }
 
+void RealLuaSetHook(lua_State* L, void (*hook)(lua_State*, void*), int mask) {
+    lua_sethook(R(L), reinterpret_cast<lua_Hook>(hook), mask, 0);
+}
+void RealLuaGetInfo(lua_State* L, const char* what, void* ar) { lua_getinfo(R(L), what, static_cast<lua_Debug*>(ar)); }
+bool RealLuaGetStack(lua_State* L, int level, void* ar) { return lua_getstack(R(L), level, static_cast<lua_Debug*>(ar)) != 0; }
+bool RealLuaNoCCalls(lua_State* L) { return RealLuaCcalls(R(L)) == 0; }
+
 }  // namespace lua5

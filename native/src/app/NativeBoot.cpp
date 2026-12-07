@@ -20,6 +20,7 @@
 #include "gz/GZFramework.h"
 #include "lua/SCLuaInstance.h"
 #include "rz/COMDirectors.h"
+#include "gz/LuaScriptServer.h"
 #include "app/NativeGimex.h"
 #include "gz/cGZPersistResourceManager.h"
 #include "sc4/ServiceLocator.h"
@@ -37,6 +38,7 @@
 static int g_gameW = 1024, g_gameH = 768;       // the game's (logical) resolution: the UI lays out in it
 static int g_screenW = 1440, g_screenH = 900;   // the display the window is on
 static bool g_fullScreen = false;                // the window covers the display
+namespace native { void InstallLuaScriptServerHost(); }   // app/NativeLuaScriptServer.cpp
 namespace native {
 void SetGameResolution(int width, int height, int screenWidth, int screenHeight) {
     g_gameW = width; g_gameH = height; g_screenW = screenWidth; g_screenH = screenHeight;
@@ -202,6 +204,8 @@ bool RunBoot(bool verbose, bool keepAlive, gd::cIGZGDriver* driver, const std::f
 
     // GZCOM class cSCLua (0xea10c4a2 / 0x4b2811aa): the scripting host on the vendored Lua 5.0 (the app's Lua, advisors, tutorial).
     gz::RegisterDirectorMaker("cSCLua", +[]() -> cIGZUnknown* { return lua5::MakeSCLuaObject(); });
+    // The script server (cGZLuaScriptServer) and its command generator (GZCOM 0x2bd13fb4: every command as sc4app.<name>).
+    InstallLuaScriptServerHost();
     // GZCOM class 0x0a32c0da (cGZResManCOMDirector): a database record as a file (SC4GetResourceAsFile, the Gimex reader / writer).
     gz::RegisterDirectorMaker("CreateGZDBSerialRecordAsIGZFile", &gz::CreateGZDBSerialRecordAsIGZFile);
     // The Gimex reader / writer classes and the port's PNG / BMP codecs behind them (snapshots, image views).
@@ -217,6 +221,16 @@ bool RunBoot(bool verbose, bool keepAlive, gd::cIGZGDriver* driver, const std::f
             auto* commands = static_cast<cIGZCommandServer*>(found);
             commands->Init();
             commands->Release();
+        }
+    }
+    // The script server (priority -999999) starts next: its Lua and the command generator over the command server.
+    {
+        void* found = nullptr;
+        if (framework->GetSystemService(kGZSID_cGZLuaScriptServer, kGZIID_cIGZLuaScriptServer, &found) && found) {
+            auto* scripts = static_cast<cIGZLuaScriptServer*>(found);
+            const bool started = scripts->Init();
+            std::printf("  script server: %s\n", started ? "started" : "failed");
+            scripts->Release();
         }
     }
     Step("Init", app->Init());

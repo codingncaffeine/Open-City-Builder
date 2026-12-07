@@ -118,6 +118,11 @@ public:
     cSC4NetworkOccupant();
     ~cSC4NetworkOccupant() override;
 
+    // GOG Windows build 0x00619500, slot 3 of the property holder views of every network occupant class (road pieces,
+    // prebuilt / bridge / tunnel / underground pieces, pipes, subways): property 0x88696402 is always present; any other
+    // id is the holder's own answer.
+    bool HasProperty(std::uint32_t id) const override { return id == 0x88696402u || cSC4Occupant::HasProperty(id); }
+
     // cSC4Occupant
     bool Init() override;
     bool Init(const float (*corners)[3]);                // positions of the 4 tile corners (12 floats)

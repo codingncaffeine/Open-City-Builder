@@ -84,6 +84,7 @@ constexpr std::uint32_t rsfcc = 0x005990e0;
 constexpr std::uint32_t rsfcsse = 0x00598dca;
 constexpr std::uint32_t rsfc3dn = 0x00598dd0;
 constexpr std::uint32_t SFILTER_unpacklfinit = 0x005994e0;
+constexpr std::uint32_t SFILTER_unpacklf = 0x00873440;   // the GOG Windows build's address (no Mac one recorded)
 constexpr std::uint32_t SFILTER_unpackpfinit = 0x0059864e;
 constexpr std::uint32_t SFILTER_unpackxapfinit = 0x00598824;
 constexpr std::uint32_t SFILTER_unpackmtfinit = 0x005909b6;
@@ -171,6 +172,8 @@ void SFILTER_unpackxalfinit(Addr self, Addr params);
 std::int32_t SFILTER_unpackf(Addr self, std::int32_t frames, Addr in, Addr out, std::int32_t channel);
 std::int32_t SFILTER_unpackfgetframe(Addr self);
 void SFILTER_unpackfinit(Addr self, Addr params);
+std::int32_t SFILTER_unpacklf(Addr self, std::int32_t frames, Addr in, Addr out, std::int32_t channel);
+void SFILTER_unpacklfinit(Addr self, Addr params);
 
 // --- system (SndSystem.cpp) ---
 void CallVoidHook(std::uint32_t fn, std::int32_t arg, bool withArg);

@@ -1,7 +1,7 @@
 // RZDraw — the framework's 2-D drawing helpers (0x1006a2d10..0x1006a7ac5): nine-slice edge blits, tiled and
 // stretched blits (software fallbacks for buffers that cannot draw through a context), raised / outlined
 // rectangles. A "nine-slice" source rectangle is the top-left W x H tile of a 3 x 3 grid of tiles.
-// Not recovered: RZDrawFloodFill (0x1006a661a); RZDrawDrawCircle (0x1006a3d1f) has its one-pixel outline only.
+// RZDrawDrawCircle (0x1006a3d1f) has its one-pixel outline only.
 #pragma once
 #include <cstdint>
 
@@ -34,3 +34,13 @@ void RZDrawRectangleOutline(gz::cIGZDrawContext* context, const cRZRect& rect, s
 // a one-pixel midpoint outline, pixels outside the buffer skipped. The buffer must be locked. False for width 0,
 // coordinates beyond +-0x1000 or right < left; wider outlines (no caller draws one) are not recovered and answer false.
 bool RZDrawDrawCircle(cIGZBuffer* buffer, int left, int top, int right, int bottom, std::uint32_t color, std::uint32_t width);
+
+// RZDrawFloodFill (GOG Windows build 0x008da370): the 4-connected area of the colour at (x, y) refilled with `color`,
+// a scanline seed fill over a queue of row segments, per bit depth (8 0x008d9990, 16 0x008d9be0, 24 0x008d9e30,
+// 32 0x008da100; 32-bit pixels compare without their top byte). False for any other depth; nothing happens when the
+// point is outside the buffer or already that colour. The buffer must be locked.
+bool RZDrawFloodFill(cIGZBuffer* buffer, int x, int y, std::uint32_t color);
+
+// GenericBufferClip (GOG Windows build 0x00930be0): `dest` clipped to the buffer's area and then to `clip` (when given),
+// `source` moved by the same amounts; true when something is left.
+bool GenericBufferClip(cIGZBuffer* buffer, cRZRect& source, cRZRect& dest, const cRZRect* clip);

@@ -948,6 +948,9 @@ src/gz/WinKeyAcceleratorRes.cpp
 src/gz/WinKeyAccelerator.cpp
 src/gz/CommandServer.cpp
 src/gz/StringCommandGenerator.cpp
+src/gz/LuaScriptServer.cpp
+src/gz/Lua5CommandGenerator.cpp
+src/app/NativeLuaScriptServer.cpp
 src/sc4/CheatCodeEntryDialog.cpp
 src/app/NativeCheats.cpp
 src/gz/WinGenDlg.cpp

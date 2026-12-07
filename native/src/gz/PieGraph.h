@@ -29,7 +29,7 @@ struct PieGraphSeriesInfo {
     cRZString name;                          // +8
 };
 
-// The drawing primitives of the pie chart that live in other (still unrecovered) modules.
+// The drawing primitives of the pie chart (gz/PieGraph.cpp installs the GOG Windows build's own; tests may swap them).
 class IPieDrawing {
 public:
     virtual ~IPieDrawing() = default;

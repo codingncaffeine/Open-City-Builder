@@ -173,6 +173,37 @@ int main() {
     dbpf::Package package;
     CHECK(package.Open(dat.string()));
     SetUpEngine();
+    // the looped PCM unpacker (GOG Windows build 0x008734b0 / 0x00873440): 16-bit samples 0..7 with the loop 2..5 play
+    // 0 1 2 3 4 5, then 2 3 4 5 again; the control is the one-shot unpacker, which runs out after sample 7
+    {
+        const Addr pcm = _SNDMEMI_allocz(8 * 2);
+        for (int i = 0; i < 8; ++i) wr16(pcm + static_cast<Addr>(i) * 2, static_cast<std::uint32_t>((i + 1) * 1000));
+        auto run = [&](std::uint32_t init, std::int32_t frames) {
+            const Addr state = _SNDMEMI_allocz(0x30);
+            const Addr params = _SNDMEMI_allocz(0x28);
+            wr32(params, pcm);
+            wr32(params + 0xc, 8);
+            wr32(params + 0x10, 2);
+            wr32(params + 0x14, 5);
+            wr32(params + 0x18, 1);
+            CallFilterInit(init, state, params);
+            const Addr chunk = _SNDMEMI_allocz(static_cast<std::uint32_t>(frames) * 4);
+            const std::int32_t status = CallFilterProcess(rd32(state), state, frames, 0, chunk, 0);
+            const float* f = HostF(chunk, static_cast<std::uint32_t>(frames));
+            std::vector<float> out(f, f + frames);
+            out.push_back(static_cast<float>(status));
+            _SNDMEMI_free(chunk); _SNDMEMI_free(params); _SNDMEMI_free(state);
+            return out;
+        };
+        const std::vector<float> looped = run(code::SFILTER_unpacklfinit, 14);
+        const int expect[14] = {1, 2, 3, 4, 5, 6, 3, 4, 5, 6, 3, 4, 5, 6};
+        bool same = looped[14] == 1.0f;
+        for (int i = 0; i < 14; ++i) same = same && looped[static_cast<std::size_t>(i)] == static_cast<float>(expect[i] * 1000);
+        CHECK(same);
+        const std::vector<float> once = run(code::SFILTER_unpackfinit, 14);
+        CHECK(once[13] == 0.0f && once[7] == 8000.0f);
+        _SNDMEMI_free(pcm);
+    }
     const std::int32_t baseline = Entries();
     const char* outDir = std::getenv("SC4_TEST_OUT");
     std::FILE* census = outDir ? std::fopen((std::filesystem::path(outDir) / "census.txt").string().c_str(), "w") : nullptr;

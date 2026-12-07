@@ -1,4 +1,6 @@
 #include "gz/PieGraph.h"
+#include "gz/RZDraw.h"
+#include "rz/SpanList.h"
 
 #include <climits>
 #include <cmath>
@@ -7,7 +9,65 @@
 namespace gz {
 
 namespace {
-IPieDrawing* g_drawing = nullptr;
+// The saturation mask blit's pixel loop (GOG Windows build 0x009b2fe0): both buffers locked (0x8040); only a 16-bit
+// destination is drawn. Each 8-bit mask value over 0x83 lightens the destination pixel's channels toward 255 by
+// (mask - 128) / 128, each one under 0x7d darkens them to mask / 128; values in between leave the pixel alone.
+bool SaturationMaskLoop(cIGZBuffer* dest, cIGZBuffer* mask, const cRZRect& source, const cRZRect& target) {
+    constexpr auto kLock = static_cast<cIGZBuffer::eLockFlags>(0x8040);
+    if (!dest->Lock(kLock)) return false;
+    bool done = false;
+    if (mask->Lock(kLock)) {
+        cGZBufferColorType type;
+        dest->GetColorType(type);
+        if (type.bitsPerPixel == 0x10) {
+            const int width = source.right - source.left;
+            const std::size_t maskStride = mask->GetColorSurfaceStride();
+            const std::size_t destStride = dest->GetColorSurfaceStride() >> 1;
+            auto* out = static_cast<std::uint16_t*>(dest->GetColorSurfaceBits()) +
+                        static_cast<std::size_t>(target.top) * destStride + static_cast<std::size_t>(target.left);
+            const auto* row = static_cast<const std::uint8_t*>(mask->GetColorSurfaceBits()) +
+                              static_cast<std::size_t>(source.top) * maskStride + static_cast<std::size_t>(source.left);
+            const std::uint8_t* end = row + static_cast<std::size_t>(source.bottom - source.top) * maskStride;
+            for (; row < end; row += maskStride, out += destStride - width) {
+                for (int x = 0; x < width; ++x, ++out) {
+                    std::uint8_t channel[3] = {0, 0, 0};
+                    dest->ConvertNativeValueToRGB(*out, channel[0], channel[1], channel[2]);
+                    const int value = row[x];
+                    for (std::uint8_t& c : channel) {
+                        if (value >= 0x84) c = static_cast<std::uint8_t>(c + (value - 0x80) * (0xff - c) / 0x80);
+                        else if (value <= 0x7c) c = static_cast<std::uint8_t>(value * c / 0x80);
+                    }
+                    *out = static_cast<std::uint16_t>(dest->ConvertRGBValueToNative(channel[0], channel[1], channel[2]));
+                }
+            }
+            done = true;
+        }
+        mask->Unlock(kLock);
+    }
+    dest->Unlock(kLock);
+    return done;
+}
+
+// The drawing the pie graph does itself in the GOG Windows build: FillEllipse 0x00932670 (rz/SpanList.cpp), the flood
+// fill 0x008da370 and RZDrawDrawCircle 0x008d6cf0 (gz/RZDraw.cpp), and the saturation mask blit 0x009b58de: the
+// target is the source's size at `at`, both clipped by GenericBufferClip 0x00930be0, then the pixel loop.
+class BuiltInPieDrawing final : public IPieDrawing {
+public:
+    void FillEllipse(cIGZBuffer* buffer, int left, int top, int right, int bottom, std::uint32_t color) override {
+        ::FillEllipse(buffer, left, top, right, bottom, color);
+    }
+    void FloodFill(cIGZBuffer* buffer, int x, int y, std::uint32_t color) override { RZDrawFloodFill(buffer, x, y, color); }
+    void DrawCircle(cIGZBuffer* buffer, int left, int top, int right, int bottom, std::uint32_t color, std::uint32_t thickness) override {
+        RZDrawDrawCircle(buffer, left, top, right, bottom, color, thickness);
+    }
+    void SaturationMaskBlt(cIGZBuffer* dest, cIGZBuffer* mask, const cRZRect& source, const cRZPoint& at) override {
+        cRZRect from = source;
+        cRZRect to{at.x, at.y, at.x + (source.right - source.left), at.y + (source.bottom - source.top)};
+        if (GenericBufferClip(dest, from, to, nullptr)) SaturationMaskLoop(dest, mask, from, to);
+    }
+};
+BuiltInPieDrawing g_builtIn;
+IPieDrawing* g_drawing = &g_builtIn;
 constexpr std::uint32_t kLockLine = 0x8004, kLockBlt = 0x8010, kLockEllipse = 0x8100, kLockCircle = 0x8200,
                         kLockFlood = 0x8400, kLockMaskRead = 0x8080;
 constexpr std::uint32_t kAll = 0xffffffffu;

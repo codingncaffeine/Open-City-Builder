@@ -30,6 +30,8 @@
 #include "rz/cRZPoint.h"
 #include "rz/cRZVariant.h"
 #include "sc4/BuildingOccupant.h"
+#include "sc4/MySim.h"
+#include "sc4/SLBuffer.h"
 #include "sc4/SCProperty.h"
 #include "sc4/SCPropertyHelp.h"
 #include "sc4/cSC4ResponseCurve.h"
@@ -829,6 +831,8 @@ bool cSC4ViewInputControlQuery::GetEditControlText(cIGZWin* win, std::uint32_t i
 bool cSC4ViewInputControlQuery::SetStaticControlText(cIGZWin* win, std::uint32_t id, const cIGZString& text) {
     gz::cIGZWinText* control = ChildAs<gz::cIGZWinText>(win, id, gz::kGZIID_cIGZWinText);
     if (!control) return false;
+    static const bool trace = std::getenv("SC4_QUERYDEBUG") != nullptr;
+    if (trace) std::fprintf(stderr, "query: text %08x '%s'\n", id, text.ToChar());
     control->SetCaption(text);
     control->Release();
     return true;
@@ -1946,6 +1950,135 @@ bool cSC4ViewInputControlQuery::SetOrGetResidentialBuildingCommute(cIGZWin* win,
     return true;
 }
 
+// Windows 0x004cc120 (row 0x1012): the by-cell noise row at the top-left cell of the occupant's bounding cells
+// (occupant slot 0x2c GetBoundingCityCells); with no occupant the row is declined.
+bool cSC4ViewInputControlQuery::SetOrGetAirportOccupantNoisePollution(cIGZWin* win, std::uint32_t id, bool set,
+                                                                      cISC4Occupant* occupant) {
+    if (!occupant) return false;
+    SC4CellRect cells;
+    occupant->GetBoundingCityCells(cells);
+    return SetOrGetAirportNoisePollution(win, id, set, cells.x0, cells.z0);
+}
+
+namespace {
+// Windows 0x004c7910 / 0x004c8420: the occupant's pollution-at-center property 0x27812851 (property holder slot 0x24,
+// property slot 0x14, variant slot 0x1a4 RefSint32), one of its values as a number; false when the occupant has none.
+bool PollutionVolumeRow(cIGZWin* win, std::uint32_t id, bool set, cISC4Occupant* occupant, int index) {
+    if (!set) return true;
+    cISCPropertyHolder* holder = occupant->AsPropertyHolder();
+    cISCProperty* property = holder ? holder->GetProperty(0x27812851) : nullptr;
+    if (!property) return false;
+    cIGZVariant* value = property->GetPropertyValue();
+    const std::int32_t* values = value ? value->RefSint32() : nullptr;
+    return cSC4ViewInputControlQuery::SetStaticControlNumeric(win, id, values ? static_cast<std::uint32_t>(values[index]) : 0);
+}
+}  // namespace
+
+// Windows 0x004c7910 (row 0x1016): the second value (water). The GOG Windows build also makes and frees an empty
+// 8-byte string buffer around the call; nothing reads it.
+bool cSC4ViewInputControlQuery::SetOrGetWaterPollutionVolume(cIGZWin* win, std::uint32_t id, bool set, cISC4Occupant* occupant) {
+    return PollutionVolumeRow(win, id, set, occupant, 1);
+}
+
+// Windows 0x004c8420 (row 0x102c): the first value (air).
+bool cSC4ViewInputControlQuery::SetOrGetAirPollutionVolume(cIGZWin* win, std::uint32_t id, bool set, cISC4Occupant* occupant) {
+    return PollutionVolumeRow(win, id, set, occupant, 0);
+}
+
+// Windows 0x004d3500 (row 0x1053): the building's wealth. The meter shows the occupants' wealth over the building's
+// (lot slot 0xa4 GetOccupantWealth over GetBuildingWealth, at most 1); the wealth picture in the same control keeps its
+// rightmost wealth/3 of its width: its first left edge is kept in the control's parameter 0x8adc29d4 and the left edge
+// moved right by the rest. No lot or a building wealth of 0 fills the meter.
+bool cSC4ViewInputControlQuery::SetOrGetRCIBuildingWealth(cIGZWin* win, std::uint32_t id, bool set, cISC4Occupant* occupant) {
+    if (!set) return true;
+    IQueryHost* host = QueryHost();
+    IQueryLot* lot = occupant && host && host->LotManager() ? host->LotManager()->GetLotForOccupant(occupant) : nullptr;
+    const std::uint32_t buildingWealth = lot ? GetBuildingWealth(lot) : 0;
+    if (buildingWealth == 0) return SetPerformanceMeterValue(win, id, 1.0f);
+    const std::uint32_t occupantWealth = static_cast<std::uint32_t>(lot->GetOccupantWealth());
+    float shown = static_cast<float>(buildingWealth) * 0.33333334f;
+    if (shown > 1.0f) shown = 1.0f;
+    float meter = static_cast<float>(occupantWealth) / static_cast<float>(buildingWealth);
+    if (meter > 1.0f) meter = 1.0f;
+    if (gz::cIGZWinBMP* picture = ChildAs<gz::cIGZWinBMP>(win, id, gz::kGZIID_cIGZWinBMP)) {
+        cIGZWin* window = picture->AsIGZWin();
+        cRZRect area;
+        window->GetArea(area);
+        cIGZVariant* saved = nullptr;
+        if (window->GetParam(0x8adc29d4, &saved) && saved) {
+            area.left = saved->AsSint32();
+            saved->Release();
+        } else {
+            auto* variant = new cRZVariant();
+            variant->SetValUint32(static_cast<std::uint32_t>(area.left));
+            window->SetParam(0x8adc29d4, variant);   // the window keeps the counted reference
+        }
+        const int width = area.right - area.left;
+        area.left += static_cast<int>(static_cast<double>(width) - static_cast<double>(shown) * width);
+        window->SetArea(area);
+        static const bool trace = std::getenv("SC4_QUERYDEBUG") != nullptr;
+        if (trace) std::fprintf(stderr, "query: wealth %08x building %u occupants %u picture left %d of %d\n", id, buildingWealth,
+                                occupantWealth, area.left, area.right);
+        picture->Release();
+    }
+    return SetPerformanceMeterValue(win, id, meter);
+}
+
+// Windows 0x004cdcc0 (row 0x105b): the portrait of the MySim living in the building: its picture {0, 0x46a006b0, bitmap
+// id}, or without an id the image file it names in the MySim directory (color type 8). With a portrait the frame
+// (the parent's child id + 0x100) is shown and the picture pulled to the front; otherwise the picture, the frame and the
+// caption (id + 0x200) are hidden.
+bool cSC4ViewInputControlQuery::SetOrGetResidentialBuildingMySim(cIGZWin* win, std::uint32_t id, bool set, cISC4Occupant* occupant) {
+    if (!set) return true;
+    IQueryHost* host = QueryHost();
+    bool shown = false;
+    void* raw = nullptr;
+    if (occupant && occupant->QueryInterface(kGZIID_cISC4BuildingOccupant, &raw) && raw) {
+        auto* building = static_cast<cISC4BuildingOccupant*>(raw);
+        if (cISC4MySim* sim = host ? host->MySimLivesHere(building) : nullptr) {
+            auto showPicture = [&](cIGZBuffer* image) {
+                if (gz::cIGZWinBMP* picture = ChildAs<gz::cIGZWinBMP>(win, id, gz::kGZIID_cIGZWinBMP)) {
+                    picture->SetBMP(image);
+                    picture->Release();
+                    shown = true;
+                }
+            };
+            if (const std::uint32_t bitmapId = sim->GetBitmapID()) {
+                cSLBuffer image(0, 0x46a006b0, bitmapId, 1, false);
+                showPicture(image.GetBuffer());
+            } else {
+                const cRZString& file = sim->GetBitmapFile();
+                cRZString path;
+                host->MySimDirectory(path);
+                path.AppendString(file);
+                cSLBuffer image(path, 8, false);
+                showPicture(image.GetBuffer());
+            }
+            if (shown) {
+                if (cIGZWin* parent = win->GetParentWin()) {
+                    if (gz::cIGZWinBMP* frame = ChildAs<gz::cIGZWinBMP>(parent, id + 0x100, gz::kGZIID_cIGZWinBMP)) {
+                        frame->AsIGZWin()->ShowWindow();
+                        frame->Release();
+                    }
+                }
+                if (gz::cIGZWinBMP* picture = ChildAs<gz::cIGZWinBMP>(win, id, gz::kGZIID_cIGZWinBMP)) {
+                    picture->AsIGZWin()->PullToFront();
+                    picture->Release();
+                }
+            }
+        }
+        building->Release();
+    }
+    static const bool trace = std::getenv("SC4_QUERYDEBUG") != nullptr;
+    if (trace) std::fprintf(stderr, "query: mysim %08x portrait %s\n", id, shown ? "shown" : "hidden");
+    if (!shown) {
+        nsGZWinUtils::SetWindowVisible(win, id, false, false);
+        nsGZWinUtils::SetWindowVisible(win, id + 0x100, false, false);
+        nsGZWinUtils::SetWindowVisible(win, id + 0x200, false, false);
+    }
+    return true;
+}
+
 // @ 0x1002daf96
 // The original is a switch over the cell-based control ids (0x1011..0x1015 airport/seaport traffic, 0x1026 /
 // 0x1027 landfill, 0x1028 the landfill developer's monthly cost, 0x104b..0x104e the neighbour-connection rows and
@@ -2167,14 +2300,14 @@ cSC4ViewInputControlQuery::tSetOrGetFn const cSC4ViewInputControlQuery::kRowFunc
     &cSC4ViewInputControlQuery::SetOrGetFireStationMaintenanceCost, nullptr, &cSC4ViewInputControlQuery::SetOrGetPoliceStationEffectiveness, &cSC4ViewInputControlQuery::SetOrGetPoliceStationArrestCount,   // 0x1004..0x1007
     &cSC4ViewInputControlQuery::SetOrGetPoliceStationCrimeCount, &cSC4ViewInputControlQuery::SetOrGetPoliceStationLocalFunding, &cSC4ViewInputControlQuery::SetOrGetPoliceStationPatrolCarCount, &cSC4ViewInputControlQuery::SetOrGetPoliceStationMaintenanceCost,   // 0x1008..0x100b
     &cSC4ViewInputControlQuery::SetOrGetJailCondition, &cSC4ViewInputControlQuery::SetOrGetJailCellCount, &cSC4ViewInputControlQuery::SetOrGetJailInmateCount, &cSC4ViewInputControlQuery::SetOrGetJailMaintenanceCost,   // 0x100c..0x100f
-    &cSC4ViewInputControlQuery::SetOrGetParkMaintenanceCost, &cSC4ViewInputControlQuery::SetOrGetAirportOccupantAirTrafficVolume, nullptr, &cSC4ViewInputControlQuery::SetOrGetAirportOccupantMaintenanceCost,   // 0x1010..0x1013
-    &cSC4ViewInputControlQuery::SetOrGetAirportOccupantLostLuggage, &cSC4ViewInputControlQuery::SetOrGetSeaportOccupantSeaTrafficVolume, nullptr, &cSC4ViewInputControlQuery::SetOrGetSchoolGrade,   // 0x1014..0x1017
+    &cSC4ViewInputControlQuery::SetOrGetParkMaintenanceCost, &cSC4ViewInputControlQuery::SetOrGetAirportOccupantAirTrafficVolume, &cSC4ViewInputControlQuery::SetOrGetAirportOccupantNoisePollution, &cSC4ViewInputControlQuery::SetOrGetAirportOccupantMaintenanceCost,   // 0x1010..0x1013
+    &cSC4ViewInputControlQuery::SetOrGetAirportOccupantLostLuggage, &cSC4ViewInputControlQuery::SetOrGetSeaportOccupantSeaTrafficVolume, &cSC4ViewInputControlQuery::SetOrGetWaterPollutionVolume, &cSC4ViewInputControlQuery::SetOrGetSchoolGrade,   // 0x1014..0x1017
     &cSC4ViewInputControlQuery::SetOrGetSchoolLocalStaffFunding, &cSC4ViewInputControlQuery::SetOrGetSchoolLocalBusFunding, &cSC4ViewInputControlQuery::SetOrGetSchoolTeacherCount, &cSC4ViewInputControlQuery::SetOrGetSchoolDeskCount,   // 0x1018..0x101b
     &cSC4ViewInputControlQuery::SetOrGetSchoolStudentCount, &cSC4ViewInputControlQuery::SetOrGetMuseumExhibitTicketsAvailable, &cSC4ViewInputControlQuery::SetOrGetLibraryBooksBorrowedCount, &cSC4ViewInputControlQuery::SetOrGetLibraryBooksInCollectionCount,   // 0x101c..0x101f
     &cSC4ViewInputControlQuery::SetOrGetHospitalGrade, &cSC4ViewInputControlQuery::SetOrGetHospitalLocalStaffFunding, &cSC4ViewInputControlQuery::SetOrGetHospitalLocalAmbulanceFunding, &cSC4ViewInputControlQuery::SetOrGetHospitalDoctorCount,   // 0x1020..0x1023
     &cSC4ViewInputControlQuery::SetOrGetHospitalBedCount, &cSC4ViewInputControlQuery::SetOrGetHospitalPatientCount, nullptr, nullptr,   // 0x1024..0x1027
     nullptr, &cSC4ViewInputControlQuery::SetOrGetIncineratorEfficiency, &cSC4ViewInputControlQuery::SetOrGetIncineratorPercentCapacity, &cSC4ViewInputControlQuery::SetOrGetIncineratorTrashIncinerated,   // 0x1028..0x102b
-    nullptr, &cSC4ViewInputControlQuery::SetOrGetWasteToEnergyEfficiency, &cSC4ViewInputControlQuery::SetOrGetWasteToEnergyPercentCapacity, &cSC4ViewInputControlQuery::SetOrGetWasteToEnergyMaxPowerOutputCapacity,   // 0x102c..0x102f
+    &cSC4ViewInputControlQuery::SetOrGetAirPollutionVolume, &cSC4ViewInputControlQuery::SetOrGetWasteToEnergyEfficiency, &cSC4ViewInputControlQuery::SetOrGetWasteToEnergyPercentCapacity, &cSC4ViewInputControlQuery::SetOrGetWasteToEnergyMaxPowerOutputCapacity,   // 0x102c..0x102f
     &cSC4ViewInputControlQuery::SetOrGetWasteToEnergyCurrentPowerOutputCapacity, &cSC4ViewInputControlQuery::SetOrGetWasteToEnergyPowerUsed, &cSC4ViewInputControlQuery::SetOrGetWasteToEnergyCostPerUnit, &cSC4ViewInputControlQuery::SetOrGetWasteToEnergyTrashIncinerated,   // 0x1030..0x1033
     &cSC4ViewInputControlQuery::SetOrGetPowerPlantEfficiency, &cSC4ViewInputControlQuery::SetOrGetPowerPlantPercentCapacity, &cSC4ViewInputControlQuery::SetOrGetPowerPlantMaxPowerOutputCapacity, &cSC4ViewInputControlQuery::SetOrGetPowerPlantCurrentPowerOutputCapacity,   // 0x1034..0x1037
     &cSC4ViewInputControlQuery::SetOrGetPowerPlantPowerUsed, &cSC4ViewInputControlQuery::SetOrGetPowerPlantCostPerUnit, &cSC4ViewInputControlQuery::SetOrGetWaterBuildingEfficiency, &cSC4ViewInputControlQuery::SetOrGetWaterBuildingUsagePercent,   // 0x1038..0x103b
@@ -2183,9 +2316,9 @@ cSC4ViewInputControlQuery::tSetOrGetFn const cSC4ViewInputControlQuery::kRowFunc
     &cSC4ViewInputControlQuery::SetOrGetTransitStationActualUsage, &cSC4ViewInputControlQuery::SetOrGetTransitStationMaxCapacity, &cSC4ViewInputControlQuery::SetOrGetTransitStationGlobalFunding, &cSC4ViewInputControlQuery::SetOrGetLandmarkFunding,   // 0x1044..0x1047
     nullptr, &cSC4ViewInputControlQuery::SetOrGetLandmarkMaintenance, &cSC4ViewInputControlQuery::SetOrGetLandmarkHomage, nullptr,   // 0x1048..0x104b
     nullptr, nullptr, nullptr, nullptr,   // 0x104c..0x104f
-    nullptr, &cSC4ViewInputControlQuery::SetOrGetRCIBuildingCurrentOccupancy, &cSC4ViewInputControlQuery::SetOrGetRCIBuildingMaxOccupancy, nullptr,   // 0x1050..0x1053
+    nullptr, &cSC4ViewInputControlQuery::SetOrGetRCIBuildingCurrentOccupancy, &cSC4ViewInputControlQuery::SetOrGetRCIBuildingMaxOccupancy, &cSC4ViewInputControlQuery::SetOrGetRCIBuildingWealth,   // 0x1050..0x1053
     &cSC4ViewInputControlQuery::SetOrGetRCIBuildingPollution, &cSC4ViewInputControlQuery::SetOrGetRCIBuildingCrime, &cSC4ViewInputControlQuery::SetOrGetRCIBuildingLandValue, &cSC4ViewInputControlQuery::SetOrGetResidentialBuildingCommute,   // 0x1054..0x1057
-    &cSC4ViewInputControlQuery::SetOrGetResidentialBuildingMayorApproval, &cSC4ViewInputControlQuery::SetOrGetResidentialBuildingEQ, &cSC4ViewInputControlQuery::SetOrGetResidentialBuildingHQ, nullptr,   // 0x1058..0x105b
+    &cSC4ViewInputControlQuery::SetOrGetResidentialBuildingMayorApproval, &cSC4ViewInputControlQuery::SetOrGetResidentialBuildingEQ, &cSC4ViewInputControlQuery::SetOrGetResidentialBuildingHQ, &cSC4ViewInputControlQuery::SetOrGetResidentialBuildingMySim,   // 0x1058..0x105b
     &cSC4ViewInputControlQuery::SetOrGetCommercialServiceBuildingCustomers, nullptr, &cSC4ViewInputControlQuery::SetOrGetRecyclingCenterEfficiency, &cSC4ViewInputControlQuery::SetOrGetRecyclingCenterPercentCapacity,   // 0x105c..0x105f
     &cSC4ViewInputControlQuery::SetOrGetRecyclingCenterTrashRecycled, &cSC4ViewInputControlQuery::SetOrGetWasteToEnergyPercentCondition, &cSC4ViewInputControlQuery::SetOrGetPowerPlantPercentCondition, &cSC4ViewInputControlQuery::SetOrGetPowerPlantLocalFunding,   // 0x1060..0x1063
     nullptr, nullptr, nullptr, nullptr,   // 0x1064..0x1067
