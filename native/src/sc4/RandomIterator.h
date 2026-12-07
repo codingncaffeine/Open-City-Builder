@@ -25,7 +25,10 @@ public:
     friend cIGZOStream& operator<<(cIGZOStream& s, const RandomIterator& v);
     RandomIterator() = default;
 
-    void SetRect(int minA, int minB, int maxA, int maxB) { minA_ = minA; minB_ = minB; maxA_ = maxA; maxB_ = maxB; dirty_ = true; }
+    // Windows 0x0049c860: each max is raised to its min.
+    void SetRect(int minA, int minB, int maxA, int maxB) {
+        minA_ = minA; minB_ = minB; maxA_ = maxA < minA ? minA : maxA; maxB_ = maxB < minB ? minB : maxB; dirty_ = true;
+    }
     void SetModular(bool modular) { modular_ = modular; }
     bool IsModular() const { return modular_; }
     bool IsDone() const { return state_ == kDone; }

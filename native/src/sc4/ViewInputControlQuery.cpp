@@ -2272,17 +2272,22 @@ bool cSC4ViewInputControlQuery::EnumFuncGetValue(cIGZWin* win, std::uint32_t id,
     return true;
 }
 
-// @ 0x1002db70e / 0x1002db748
-bool cSC4ViewInputControlQuery::EnumFuncNeighborDialogSetValue(cIGZWin* win, std::uint32_t id, void* cellInfo,
-                                                              void* occupant) {
-    (void)occupant;
-    SetOrGetControlValue(win, id, true, static_cast<tCellInfo*>(cellInfo));
+// @ 0x1002db70e / 0x1002db748 (Windows 0x004cc660 / 0x004cc6a0): the cell info is the enumeration's context; a row the
+// dispatcher does not handle (it never answers true) sends the enumeration on into the child's own children.
+bool cSC4ViewInputControlQuery::EnumFuncNeighborDialogSetValue(cIGZWin* win, std::uint32_t id, void* child,
+                                                              void* cellInfo) {
+    if (!SetOrGetControlValue(win, id, true, static_cast<tCellInfo*>(cellInfo)) && child) {
+        static_cast<cIGZWin*>(child)->EnumChildren(kEnumRowIid, &cSC4ViewInputControlQuery::EnumFuncNeighborDialogSetValue,
+                                                   cellInfo);
+    }
     return true;
 }
-bool cSC4ViewInputControlQuery::EnumFuncNeighborDialogGetValue(cIGZWin* win, std::uint32_t id, void* cellInfo,
-                                                              void* occupant) {
-    (void)occupant;
-    SetOrGetControlValue(win, id, false, static_cast<tCellInfo*>(cellInfo));
+bool cSC4ViewInputControlQuery::EnumFuncNeighborDialogGetValue(cIGZWin* win, std::uint32_t id, void* child,
+                                                              void* cellInfo) {
+    if (!SetOrGetControlValue(win, id, false, static_cast<tCellInfo*>(cellInfo)) && child) {
+        static_cast<cIGZWin*>(child)->EnumChildren(kEnumRowIid, &cSC4ViewInputControlQuery::EnumFuncNeighborDialogGetValue,
+                                                   cellInfo);
+    }
     return true;
 }
 

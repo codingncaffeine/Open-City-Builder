@@ -792,9 +792,17 @@ public:
         if (cSC4City* city = HostCity()) city->CellCenterToPosition(x, z, worldX, worldZ);
         else worldX = worldZ = 0.0f;
     }
-    float Altitude(float x, float z) override {   // SafeGetAltitude: 0 off the terrain
+    // Windows 0x004c38d0: the point is clamped into the terrain ([0, cell width * cell count] on x and z) first.
+    float Altitude(float x, float z) override {
         cSTETerrain* terrain = Terrain();
-        return terrain && terrain->LocationIsInBounds(x, z) ? terrain->GetAltitude(x, z) : 0.0f;
+        if (!terrain) return 0.0f;
+        const float maxX = cSTETerrain::CellWidth() * static_cast<float>(terrain->CellCountX());
+        const float maxZ = cSTETerrain::CellWidth() * static_cast<float>(terrain->CellCountZ());
+        if (x < 0.0f) x = 0.0f;
+        if (maxX <= x) x = maxX;
+        if (z < 0.0f) z = 0.0f;
+        if (maxZ <= z) z = maxZ;
+        return terrain->GetAltitude(x, z);
     }
     float SeaLevel() override { cSTETerrain* terrain = Terrain(); return terrain ? terrain->GetSeaLevel() : 0.0f; }
     int Zoom() override {
@@ -844,7 +852,6 @@ public:
         return traffic ? traffic->GetTrafficEdgeDensity(x, z, travelType, reverse).density : 0;
     }
 
-private:
     static cSTETerrain* Terrain() {
         cSC4City* city = HostCity();
         cIGZUnknown* object = city ? city->GetComponent(CityComponent::Terrain) : nullptr;
@@ -866,7 +873,10 @@ struct QueryDebug final : IQueryDebugReadouts {
     }
     std::uint8_t LandValue(int x, int z) override { cSC4LandValueSimulator* l = LandValue(); return l ? l->GetLandValue(x, z) : 0; }
     int LandValueType(int x, int z) override { cSC4LandValueSimulator* l = LandValue(); return l ? l->GetLandValueType(x, z) : 0; }
-    float Altitude(float x, float z) override { return g_routes.Altitude(x, z); }
+    float Altitude(float x, float z) override {   // SL::spTerrain altitude, 0 off the terrain
+        cSTETerrain* terrain = QueryRoutes::Terrain();
+        return terrain && terrain->LocationIsInBounds(x, z) ? terrain->GetAltitude(x, z) : 0.0f;
+    }
     bool CellPowered(int x, int z) override { cSC4PowerSimulator* power = NativePowerSimulator(); return power && power->IsPowered(x, z); }
     void PollutionValues(int x, int z, int& air, int& water, int& garbage, bool& radioactive) override {
         air = water = garbage = 0;

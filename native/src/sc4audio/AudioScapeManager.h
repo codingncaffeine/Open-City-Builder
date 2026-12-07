@@ -259,6 +259,7 @@ public:
     std::uint32_t GetServiceID() const override;                  // @ 0x1003f27cc
     void SetServiceID(std::uint32_t id) override;                 // @ 0x1003f27d8
     std::int32_t GetServicePriority() const override;             // @ 0x1003f27e4
+    std::int32_t GetServiceTickPriority() override { return GetServicePriority(); }   // Windows 0x004ea510 (slot 12)
     bool IsServiceRunning() const override;                       // @ 0x1003f27f0
     void SetServiceRunning(bool running) override;                // @ 0x1003f27fc
     bool OnIdle(std::uint32_t elapsedMs) override;                // @ 0x1003f280a

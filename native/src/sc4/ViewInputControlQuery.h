@@ -867,8 +867,8 @@ public:
     static bool EnumFuncSetValue(cIGZWin* win, std::uint32_t id, void* child, void* context);        // @ 0x1002db566
     static bool EnumFuncUpdateValue(cIGZWin* win, std::uint32_t id, void* child, void* context);     // @ 0x1002db5d8
     static bool EnumFuncGetValue(cIGZWin* win, std::uint32_t id, void* child, void* context);        // @ 0x1002db69e
-    static bool EnumFuncNeighborDialogSetValue(cIGZWin* win, std::uint32_t id, void* cellInfo, void* occupant);   // @ 0x1002db70e
-    static bool EnumFuncNeighborDialogGetValue(cIGZWin* win, std::uint32_t id, void* cellInfo, void* occupant);   // @ 0x1002db748
+    static bool EnumFuncNeighborDialogSetValue(cIGZWin* win, std::uint32_t id, void* child, void* cellInfo);   // @ 0x1002db70e
+    static bool EnumFuncNeighborDialogGetValue(cIGZWin* win, std::uint32_t id, void* child, void* cellInfo);   // @ 0x1002db748
 
     // --- the tip builders (the first three are empty stubs, PARTIAL: see the header comment and the ledger) ---
     void GetBuildingOccupantTrafficInfo(cRZString& title, cRZString& text, std::uint32_t& icon);   // i386 0x00215b18

@@ -2663,9 +2663,9 @@ int main() {
         info.z = 2;
         info.idOffset = 0;
         info.connectionType = 1;
-        CHECK(cSC4ViewInputControlQuery::EnumFuncNeighborDialogSetValue(dialog, 0x104b, &info, nullptr));
+        CHECK(cSC4ViewInputControlQuery::EnumFuncNeighborDialogSetValue(dialog, 0x104b, nullptr, &info));
         CHECK(std::string(cityRow->GetCaption().ToChar()) == "Across");
-        CHECK(cSC4ViewInputControlQuery::EnumFuncNeighborDialogGetValue(dialog, 0x104b, &info, nullptr));
+        CHECK(cSC4ViewInputControlQuery::EnumFuncNeighborDialogGetValue(dialog, 0x104b, nullptr, &info));
 
         dialog->Release();
     }
