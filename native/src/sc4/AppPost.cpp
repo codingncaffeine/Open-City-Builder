@@ -13,6 +13,8 @@
 #include "rz/cRZFile.h"
 #include "sc4/App.h"
 #include "sc4/CommandSystemSupport.h"
+#include "gz/LuaScriptServer.h"
+#include "rz/cRZSysServPtr.h"
 
 namespace {
 constexpr const char* kNetSwitch = "NetCommandGenerator";
@@ -88,6 +90,7 @@ bool cSC4App::PostFrameWorkInit() {
     // -LuaScript:"file" arguments
     if (framework && framework->CommandLine()) {
         cRZCmdLine line(*framework->CommandLine());
+        cRZSysServPtr<cIGZLuaScriptServer, kGZSID_cGZLuaScriptServer, kGZIID_cIGZLuaScriptServer> lua;
         cRZString value;
         while (line.IsSwitchPresent(cRZString(kLuaSwitch), value, true) && value.Strlen() != 0) {
             std::string text = value.ToChar();
@@ -113,7 +116,8 @@ bool cSC4App::PostFrameWorkInit() {
             }
             cRZString scriptPath(script.c_str());
             FindTestScript(scriptPath);
-            if (cRZFile::FileExists(scriptPath) && startupHooks_.runTestScript) startupHooks_.runTestScript(scriptPath.ToChar(), text);
+            // GOG Windows 0x00453916..0x00453932: the script server (0x4bd10133) runs the file with the rest as arguments
+            if (cRZFile::FileExists(scriptPath) && lua.get()) lua->RunScriptFile(scriptPath, cRZString(text.c_str()));
             for (int i = 0; i < line.argc(); ++i) {
                 if (line[i].FindChars("-LuaScript:", 0, false) == 0) { line.EraseArgument(i); break; }
             }

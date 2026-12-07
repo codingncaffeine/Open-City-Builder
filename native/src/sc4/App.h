@@ -104,8 +104,6 @@ struct AppStartupHooks {
     std::function<bool()> graphicsWantsQuietLog;
     // creates a 32x32 buffer of the graphics system's colour type and initialises the alpha blitter with it
     std::function<void()> initializeAlphaSystem;
-    // -LuaScript:"file" args: runs the test script (the lua interpreter's RunScript)
-    std::function<void(const std::string& scriptPath, const std::string& arguments)> runTestScript;
     // cWinSC4App::cWinSC4App(app): the application window, added to the main window
     struct ApplicationWindow { cIGZWin* window = nullptr; SL::IWinSC4App* application = nullptr; };
     std::function<ApplicationWindow(cSC4App&)> createApplicationWindow;
