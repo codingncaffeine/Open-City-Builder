@@ -6,6 +6,8 @@
 // (src/tools/city_probe.cpp) proved against the retail files.
 #include "app/NativeCheats.h"
 #include "gz/CheatCodeManager.h"
+#include "gz/CommandParameterSet.h"
+#include "gz/CommandServer.h"
 #include "rz/cRZCmdLine.h"
 #include "app/NativeMiniMap.h"
 #include "app/NativeSimHosts.h"
@@ -111,6 +113,39 @@ public:
 };
 CityCheatTarget g_cityCheats;
 
+// The city's scripted commands (Windows cSC4City::Init 0x0045bd20 / DoMessage 0x0045c1a0): the city listens on message
+// server 2 for the seven ids and registers their names; a command message carries the input set in data 1, the output in
+// data 2.
+struct CityCommandName {
+    std::uint32_t id;
+    const char* name;
+};
+constexpr CityCommandName kCityCommands[] = {
+    {0xcbac4b3f, "GetCityName"}, {0x6bac4b40, "SetCityName"}, {0xebac4b41, "GetMayorName"},
+    {0xebac4b42, "SetMayorName"}, {0xabac4a22, "GetCitySize"}, {0x8bb5eae9, "GetCityEstablished"},
+    {0xabb5eaeb, "SetCityEstablished"},
+};
+class CityCommandTarget final : public cIGZMessageTarget2 {
+public:
+    bool QueryInterface(std::uint32_t iid, void** out) override {
+        if (iid != sc4::kGZIID_cIGZMessageTarget2 && iid != 1) return false;
+        *out = static_cast<cIGZMessageTarget2*>(this);
+        return true;
+    }
+    std::uint32_t AddRef() override { return 1; }
+    std::uint32_t Release() override { return 1; }
+    bool DoMessage(cIGZMessage2* message) override {
+        if (!message || !city) return true;
+        auto* standard = static_cast<cIGZMessage2Standard*>(message);
+        auto* in = static_cast<cIGZCommandParameterSet*>(standard->GetVoid1());
+        auto* out = static_cast<cIGZCommandParameterSet*>(standard->GetVoid2());
+        if (!in || !out) return true;
+        return city->DoCommand(message->GetType(), in, out);
+    }
+    sc4::cSC4City* city = nullptr;
+};
+CityCommandTarget g_cityCommands;
+
 struct CityHost final : sc4::ICityHost {
     std::uint32_t CreateCitySerialNumber() override { return sc4::SC4CreateCitySerialNumber(); }
     // The cheat code manager's block of the city file (cSC4City::Write / Read: GetCheatCodeSaveData, its size first, and
@@ -149,6 +184,21 @@ struct CityHost final : sc4::ICityHost {
         if (g_cityCheats.city != city) return;
         RemoveGameCheatListener(static_cast<cIGZMessageTarget2*>(&g_cityCheats), 0);
         g_cityCheats.city = nullptr;
+    }
+    void RegisterCityCommands(sc4::cSC4City* city) override {
+        g_cityCommands.city = city;
+        if (SL::spMS2)
+            for (const CityCommandName& command : kCityCommands) SL::spMS2->AddNotification(&g_cityCommands, command.id);
+        if (auto* server = static_cast<cIGZCommandServer*>(SL::spCommandServer))
+            for (const CityCommandName& command : kCityCommands) server->RegisterCommand(command.id, command.name, nullptr);
+    }
+    void UnregisterCityCommands(sc4::cSC4City* city) override {
+        if (g_cityCommands.city != city) return;
+        if (SL::spMS2)
+            for (const CityCommandName& command : kCityCommands) SL::spMS2->RemoveNotification(&g_cityCommands, command.id);
+        if (auto* server = static_cast<cIGZCommandServer*>(SL::spCommandServer))
+            for (const CityCommandName& command : kCityCommands) server->UnregisterCommand(command.id);
+        g_cityCommands.city = nullptr;
     }
     void WriteDefaultRegionViewThumbnail(cIGZPersistDBSegment& segment) override { native::WriteDefaultCityRegionViewThumbnail(segment); }
     cIGZPersistDBSegment* OpenSaveGame(const cIGZString& path) override { return sc4::SC4OpenSaveGame(path, false, true); }

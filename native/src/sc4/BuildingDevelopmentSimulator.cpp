@@ -458,7 +458,7 @@ bool cSC4BuildingDevelopmentSimulator::QueryInterface(std::uint32_t iid, void** 
 // 0x10014ce64. PARTIAL: the services the original AddRefs (+0x28..+0x68: the resource manager, city, occupant manager, zone,
 // lot, land value and power simulators, terrain) are reached through the host and the injected interfaces; the building map grid
 // (+0x80) and the lot / tract developers (+0xd8 / +0xd0, layer 3) are not attached here; the host registers the three cheat codes
-// with the message target (RegisterMessageTarget).
+// and the PlaceBuilding command with the message target (RegisterMessageTarget).
 bool cSC4BuildingDevelopmentSimulator::Init() {
     if (initialized_) return true;
     initialized_ = true;
@@ -640,7 +640,7 @@ void cSC4BuildingDevelopmentSimulator::DoTerrainChanged(const std::int32_t rect[
     host->LotsDone();
 }
 
-// 0x10014e84c. PARTIAL: the PlaceBuilding command (0xb99ae81) branch needs functions that are not recovered.
+// 0x10014e84c (GOG Windows 0x0069cce0).
 bool cSC4BuildingDevelopmentSimulator::DoMessage(cIGZMessage2* message) {
     if (!message) return true;
     auto* standard = static_cast<cIGZMessage2Standard*>(message);
@@ -701,9 +701,10 @@ bool cSC4BuildingDevelopmentSimulator::DoMessage(cIGZMessage2* message) {
         case 0x66956816:
             DoMonthlySimulation();
             break;
-        case 0xb99ae81: {                                    // the PlaceBuilding command (i386 0x000f6d62)
-            // void1 = the command's parameters: [0] the building type, [1] and [2] two floats. The original builds the position
-            // {[1], [2], -1} (as the decompile lays its locals out) and adds the building turned twice.
+        case 0xb99ae81: {                                    // the PlaceBuilding command (GOG Windows 0x0069cd8b)
+            // void1 = the command's parameters: [0] the building type (variant slot 0x60, Uint32), [1] and [2] two floats
+            // (slot 0x90). The original builds the position {[1], [2], -1} (0x0069cde2 stores -1.0 in the third word) and adds
+            // the building turned twice.
             auto* parameters = static_cast<cIGZCommandParameterSet*>(standard->GetVoid1());
             if (!parameters) break;
             const std::uint32_t buildingType = (*parameters)[0].GetValUint32();

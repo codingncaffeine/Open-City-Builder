@@ -474,9 +474,7 @@ bool cSC4WinRegionScreen::Init() {   // @ 0x100237bf2 (PARTIAL)
 
         if (notifications_) notifications_->AddAllNotifications(static_cast<cIGZMessageTarget2*>(this));
         if (cIGZCommandServer* server = host->CommandServer()) {
-            for (int i = 0; i < 14; ++i) {
-                server->RegisterCommand(kRegionScreenCommands[i], kRegionScreenCommandNames[i], nullptr);
-            }
+            for (const RegionScreenCommand& command : kRegionScreenCommands) server->RegisterCommand(command.id, command.name, nullptr);
         }
         LoadGUI();
         hideCountdown_ = 2;
@@ -509,7 +507,7 @@ bool cSC4WinRegionScreen::Shutdown() {   // @ 0x100239aa0
     if (notifications_) notifications_->RemoveAllNotifications(static_cast<cIGZMessageTarget2*>(this));
     if (host) {
         if (cIGZCommandServer* server = host->CommandServer()) {
-            for (std::uint32_t id : kRegionScreenCommands) server->UnregisterCommand(id);
+            for (const RegionScreenCommand& command : kRegionScreenCommands) server->UnregisterCommand(command.id);
         }
     }
     // The original destructs every city in place and then resets the vector's end pointer.

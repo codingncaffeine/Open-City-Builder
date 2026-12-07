@@ -7,7 +7,9 @@
 #include <cmath>
 #include <cstring>
 
+#include "gz/CommandParameterSet.h"
 #include "gz/cIGZInitShutdown.h"
+#include "rz/cRZVariant.h"
 #include "rz/CharLength.h"
 #include "gz/cGZPersistResourceKeyList.h"
 #include "rz/cRZMessage2Standard.h"
@@ -344,7 +346,7 @@ void ICityHost::ShutdownComponent(CityComponent, cIGZUnknown* object) {
 bool cSC4City::Init() {
     if (initialized_) return true;
     host_->ListenToCheats(this);
-    host_->RegisterCityCommands();
+    host_->RegisterCityCommands(this);
     CreateCityComponents();
     host_->OnCityInitialized();
     bool birthDateSet = false;
@@ -374,7 +376,7 @@ bool cSC4City::Shutdown() {
         if (id == CityComponent::OccupantManager) host_->PumpMessageServer2();
         slot = nullptr;
     }
-    host_->UnregisterCityCommands();
+    host_->UnregisterCityCommands(this);
     initialized_ = false;
     return true;
 }
@@ -600,36 +602,48 @@ void cSC4City::WriteRegionViewThumbnail(cIGZPersistDBSegment& target, const cIGZ
 }
 
 // ---- commands ---------------------------------------------------------------------------------
-bool cSC4City::DoCommand(std::uint32_t command, const cIGZString* arg0, bool argIsValid, CommandReply* reply) {
+// Windows cSC4City::DoMessage (0x0045c1a0), the command cases: the command server's dispatcher sends a message whose type is
+// the command id, with the input parameter set in data 1 and the output set in data 2 (sc4/CommandSystemSupport.h).
+bool cSC4City::DoCommand(std::uint32_t command, cIGZCommandParameterSet* in, cIGZCommandParameterSet* out) {
     switch (command) {
-        case 0x8bb5eae9:   // GetCityEstablished
-            if (reply) reply->SetBool(0, GetEstablished());
+        case 0x8bb5eae9: {   // GetCityEstablished: output 0 = bool
+            cRZVariant established;
+            established.SetValBool(GetEstablished());
+            out->SetParameter(0, established);
             break;
-        case 0xabac4a22:   // GetCitySize
-            if (reply) {
-                reply->SetInt(0, cellCountX_);
-                reply->SetInt(1, cellCountZ_);
-            }
+        }
+        case 0xabac4a22: {   // GetCitySize: output 0 / 1 = the cell counts (+0x114 / +0x118)
+            cRZVariant x, z;
+            x.SetValSint32(cellCountX_);
+            z.SetValSint32(cellCountZ_);
+            out->SetParameter(0, x);
+            out->SetParameter(1, z);
             break;
-        case 0xabb5eaeb:   // SetCityEstablished
-            if (arg0 && !argIsValid) {
-                if (reply) reply->SetStatus(2);
-                return true;
+        }
+        case 0xabb5eaeb: {   // SetCityEstablished: no parameter or a true one establishes; false answers status 2
+            cIGZVariant* value = in->GetParameter(0);
+            if (value && !value->GetValBool()) {
+                out->SetStatusParameterValue(2);
+                break;
             }
             SetEstablished(true);
             break;
-        case 0xcbac4b3f:   // GetCityName
-            if (reply) reply->SetString(0, cityName_);
+        }
+        case 0xcbac4b3f:   // GetCityName (+0x70)
+            out->SetParameter(0, cRZVariant(static_cast<const cIGZString&>(cityName_)));
             break;
-        case 0xebac4b41:   // GetMayorName
-            if (reply) reply->SetString(0, mayorName_);
+        case 0xebac4b41:   // GetMayorName (+0x98)
+            out->SetParameter(0, cRZVariant(static_cast<const cIGZString&>(mayorName_)));
             break;
-        case 0xebac4b42:   // SetMayorName
-            if (arg0 && arg0->Strlen() != 0) SetMayorName(*arg0);
+        case 0xebac4b42:     // SetMayorName
+        case 0x6bac4b40: {   // SetCityName: parameter 0 as a string (slot 0xdc); an empty one changes nothing
+            cRZString name;
+            (*in)[0].GetValString(name);
+            if (name.Strlen() == 0) break;
+            if (command == 0x6bac4b40) SetCityName(name);
+            else SetMayorName(name);
             break;
-        case 0x6bac4b40:   // SetCityName
-            if (arg0 && arg0->Strlen() != 0) SetCityName(*arg0);
-            break;
+        }
         default:
             break;
     }

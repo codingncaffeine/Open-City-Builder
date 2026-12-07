@@ -105,7 +105,8 @@ public:
     virtual void LotConfigurations(std::vector<LotConfigurationInfo>& out) = 0;
     // ---- what Init / DoMessage reach (0x10014ce64, 0x10014e84c)
     // The simulator's message target (+0x10): SL::spMS2 notifications 0xe8bda2e7, 0x278e6003, 0x99ef1142, 0x99ef1143,
-    // 0xb99ae81 and SL::spSimulator vslot 0x98 agents 0, 4, 6, 10 ("cSC4BuildingDevelopmentSimulator", flags 2). The host owns the
+    // 0xb99ae81, the command server's "PlaceBuilding" (0xb99ae81, GOG Windows 0x0069d515; unregistered by Shutdown 0x0069a2e7)
+    // and SL::spSimulator vslot 0x98 agents 0, 4, 6, 10 ("cSC4BuildingDevelopmentSimulator", flags 2). The host owns the
     // cIGZMessageTarget2 that forwards to DoMessage (the port's class has no COM base).
     virtual void RegisterMessageTarget(cSC4BuildingDevelopmentSimulator* simulator) { (void)simulator; }
     virtual void UnregisterMessageTarget(cSC4BuildingDevelopmentSimulator* simulator) { (void)simulator; }

@@ -39,6 +39,8 @@
 #include "rz/cRZString.h"
 #include "sc4/SCProperty.h"
 
+class cIGZCommandParameterSet;
+
 namespace sc4 {
 
 constexpr std::uint32_t kCityClassId = 0x8990c372;
@@ -96,8 +98,11 @@ public:
     virtual void ShutdownComponent(CityComponent component, cIGZUnknown* object);
     virtual void OnCityNotLoaded() {}                                            // cheat manager reset (slot 0x50)
     virtual bool ShouldEstablishNewCity() { return false; }                      // application flag at +0x208
-    virtual void RegisterCityCommands() {}                                       // message/command/cheat ids
-    virtual void UnregisterCityCommands() {}
+    // Windows cSC4City::Init (0x0045bd20) adds the city to message server 2 for its seven command ids and registers their
+    // names with the command server; Shutdown (0x0045b960..) removes and unregisters them. A command message reaches
+    // cSC4City::DoCommand.
+    virtual void RegisterCityCommands(class cSC4City* /*city*/) {}
+    virtual void UnregisterCityCommands(class cSC4City* /*city*/) {}
     virtual std::uint32_t GetSimulatorDate() { return 0; }                       // simulator -> clock -> date
     virtual void OnEstablishedChanged(bool /*established*/) {}                   // simulator slot 0x108
     virtual void LoadDefaultCityName(cIGZString& /*name*/) {}                    // SC4LoadString(0x6a231eaa, 0xaa738c4e)
@@ -218,16 +223,9 @@ public:
     cSCPropertyHolder& Properties() { return properties_; }
     const cSCPropertyHolder& Properties() const { return properties_; }
 
-    // message handling (the scripting/cheat commands; see the .cpp for the ids)
-    struct CommandReply {
-        virtual ~CommandReply() = default;
-        virtual void SetString(int index, const cIGZString& value) = 0;
-        virtual void SetInt(int index, int value) = 0;
-        virtual void SetBool(int index, bool value) = 0;
-        virtual void SetStatus(int status) = 0;
-    };
-    // `arg0` is the first command argument (a string) when the message carries one.
-    bool DoCommand(std::uint32_t command, const cIGZString* arg0, bool argIsValid, CommandReply* reply);
+    // The city's scripted commands (Windows DoMessage 0x0045c1a0; ids registered by Init, see the .cpp): input and output
+    // parameter sets of the command message.
+    bool DoCommand(std::uint32_t command, cIGZCommandParameterSet* in, cIGZCommandParameterSet* out);
     bool DoCheatCode(std::uint32_t code, const char* argument);
     bool IsInCityTimeSimulationMode() const { return inCityTimeMode_; }
     void ToggleSimulationMode() { inCityTimeMode_ = !inCityTimeMode_; }

@@ -117,13 +117,16 @@ constexpr std::uint32_t kCmdRegionLoadRegion = 0x0bb3c277;
 constexpr std::uint32_t kCmdRegionLoadCity = 0x0bb2747d;
 constexpr std::uint32_t kCmdRegionCancel = 0x6a935cf1;
 // The 14 commands the screen registers (ids above, in the same order).
-constexpr std::uint32_t kRegionScreenCommands[14] = {
-    kCmdRegionQuitGame, kCmdRegionBitmapLoad, kCmdRegionScrollLeft, kCmdRegionScrollLeftStop, kCmdRegionScrollRightStop,
-    kCmdRegionScrollRight, kCmdRegionScrollUp, kCmdRegionScrollUpStop, kCmdRegionScrollDownStop, kCmdRegionScrollDown,
-    kCmdRegionSetExpandedToolTips, kCmdRegionLoadRegion, kCmdRegionLoadCity, kCmdRegionCancel};
-constexpr const char* kRegionScreenCommandNames[14] = {
-    "QuitGame", "RegionBitmapLoad", "ScrollLeft", "ScrollLeftStop", "ScrollRightStop", "ScrollRight", "ScrollUp",
-    "ScrollUpStop", "ScrollDownStop", "ScrollDown", "SetExpandedToolTips", "LoadRegion", "LoadCity", "Cancel"};
+// The names Init registers (0x007b2089..0x007b21a1), in its order.
+struct RegionScreenCommand {
+    std::uint32_t id;
+    const char* name;
+};
+constexpr RegionScreenCommand kRegionScreenCommands[14] = {
+    {0x6a935e3c, "QuitGame"}, {0x6a9757c2, "RegionBitmapLoad"}, {0x6a935cd8, "ScrollLeft"}, {0x2a948275, "ScrollLeftStop"},
+    {0x2a94826e, "ScrollRightStop"}, {0x6a935ce0, "ScrollRight"}, {0x6a935cdd, "ScrollUp"}, {0x2a948272, "ScrollUpStop"},
+    {0x2a94826b, "ScrollDownStop"}, {0x6a935ce2, "ScrollDown"}, {0x6aa9fe51, "SetExpandedToolTips"},
+    {0x0bb3c277, "LoadRegion"}, {0x0bb2747d, "LoadCity"}, {0x6a935cf1, "Cancel"}};
 
 // The preference blob offsets the screen reads / writes (SL::spPreferences, 0x1734 bytes).
 constexpr std::size_t kPrefsRegionName = 0xebc;     // 0x40 bytes

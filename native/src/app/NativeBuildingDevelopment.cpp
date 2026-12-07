@@ -23,6 +23,8 @@
 
 #include "app/NativeCity.h"
 #include "app/NativeGrowthDevelopers.h"
+#include "app/NativeKeyboard.h"
+#include "gz/CommandServer.h"
 #include "app/NativeLotConstruction.h"
 #include "app/NativeUi.h"
 #include "gz/CheatCodeManager.h"
@@ -99,7 +101,8 @@ private:
     std::uint32_t refs_ = 1;
 };
 std::map<cSC4BuildingDevelopmentSimulator*, SimulatorTarget*> g_targets;
-constexpr std::uint32_t kMessages[] = {0xe8bda2e7, 0x278e6003, 0x99ef1142, 0x99ef1143, 0xb99ae81};
+constexpr std::uint32_t kPlaceBuilding = 0x0b99ae81;   // the PlaceBuilding command
+constexpr std::uint32_t kMessages[] = {0xe8bda2e7, 0x278e6003, 0x99ef1142, 0x99ef1143, kPlaceBuilding};
 constexpr int kAgentIntervals[] = {0, 4, 6, 10};
 // The three cheats Init registers with SL::spCCM and listens to (0x10014ce64): no plumbing needed, no power needed, the coffee bar.
 constexpr std::pair<std::uint32_t, const char*> kCheats[] = {{0x491865e1, "HowDryIAm"}, {0x08dad89a, "FightThePower"}, {0x6ab6a2d7, "Barstuck"}};
@@ -391,6 +394,8 @@ public:
         auto* target = new SimulatorTarget(simulator);
         g_targets[simulator] = target;
         if (SL::spMS2) for (std::uint32_t type : kMessages) SL::spMS2->AddNotification(target, type);
+        // Windows Init 0x0069d515: the PlaceBuilding command's name; its message reaches DoMessage (0x0069cd8b)
+        if (cIGZCommandServer* server = native::GameCommandServer()) server->RegisterCommand(kPlaceBuilding, "PlaceBuilding", nullptr);
         int agents = 0;
         for (int interval : kAgentIntervals) agents += AddCitySimulatorAgent(target, interval, "cSC4BuildingDevelopmentSimulator", 2) ? 1 : 0;
         if (std::getenv("SC4_SIMDEBUG")) std::fprintf(stderr, "building development: %d agents registered\n", agents);
@@ -404,6 +409,7 @@ public:
         auto it = g_targets.find(simulator);
         if (it == g_targets.end()) return;
         if (SL::spMS2) for (std::uint32_t type : kMessages) SL::spMS2->RemoveNotification(it->second, type);
+        if (cIGZCommandServer* server = native::GameCommandServer()) server->UnregisterCommand(kPlaceBuilding);   // Shutdown 0x0069a2e7
         RemoveCitySimulatorAgent(it->second);
         if (cGZCheatCodeManager* cheats = CheatCodes())
             for (const auto& [id, text] : kCheats) {
