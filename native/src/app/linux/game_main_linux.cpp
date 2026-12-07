@@ -576,8 +576,9 @@ cIGZWin* FindShownWindow(cIGZWin* window, std::uint32_t id) {
     Ctx ctx{id, nullptr};
     window->EnumChildren(0x22ba0121, [](cIGZWin*, std::uint32_t, void* child, void* c) {
         auto* x = static_cast<Ctx*>(c);
-        x->found = FindShownWindow(static_cast<cIGZWin*>(child), x->id);
-        return x->found == nullptr;   // stop at the first
+        // EnumChildren visits every child whatever the callback answers: keep the first match
+        if (!x->found) x->found = FindShownWindow(static_cast<cIGZWin*>(child), x->id);
+        return true;
     }, &ctx);
     return ctx.found;
 }
