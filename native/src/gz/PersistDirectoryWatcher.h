@@ -39,7 +39,7 @@ public:
 
 class cGZPersistDirectoryWatcher final : public cIGZPersistDirectoryWatcher {
 public:
-    cGZPersistDirectoryWatcher() = default;
+    cGZPersistDirectoryWatcher();                                                      // @ 0x00985148
     ~cGZPersistDirectoryWatcher();                                                     // @ 0x0098518d
     cGZPersistDirectoryWatcher(const cGZPersistDirectoryWatcher&) = delete;
     cGZPersistDirectoryWatcher& operator=(const cGZPersistDirectoryWatcher&) = delete;

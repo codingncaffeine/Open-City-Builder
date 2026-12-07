@@ -6,7 +6,7 @@
 
 // Windows 0x008b6480. The original reserves 500 records and the free list in the constructor; Init (0x008b66a0,
 // 0x0050a2a0, 0x008eba60) empties all three again, so a fresh generator starts with none either way.
-cGZLua5CommandGenerator::cGZLua5CommandGenerator() = default;
+cGZLua5CommandGenerator::cGZLua5CommandGenerator() {}
 
 // Windows 0x008b61c0
 cGZLua5CommandGenerator::~cGZLua5CommandGenerator() {

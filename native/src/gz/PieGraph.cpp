@@ -60,12 +60,15 @@ public:
     void DrawCircle(cIGZBuffer* buffer, int left, int top, int right, int bottom, std::uint32_t color, std::uint32_t thickness) override {
         RZDrawDrawCircle(buffer, left, top, right, bottom, color, thickness);
     }
-    void SaturationMaskBlt(cIGZBuffer* dest, cIGZBuffer* mask, const cRZRect& source, const cRZPoint& at) override {
-        cRZRect from = source;
-        cRZRect to{at.x, at.y, at.x + (source.right - source.left), at.y + (source.bottom - source.top)};
-        if (GenericBufferClip(dest, from, to, nullptr)) SaturationMaskLoop(dest, mask, from, to);
-    }
+    void SaturationMaskBlt(cIGZBuffer* dest, cIGZBuffer* mask, const cRZRect& source, const cRZPoint& at) override;
 };
+
+// Windows 0x009b58de
+void BuiltInPieDrawing::SaturationMaskBlt(cIGZBuffer* dest, cIGZBuffer* mask, const cRZRect& source, const cRZPoint& at) {
+    cRZRect from = source;
+    cRZRect to{at.x, at.y, at.x + (source.right - source.left), at.y + (source.bottom - source.top)};
+    if (GenericBufferClip(dest, from, to, nullptr)) SaturationMaskLoop(dest, mask, from, to);
+}
 BuiltInPieDrawing g_builtIn;
 IPieDrawing* g_drawing = &g_builtIn;
 constexpr std::uint32_t kLockLine = 0x8004, kLockBlt = 0x8010, kLockEllipse = 0x8100, kLockCircle = 0x8200,

@@ -23,6 +23,9 @@ const bool registered = (gz::RegisterDirectorMaker("cGZPersistDirectoryWatcher",
                          true);
 }  // namespace
 
+// Windows 0x00985148: flags, target, user value 0 and the state block, all set by the member initializers.
+cGZPersistDirectoryWatcher::cGZPersistDirectoryWatcher() {}
+
 cGZPersistDirectoryWatcher::~cGZPersistDirectoryWatcher() {
     Shutdown();
     if (thread_.joinable()) {
