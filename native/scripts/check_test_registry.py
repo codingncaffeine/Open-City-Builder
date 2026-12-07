@@ -27,6 +27,7 @@ def main():
         seen[name] = no
         for tok in body.split():
             if tok.startswith("-"): continue
+            if tok == "$LUA50": continue   # compiler flags and the Lua library the script builds (run_tests.sh LUA50)
             f = tok.replace("$T", "scripts/tests").replace("$S", "src")
             if not (ROOT / f).exists(): problems.append(f"line {no}: {name}: missing file {f}")
     for p in problems: print(p)
