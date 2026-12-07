@@ -119,6 +119,13 @@
 #include "app/NativeRuntimeWire.h"
 #include "sc4/View3DWin.h"
 #include "gz/WinBtn.h"
+#include "gz/WinCombo.h"
+#include "gz/WinListBox.h"
+#include "gz/WinOptGrp.h"
+#include "gz/WinScrollbar.h"
+#include "gz/WinSlider.h"
+#include "gz/WinSpinner.h"
+#include "gz/WinTreeView.h"
 #include "sc4/ViewInputControlGameOfLife.h"
 #include "sc4/ViewInputControlTollBooth.h"
 namespace native { sc4::cSC4ViewInputControl* NativeViewCurrentControl(); }   // NativeView3DWinHost.cpp
@@ -613,6 +620,277 @@ native::HostWinSC4App* gAppHost = nullptr;
 std::string gIntroSwitch;   // the game's -intro:<value> switch (scenarios and shots default to off)
 cGZMessageServer2* gMessages2 = nullptr;   // ticked by the frame loop, as the framework ticks the service in the game
 sc4::cWinSC4App* gAppWindow = nullptr;
+
+// ---- phase 6n's press sweep: the state a press is judged by (scenario verbs presssweep and modalsweep) -----------------------
+// The outermost windows shown, their parents, every button's toggle, the other input controls' values, the city tool and the
+// dialog count, read over the whole main window; SweepStateOf also lists the pressable controls under `root`.
+struct SweepState {
+    std::set<std::uint32_t> windows;
+    std::map<std::uint32_t, std::uint32_t> parents;
+    std::map<std::uint32_t, bool> toggles;
+    std::map<std::uint32_t, std::string> values;
+    std::string tool;
+    std::string camera;   // the city view's zoom and rotation
+    int modal = 0;
+};
+struct SweepWalk {
+    static void Run(cIGZWin* w, SweepState& s, std::vector<std::uint32_t>* buttons) {
+        if (!w->IsVisible()) return;
+        s.windows.insert(w->GetID());
+        if (cIGZWin* parent = w->GetParentWin()) s.parents.emplace(w->GetID(), parent->GetID());
+        void* raw = nullptr;
+        // SC4_SWEEPKINDS: buttons (default), others (sliders, spinners, list boxes, combos, grids, text
+        // fields, scroll bars, tree views, option groups, the mini-map), all
+        static const std::string kinds = std::getenv("SC4_SWEEPKINDS") ? std::getenv("SC4_SWEEPKINDS") : "buttons";
+        const bool pressable = buttons && w->IsEnabled() && w->GetID() != 0;
+        if (w->QueryInterface(gz::kGZIID_cIGZWinBtn, &raw)) {
+            auto* button = static_cast<gz::cIGZWinBtn*>(raw);
+            // the on state of a button that draws it (style 2, "standard", flips it on every click and never shows it)
+            if (button->GetStyle() != 2) s.toggles[w->GetID()] = button->IsOn();
+            if (pressable && kinds != "others") buttons->push_back(w->GetID());
+            button->Release();
+        } else {
+            // the other input kinds: each one's value (what a press may change), and a press target when asked
+            for (std::uint32_t iid : {0x21325207u /*slider*/, 0x612ce0c3u /*spinner*/, 0x4132242bu /*list box*/,
+                                      0x412ce496u /*combo*/, 0xdaa6b9beu /*grid*/, 0x231a1c57u /*text field*/,
+                                      0x61325a2du /*scroll bar*/, 0x3ae8bad2u /*tree view*/, 0xa1336cc0u /*option group*/,
+                                      0xca318385u /*mini-map*/}) {
+                void* other = nullptr;
+                if (!w->QueryInterface(iid, &other)) continue;
+                std::string value;
+                switch (iid) {
+                    case 0x21325207u: value = std::to_string(static_cast<gz::cIGZWinSlider*>(other)->GetValue()); break;
+                    case 0x612ce0c3u: value = std::to_string(static_cast<gz::cIGZWinSpinner*>(other)->GetValue()); break;
+                    case 0x4132242bu: value = std::to_string(static_cast<gz::cIGZWinListBox*>(other)->GetSelection()); break;
+                    case 0x412ce496u: value = std::to_string(static_cast<gz::cIGZWinCombo*>(other)->GetSelection()); break;
+                    case 0x231a1c57u: { const char* text = static_cast<gz::cIGZWinTextEdit*>(other)->GetText(); value = std::string(text ? text : "").substr(0, 24); break; }
+                    case 0x61325a2du: value = std::to_string(static_cast<gz::cIGZWinScrollbar*>(other)->GetValue()); break;
+                    case 0x3ae8bad2u: value = std::to_string(static_cast<gz::cIGZWinTreeView*>(other)->GetSelection()); break;
+                    case 0xa1336cc0u: value = std::to_string(static_cast<gz::cIGZWinOptGrp*>(other)->GetValue()); break;
+                    default: break;
+                }
+                static_cast<cIGZUnknown*>(other)->Release();
+                if (!value.empty() && w->GetID() != 0) s.values[w->GetID()] = value;
+                if (pressable && kinds != "buttons") buttons->push_back(w->GetID());
+                break;
+            }
+        }
+        std::pair<SweepState*, std::vector<std::uint32_t>*> context(&s, buttons);
+        w->EnumChildren(0x22ba0121, [](cIGZWin*, std::uint32_t, void* child, void* c) {
+            auto* p = static_cast<std::pair<SweepState*, std::vector<std::uint32_t>*>*>(c);
+            Run(static_cast<cIGZWin*>(child), *p->first, p->second);
+            return true;
+        }, &context);
+    }
+};
+SweepState SweepStateOf(cIGZWin* root, std::vector<std::uint32_t>* buttons) {
+    SweepState s;
+    SweepWalk::Run(gMgr->GetMainWindow(), s, nullptr);
+    if (buttons) { SweepState ignored; SweepWalk::Run(root, ignored, buttons); }
+    sc4::cSC4View3DWin* view = gAppWindow ? gAppWindow->View3D() : nullptr;
+    sc4::cSC4ViewInputControl* tool = view ? view->GetCurrentViewInputControl() : nullptr;
+    s.tool = tool ? typeid(*tool).name() : "none";
+    if (sc4::cSC4CameraControl* camera = view ? view->CameraControl() : nullptr)
+        s.camera = "zoom " + std::to_string(camera->Zoom()) + " rot " + std::to_string(camera->Rotation());
+    s.modal = gMgr->modalCount;
+    return s;
+}
+std::string SweepDiff(const SweepState& a, const SweepState& b, bool dialogs = true) {   // dialogs false = a restore check (values left as set)
+    std::string out;
+    char buffer[32];
+    // shown / hidden windows: the outermost of each new or gone subtree (its parent was there before / stays)
+    int n = 0;
+    for (std::uint32_t id : b.windows) {
+        if (a.windows.count(id)) continue;
+        auto parent = b.parents.find(id);
+        if (parent != b.parents.end() && !a.windows.count(parent->second) && b.windows.count(parent->second)) continue;
+        if (n++ < 8) { std::snprintf(buffer, sizeof buffer, " +%08x", id); out += buffer; }
+    }
+    n = 0;
+    for (std::uint32_t id : a.windows) {
+        if (b.windows.count(id)) continue;
+        auto parent = a.parents.find(id);
+        if (parent != a.parents.end() && !b.windows.count(parent->second) && a.windows.count(parent->second)) continue;
+        if (n++ < 8) { std::snprintf(buffer, sizeof buffer, " -%08x", id); out += buffer; }
+    }
+    n = 0;
+    for (const auto& [id, on] : b.toggles) {
+        auto it = a.toggles.find(id);
+        if (it != a.toggles.end() && it->second != on && n++ < 8) { std::snprintf(buffer, sizeof buffer, " t%08x=%d", id, on ? 1 : 0); out += buffer; }
+    }
+    if (dialogs) {   // values a press changed (a slider, list row, option); a restore does not undo them
+        n = 0;
+        for (const auto& [id, value] : b.values) {
+            auto it = a.values.find(id);
+            if (it != a.values.end() && it->second != value && n++ < 8) {
+                std::snprintf(buffer, sizeof buffer, " v%08x=", id);
+                out += buffer + it->second + ">" + value;
+            }
+        }
+    }
+    if (a.tool != b.tool) out += " tool " + a.tool + "->" + b.tool;
+    if (dialogs && a.camera != b.camera) out += " camera " + a.camera + "->" + b.camera;   // a view change stays, as a value does
+    if (dialogs && b.modal != a.modal) { std::snprintf(buffer, sizeof buffer, " dialogs %d", b.modal - a.modal); out += buffer; }
+    return out;
+}
+
+// The center of `w` in SDL window points (the game draws at gW x gH logical pixels).
+void SweepPoint(cIGZWin* w, float& px, float& py) {
+    cRZRect a = w->GetArea();
+    int x = a.left, y = a.top;
+    for (cIGZWin* p = w->GetParentWin(); p; p = p->GetParentWin()) { const cRZRect pa = p->GetArea(); x += pa.left; y += pa.top; }
+    int ww = 0, wh = 0;
+    SDL_GetWindowSize(gWindow, &ww, &wh);
+    px = float(x + (a.right - a.left) / 2) * float(ww) / float(gW);
+    py = float(y + (a.bottom - a.top) / 2) * float(wh) / float(gH);
+}
+
+// A left click at the center of `w` queued as SDL events (move, press, release); the next PumpEvents delivers it.
+void SweepPushClick(cIGZWin* w) {
+    float px = 0, py = 0;
+    SweepPoint(w, px, py);
+    SDL_Event e{};
+    e.type = SDL_EVENT_MOUSE_MOTION; e.motion.windowID = SDL_GetWindowID(gWindow); e.motion.x = px; e.motion.y = py;
+    SDL_PushEvent(&e);
+    for (const SDL_EventType type : {SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP}) {
+        SDL_Event b{};
+        b.type = type; b.button.windowID = SDL_GetWindowID(gWindow); b.button.button = SDL_BUTTON_LEFT;
+        b.button.down = type == SDL_EVENT_MOUSE_BUTTON_DOWN; b.button.clicks = 1; b.button.x = px; b.button.y = py;
+        SDL_PushEvent(&b);
+    }
+}
+
+// The dialog sweep (scenario verb `modalsweep FROM ROOT PREPATH`): a dialog runs its own modal loop, under which the scenario
+// waits, so its controls are pressed from the modal pump, one step per frame. The next dialog to open after the verb is bound
+// (by its window: a dialog it opens is another window and closes on its own as before); after 20 frames the PREPATH buttons
+// are clicked (a tab), then every pressable control under ROOT (0 = the dialog) from index FROM is clicked, 10 frames, the
+// state compared as presssweep does. Restore = the same control again, then the radio button that was on (no Escape: it
+// cancels the dialog). A press that ends the dialog, or a state that will not come back, stops the sweep ("stopped at K");
+// sweep.py resumes from K + 1. The dialog's scripted close waits until the sweep is over.
+struct ModalSweep {
+    enum Phase { Armed, Prepath, Collect, Press, After, Again, Radio, Over };
+    Phase phase = Over;
+    int from = 0, k = 0, wait = 0, step = 0;
+    std::uint32_t root = 0, pressed = 0;
+    std::vector<std::uint32_t> prepath, buttons;
+    cIGZWin* dialog = nullptr;
+    SweepState start, before;
+    std::string caption;
+    bool Sweeping() const { return phase != Over && phase != Armed; }
+};
+ModalSweep gModalSweep;
+
+void ModalSweepStop(int k, const std::string& left) {
+    std::printf("presssweep: stopped at %d (left:%s)\n", k, left.c_str());
+    gModalSweep.phase = ModalSweep::Over;
+}
+
+// One step, from the modal pump of the dialog the sweep is bound to.
+void ModalSweepStep() {
+    ModalSweep& m = gModalSweep;
+    cIGZWin* modal = gMgr->ModalWindow();
+    if (m.phase == ModalSweep::Armed && modal) {
+        m.dialog = modal;
+        m.phase = ModalSweep::Prepath;
+        m.wait = 20;
+        m.step = 0;
+        std::printf("modalsweep: dialog %08x\n", modal->GetID());
+    }
+    if (!m.Sweeping() || modal != m.dialog) return;
+    if (m.wait > 0) { --m.wait; return; }
+    auto shown = [&](std::uint32_t id) { return FindShownWindow(m.dialog, id); };
+    auto settled = [&](int frames) { m.wait = frames; };
+    switch (m.phase) {
+        case ModalSweep::Prepath:
+            if (m.step < int(m.prepath.size())) {
+                if (cIGZWin* w = shown(m.prepath[std::size_t(m.step)])) SweepPushClick(w);
+                else std::printf("modalsweep: %08x not shown\n", m.prepath[std::size_t(m.step)]);
+                ++m.step;
+                settled(10);
+                return;
+            }
+            m.phase = ModalSweep::Collect;
+            [[fallthrough]];
+        case ModalSweep::Collect: {
+            cIGZWin* root = m.root ? shown(m.root) : m.dialog;
+            if (!root) { std::printf("presssweep %08x: not shown\n", m.root); m.phase = ModalSweep::Over; return; }
+            m.buttons.clear();
+            m.start = SweepStateOf(root, &m.buttons);
+            std::printf("presssweep %08x: %zu buttons, from %d\n", m.root, m.buttons.size(), m.from);
+            m.k = m.from;
+            m.phase = ModalSweep::Press;
+            [[fallthrough]];
+        }
+        case ModalSweep::Press:
+            for (; m.k < int(m.buttons.size()); ++m.k) {
+                const std::uint32_t id = m.buttons[std::size_t(m.k)];
+                cIGZWin* w = shown(id);
+                if (!w || !w->IsEnabled()) { std::printf("press %d %08x: not shown\n", m.k, id); continue; }
+                m.before = SweepStateOf(m.dialog, nullptr);
+                m.caption = w->GetCaption().ToChar();
+                m.pressed = id;
+                SweepPushClick(w);
+                m.phase = ModalSweep::After;
+                settled(10);
+                return;
+            }
+            std::printf("presssweep %08x: done\n", m.root);
+            m.phase = ModalSweep::Over;
+            return;
+        case ModalSweep::After: {
+            const std::string changed = SweepDiff(m.before, SweepStateOf(m.dialog, nullptr));
+            std::printf("press %d %08x \"%s\":%s\n", m.k, m.pressed, m.caption.c_str(), changed.empty() ? " nothing" : changed.c_str());
+            m.pressed = 0;
+            if (changed.empty() || SweepDiff(m.start, SweepStateOf(m.dialog, nullptr), false).empty()) {
+                ++m.k;
+                m.phase = ModalSweep::Press;
+                return;
+            }
+            if (cIGZWin* again = shown(m.buttons[std::size_t(m.k)])) SweepPushClick(again);   // a toggle or a tab: again
+            m.phase = ModalSweep::Again;
+            settled(10);
+            return;
+        }
+        case ModalSweep::Again: {
+            const std::string left = SweepDiff(m.start, SweepStateOf(m.dialog, nullptr), false);
+            std::printf("  after a second click:%s\n", left.empty() ? " restored" : left.c_str());
+            if (left.empty()) { ++m.k; m.phase = ModalSweep::Press; return; }
+            const SweepState now = SweepStateOf(m.dialog, nullptr);
+            for (const auto& [other, on] : m.start.toggles) {   // a radio group: the button that was on
+                auto it = now.toggles.find(other);
+                if (!on || it == now.toggles.end() || it->second) continue;
+                if (cIGZWin* was = shown(other)) SweepPushClick(was);
+            }
+            m.phase = ModalSweep::Radio;
+            settled(10);
+            return;
+        }
+        case ModalSweep::Radio: {
+            const std::string left = SweepDiff(m.start, SweepStateOf(m.dialog, nullptr), false);
+            std::printf("  after the radio button that was on:%s\n", left.empty() ? " restored" : left.c_str());
+            if (left.empty()) { ++m.k; m.phase = ModalSweep::Press; return; }
+            ModalSweepStop(m.k, left);
+            return;
+        }
+        default:
+            return;
+    }
+}
+
+// After each scenario command: a press that ended the bound dialog (its loop returned mid-press) is reported and stops the
+// sweep; a sweep armed for a dialog that never opened says so.
+void ModalSweepAfterCommand() {
+    ModalSweep& m = gModalSweep;
+    if (m.phase == ModalSweep::Over || (m.Sweeping() && gMgr->ModalWindow())) return;
+    if (m.phase == ModalSweep::Armed) return;   // the dialog opens with a later command
+    if (m.pressed) {
+        const std::string changed = SweepDiff(m.before, SweepStateOf(gMgr->GetMainWindow(), nullptr));
+        std::printf("press %d %08x \"%s\": dialog ended%s\n", m.k, m.pressed, m.caption.c_str(), changed.c_str());
+        ModalSweepStop(m.k, " dialog ended");
+    } else {
+        ModalSweepStop(m.k, " dialog ended by a restore");
+    }
+}
 
 // What the splash screen reaches outside itself (SPLASH-1): the game's script window builder, the message server, the driver
 // clear, and the application window's screen swap.
@@ -1364,6 +1642,7 @@ int RunScenario(const std::string& path) {
         std::istringstream words(line);
         std::string command;
         if (!(words >> command)) continue;
+        ModalSweepAfterCommand();   // a dialog sweep the last command's dialog ended
         if (gQuit) { std::printf("scenario %d: the game quit\n", number); return 0; }
         std::printf("scenario %d: %s\n", number, line.c_str());
         platform::PerfNote("scenario %d: %s", number, line.c_str());
@@ -2234,6 +2513,17 @@ int RunScenario(const std::string& path) {
             words >> hex;
             const std::uint32_t id = std::uint32_t(std::strtoul(hex.c_str(), nullptr, 16));
             std::printf("command %08x -> status %u\n", id, native::ExecuteGameCommand(id));
+        } else if (command == "modalsweep") {
+            // modalsweep FROM ROOTHEX [PREPATH,...]: the next dialog to open is swept from its modal pump (ModalSweepStep)
+            std::string rootText, pathText;
+            words >> gModalSweep.from >> rootText >> pathText;
+            gModalSweep.root = std::uint32_t(std::strtoul(rootText.c_str(), nullptr, 16));
+            gModalSweep.prepath.clear();
+            for (std::stringstream list(pathText); std::getline(list, rootText, ',');)
+                if (!rootText.empty()) gModalSweep.prepath.push_back(std::uint32_t(std::strtoul(rootText.c_str(), nullptr, 16)));
+            gModalSweep.phase = ModalSweep::Armed;
+            gModalSweep.pressed = 0;
+            std::printf("modalsweep: armed from %d under %08x, %zu prepath\n", gModalSweep.from, gModalSweep.root, gModalSweep.prepath.size());
         } else if (command == "holdpause") {   // holdpause: the simulation and clock held for the rest of the run (as a dialog holds them), then the queued popups shown
             sc4::SC4GamePause(true, false, false, true, true);
             for (int quiet = 0, total = 0, seen = gMgr->modalCount; quiet < 600 && total < 6000; ++total) {
@@ -2245,9 +2535,11 @@ int RunScenario(const std::string& path) {
             // presssweep ROOTHEX [FROM] [SKIP,SKIP...]: phase 6n's press sweep. Every button shown and enabled under the window
             // ROOTHEX (0 = the main window) is clicked once through SDL at its center, in tree order from index FROM, and what
             // changed is printed: dialogs run (each is cancelled after its frames, as every scripted dialog), windows shown /
-            // hidden, button toggle states, the city tool. After each press Escape is sent; when the state is not back to the
-            // starting one the same button is clicked again (a panel toggle closes); when it still differs the sweep stops
-            // ("presssweep: stopped at K"): a later run resumes from K + 1. SKIP = hex IDs not pressed (quit, obliterate).
+            // hidden, button toggle states, control values (slider, list, option, text), the city tool. After each press Escape is
+            // sent; when the state is not back to the starting one the same button is clicked again (a panel toggle closes), then a
+            // dialog's Close, the radio button that was on, a button the press revealed, the same button up to three more times
+            // (rotate); when it still differs the sweep stops ("presssweep: stopped at K"): a later run resumes from K + 1. SKIP =
+            // hex IDs not pressed (quit, obliterate).
             std::string rootText, skipText;
             int from = 0;
             words >> rootText >> from >> skipText;
@@ -2257,79 +2549,8 @@ int RunScenario(const std::string& path) {
                 if (!rootText.empty()) skip.insert(std::uint32_t(std::strtoul(rootText.c_str(), nullptr, 16)));
             cIGZWin* root = rootId ? FindShownWindow(gMgr->GetMainWindow(), rootId) : gMgr->GetMainWindow();
             if (!root) { std::printf("presssweep %08x: not shown\n", rootId); continue; }
-            struct Shown { std::set<std::uint32_t> windows; std::map<std::uint32_t, std::uint32_t> parents; std::map<std::uint32_t, bool> toggles; std::string tool; int modal = 0; };
-            struct Walk {
-                static void Run(cIGZWin* w, Shown& s, std::vector<std::uint32_t>* buttons) {
-                    if (!w->IsVisible()) return;
-                    s.windows.insert(w->GetID());
-                    if (cIGZWin* parent = w->GetParentWin()) s.parents.emplace(w->GetID(), parent->GetID());
-                    void* raw = nullptr;
-                    // SC4_SWEEPKINDS: buttons (default), others (sliders, spinners, list boxes, combos, grids, text
-                    // fields, scroll bars, tree views, option groups, the mini-map), all
-                    static const std::string kinds = std::getenv("SC4_SWEEPKINDS") ? std::getenv("SC4_SWEEPKINDS") : "buttons";
-                    const bool pressable = buttons && w->IsEnabled() && w->GetID() != 0;
-                    if (w->QueryInterface(gz::kGZIID_cIGZWinBtn, &raw)) {
-                        auto* button = static_cast<gz::cIGZWinBtn*>(raw);
-                        s.toggles[w->GetID()] = button->IsOn();
-                        if (pressable && kinds != "others") buttons->push_back(w->GetID());
-                        button->Release();
-                    } else if (pressable && kinds != "buttons") {
-                        for (std::uint32_t iid : {0x21325207u /*slider*/, 0x612ce0c3u /*spinner*/, 0x4132242bu /*list box*/,
-                                                  0x412ce496u /*combo*/, 0xdaa6b9beu /*grid*/, 0x231a1c57u /*text field*/,
-                                                  0x61325a2du /*scroll bar*/, 0x3ae8bad2u /*tree view*/, 0xa1336cc0u /*option group*/,
-                                                  0xca318385u /*mini-map*/}) {
-                            void* other = nullptr;
-                            if (!w->QueryInterface(iid, &other)) continue;
-                            static_cast<cIGZUnknown*>(other)->Release();
-                            buttons->push_back(w->GetID());
-                            break;
-                        }
-                    }
-                    std::pair<Shown*, std::vector<std::uint32_t>*> context(&s, buttons);
-                    w->EnumChildren(0x22ba0121, [](cIGZWin*, std::uint32_t, void* child, void* c) {
-                        auto* p = static_cast<std::pair<Shown*, std::vector<std::uint32_t>*>*>(c);
-                        Run(static_cast<cIGZWin*>(child), *p->first, p->second);
-                        return true;
-                    }, &context);
-                }
-            };
-            auto state = [&](std::vector<std::uint32_t>* buttons) {
-                Shown s;
-                Walk::Run(gMgr->GetMainWindow(), s, nullptr);
-                if (buttons) { Shown ignored; Walk::Run(root, ignored, buttons); }
-                sc4::cSC4View3DWin* view = gAppWindow ? gAppWindow->View3D() : nullptr;
-                sc4::cSC4ViewInputControl* tool = view ? view->GetCurrentViewInputControl() : nullptr;
-                s.tool = tool ? typeid(*tool).name() : "none";
-                s.modal = gMgr->modalCount;
-                return s;
-            };
-            auto diff = [](const Shown& a, const Shown& b, bool dialogs = true) {
-                std::string out;
-                char buffer[32];
-                // shown / hidden windows: the outermost of each new or gone subtree (its parent was there before / stays)
-                int n = 0;
-                for (std::uint32_t id : b.windows) {
-                    if (a.windows.count(id)) continue;
-                    auto parent = b.parents.find(id);
-                    if (parent != b.parents.end() && !a.windows.count(parent->second) && b.windows.count(parent->second)) continue;
-                    if (n++ < 8) { std::snprintf(buffer, sizeof buffer, " +%08x", id); out += buffer; }
-                }
-                n = 0;
-                for (std::uint32_t id : a.windows) {
-                    if (b.windows.count(id)) continue;
-                    auto parent = a.parents.find(id);
-                    if (parent != a.parents.end() && !b.windows.count(parent->second) && a.windows.count(parent->second)) continue;
-                    if (n++ < 8) { std::snprintf(buffer, sizeof buffer, " -%08x", id); out += buffer; }
-                }
-                n = 0;
-                for (const auto& [id, on] : b.toggles) {
-                    auto it = a.toggles.find(id);
-                    if (it != a.toggles.end() && it->second != on && n++ < 8) { std::snprintf(buffer, sizeof buffer, " t%08x=%d", id, on ? 1 : 0); out += buffer; }
-                }
-                if (a.tool != b.tool) out += " tool " + a.tool + "->" + b.tool;
-                if (dialogs && b.modal != a.modal) { std::snprintf(buffer, sizeof buffer, " dialogs %d", b.modal - a.modal); out += buffer; }
-                return out;
-            };
+            auto state = [&](std::vector<std::uint32_t>* buttons) { return SweepStateOf(root, buttons); };
+            auto diff = [](const SweepState& a, const SweepState& b, bool dialogs = true) { return SweepDiff(a, b, dialogs); };
             auto settle = [&](int frames) { for (int i = 0; i < frames; ++i) { PumpEvents(); Frame(); Nap(); } };
             auto click = [&](cIGZWin* w) {
                 cRZRect a = w->GetArea();
@@ -2375,7 +2596,7 @@ int RunScenario(const std::string& path) {
                 std::printf("presssweep: closed an advisor popup\n");
             }
             std::vector<std::uint32_t> buttons;
-            const Shown start = state(&buttons);
+            const SweepState start = state(&buttons);
             std::printf("presssweep %08x: %zu buttons, from %d\n", rootId, buttons.size(), from);
             int stoppedAt = -1;
             for (int k = from; k < int(buttons.size()); ++k) {
@@ -2388,11 +2609,11 @@ int RunScenario(const std::string& path) {
                                 w && w->IsEnabled() ? 1 : 0, static_cast<void*>(any), any && any->IsVisible() ? 1 : 0);
                     continue;
                 }
-                const Shown before = state(nullptr);
+                const SweepState before = state(nullptr);
                 const std::string caption = w->GetCaption().ToChar();   // a Close button destroys its own dialog
                 click(w);
                 settle(10);
-                const Shown after = state(nullptr);
+                const SweepState after = state(nullptr);
                 const std::string changed = diff(before, after);
                 std::printf("press %d %08x \"%s\":%s\n", k, id, caption.c_str(), changed.empty() ? " nothing" : changed.c_str());
                 if (changed.empty()) continue;
@@ -2412,7 +2633,7 @@ int RunScenario(const std::string& path) {
                     }
                 }
                 if (!left.empty()) {   // a window left shown (a dialog the scripted cancel ended): its Close / Cancel / OK button
-                    const Shown now = state(nullptr);
+                    const SweepState now = state(nullptr);
                     for (std::uint32_t extra : now.windows) {
                         if (start.windows.count(extra)) continue;
                         cIGZWin* window = FindShownWindow(gMgr->GetMainWindow(), extra);
@@ -2428,7 +2649,7 @@ int RunScenario(const std::string& path) {
                     if (left.empty()) std::printf("  after closing: restored\n");
                 }
                 if (!left.empty()) {   // a radio group: the button that was on at the start, clicked again
-                    const Shown now = state(nullptr);
+                    const SweepState now = state(nullptr);
                     for (const auto& [other, on] : start.toggles) {
                         auto it = now.toggles.find(other);
                         if (!on || it == now.toggles.end() || it->second) continue;
@@ -2436,6 +2657,32 @@ int RunScenario(const std::string& path) {
                     }
                     left = diff(start, state(nullptr), false);
                     std::printf("  after the radio button that was on:%s\n", left.empty() ? " restored" : left.c_str());
+                }
+                if (!left.empty()) {   // a button the press revealed (the interface's show button after hide-UI): clicked
+                    const SweepState now = state(nullptr);
+                    for (std::uint32_t extra : now.windows) {
+                        if (start.windows.count(extra)) continue;
+                        cIGZWin* revealed = FindShownWindow(gMgr->GetMainWindow(), extra);
+                        if (!revealed) continue;
+                        std::vector<std::uint32_t> inside;   // the window itself when it is a button, else its first button
+                        SweepStateOf(revealed, &inside);
+                        cIGZWin* shownButton = inside.empty() ? nullptr : FindShownWindow(revealed, inside.front());
+                        if (!shownButton) continue;
+                        std::printf("  clicking the shown button %08x in %08x\n", inside.front(), extra);
+                        click(shownButton);
+                        settle(10);
+                        break;
+                    }
+                    left = diff(start, state(nullptr), false);
+                    std::printf("  after the shown button:%s\n", left.empty() ? " restored" : left.c_str());
+                }
+                for (int turn = 0; turn < 3 && !left.empty(); ++turn) {   // a cycling button (rotate): the same button until back
+                    cIGZWin* again = FindShownWindow(gMgr->GetMainWindow(), id);
+                    if (!again) break;
+                    click(again);
+                    settle(10);
+                    left = diff(start, state(nullptr), false);
+                    std::printf("  after cycling %d:%s\n", turn + 1, left.empty() ? " restored" : left.c_str());
                 }
                 if (!left.empty()) { std::printf("presssweep: stopped at %d (left:%s)\n", k, left.c_str()); stoppedAt = k; break; }
             }
@@ -3190,7 +3437,9 @@ int main(int argc, char** argv) {
         }
         const char* lengthText = std::getenv("SC4_MODALFRAMES");
         const int length = lengthText ? std::max(1, std::atoi(lengthText)) : 30;
-        if (!interactive && ++frame >= length) {
+        if (!interactive) ModalSweepStep();   // the 6n dialog sweep (scenario verb modalsweep)
+        const bool sweeping = gModalSweep.Sweeping() && gMgr->ModalWindow() == gModalSweep.dialog;
+        if (!interactive && !sweeping && ++frame >= length) {
             frame = 0;
             if (const char* tree = std::getenv("SC4_MODALTREE")) {   // debug: the window tree under the dialog's window id (hex), or "main"
                 if (std::string(tree) == "main") DumpTree(gMgr->GetMainWindow(), 0, 8);
