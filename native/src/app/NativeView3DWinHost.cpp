@@ -949,6 +949,18 @@ void RunGameOptionsDialog(std::function<std::uint8_t*()> preferences) {
             SL::spMS2->MessagePost(message, false);
             message->Release();
         };
+        // OK saves the preferences through the app (Windows 0x0076b110, SL::spSC4 vslot 0x44)
+        services.savePreferences = [] { if (cSC4App* app = BootApplication()) app->SavePreferences(); };
+        // Reset Tutorials' Accept: SC4SendMessage2(0xac3b3fa6, 0, 0, 0, 0, null) (0x005f98f0), the nation resets the
+        // tutorial cities (cSC4Nation::DoMessage)
+        services.sendAppMessage = [](std::uint32_t type) {
+            if (!SL::spMS2) return;
+            auto* message = new cRZMessage2Standard();
+            message->AddRef();
+            message->SetType(type);
+            SL::spMS2->MessageSend(message);
+            message->Release();
+        };
     }
     auto* proc = new cSC4GamePreferencesWinProc();
     proc->AddRef();

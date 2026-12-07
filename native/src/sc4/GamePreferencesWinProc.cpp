@@ -11,7 +11,7 @@ constexpr std::uint32_t kPageA = 0x2a57dc83, kPageB = 0x2a57db84;
 constexpr std::uint32_t kTabA = 0xea57db7e, kTabB = 0xea5e99d9, kClose = 0xea57db7f;
 constexpr std::uint32_t kOk = 0xea57da59, kCancel = 0x6a57da48, kCredits = 0x0a57da65;
 constexpr std::uint32_t kSenderButton = 0x287259f6, kEndDialogCode = 0xf;
-constexpr std::uint32_t kMessagePreferencesChanged = 0x231bbf91, kMessageAppClose = 0xac3b3fa6;
+constexpr std::uint32_t kMessagePreferencesChanged = 0x231bbf91, kMessageAppClose = 0xac3b3fa6;   // the nation's reset-tutorial-cities message
 constexpr std::uint32_t kWinFlagKeepFocus = 0x1000, kWinFlagVisible = 1, kWinFlagEnabled = 2;
 
 struct CheckBox { std::uint32_t id; std::size_t offset; };
@@ -156,11 +156,9 @@ bool cSC4GamePreferencesWinProc::HandleControlMessage(std::uint32_t id) {
             EndDialog();
             return true;
         }
-        case kClose:
-            if (s.appPresent && s.appPresent() && s.sendAppMessage) {
-                s.sendAppMessage(kMessageAppClose);
-                EndDialog();
-            }
+        case kClose:   // Windows 0x0076b110: the message only with an app, the dialog ends either way
+            if (s.appPresent && s.appPresent() && s.sendAppMessage) s.sendAppMessage(kMessageAppClose);
+            EndDialog();
             return true;
         case kTabA:
         case kTabB: {
