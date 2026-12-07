@@ -235,7 +235,15 @@ public:
     virtual std::uint32_t Release() = 0;                                      // [2]
     // vslot 0xe8: the two embedded graphic ports (+0x30 / +0x58 of the renderer in the original).
     virtual bool GetGraphicPorts(void** primary, void** secondary) = 0;
+    // The screen's buffer (GOG Windows: vslot 0x20 of SL::spGS and of its 0x0073283c view, which the renderer hands its draw
+    // context at +0x28): what cSC4TiledScrollingCanvas draws its tiles into. Borrowed.
+    virtual cIGZBuffer* GetPrimaryBuffer() { return nullptr; }
+    // A new, uninitialized buffer with one reference for the caller (SL::spGS vslot 0xc, Mac i386 0x10).
+    virtual bool CreateBuffer(cIGZBuffer** out) { if (out) *out = nullptr; return false; }
 };
+// SL::spGS as the renderer's classes reach it (null before the application window made its graphics).
+IRender3DGraphicSystem* GraphicSystemService();
+void SetGraphicSystemService(IRender3DGraphicSystem* system);
 
 // cISC4ViewObject3D (unrecovered): the background / terrain redraw hooks the renderer keeps in its four lists. Only the
 // reference protocol and the draw call the viewport update makes are needed (vslot 0x18 of the original object).

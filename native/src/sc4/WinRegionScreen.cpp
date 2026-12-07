@@ -1,5 +1,6 @@
 #include "sc4/WinRegionScreen.h"
 #include "sc4/WinRegion3DView.h"
+#include "sc4/RegionalTerrainView.h"
 #include "platform/Unwired.h"
 #include "sc4/SLString.h"
 #include "sc4/RegionDialogs.h"
@@ -8,6 +9,8 @@
 
 #include "rz/cRZFile.h"
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <limits>
 #include <set>
@@ -365,8 +368,9 @@ bool cSC4WinRegionScreen::Init() {   // @ 0x100237bf2 (PARTIAL)
         InitApplicationServices();
 
         // The backdrop at +0x170 (0x100237e16..0x100237ebf; Windows 0x007b1ac1..0x007b1bb5): the region's 3D view
-        // (cSC4WinRegion3DView, vtable 0x00ab8f50), behind everything and hidden. Nothing in the Windows build shows it, so the
-        // region renderer's effects (region_airport's planes) are never drawn in retail.
+        // (cSC4WinRegion3DView, vtable 0x00ab8f50), behind everything and hidden until the first city-view-changed message
+        // (which InitApplicationServices posts) shows it; from then on it draws the region renderer: the terrain view's quad
+        // and the map tiles.
         {
             cGZWin* backdrop = new cSC4WinRegion3DView(GetWindowManager());
             backdrop->AddRef();
@@ -539,7 +543,7 @@ bool cSC4WinRegionScreen::Shutdown() {   // @ 0x100239aa0
     return true;
 }
 
-void cSC4WinRegionScreen::InitApplicationServices() {   // @ 0x100238972 (PARTIAL)
+void cSC4WinRegionScreen::InitApplicationServices() {   // @ 0x100238972 (GOG Windows 0x007acc90)
     IRegionScreenHost* host = RegionScreenHost();
     if (host) {
         frameService_ = host->CreateFrameService();
@@ -554,6 +558,7 @@ void cSC4WinRegionScreen::InitApplicationServices() {   // @ 0x100238972 (PARTIA
     terrainMap_->Init();
     if (host) host->SetTerrainMap(terrainMap_);
 
+    if (host) host->InstallCameraControlHost();
     if (!camera_) {
         camera_ = new s3d::cS3DCamera();
         camera_->AddRef();
@@ -567,8 +572,28 @@ void cSC4WinRegionScreen::InitApplicationServices() {   // @ 0x100238972 (PARTIA
     cameraControl_->SetCitySize(static_cast<float>((right - left) * 0x400 + 0x400),
                                 static_cast<float>((bottom - top) * 0x400 + 0x400));
     cameraControl_->Init(cS3DVector3{64.0f, 64.0f, 0.0f}, camera_);
+    // The renderer (GOG Windows 0x007acc90 from 0x007acf56): SL::spGS, the window's size, the graphic system's driver, the
+    // camera and its control, a transparent background, a map scale of one per 64 pixels of the window's longer side (at
+    // least 1), Init, then the regional terrain view as the first pre-static view object (list 0, priority 0).
     renderer_ = host ? host->CreateRenderer() : nullptr;
-    if (renderer_) renderer_->Init(GetW(), GetH());
+    if (renderer_) {
+        renderer_->SetGraphicSystem();
+        renderer_->SetViewportSize(GetW(), GetH());
+        renderer_->SetGDriver();
+        renderer_->SetCamera(camera_);
+        renderer_->SetCameraControl(cameraControl_);
+        renderer_->EnableTransparentBackground(true);
+        const int scaleY = (GetH() + 0x3f) >> 6;
+        const int scaleX = (GetW() + 0x3f) >> 6;
+        int scale = scaleY <= scaleX ? scaleX : scaleY;
+        if (scale < 1) scale = 1;
+        renderer_->SetMapScaleFactor(scale);
+        renderer_->Init();
+        cISC4ViewObject3D* terrainView = new cSC4RegionalTerrainView();
+        terrainView->AddRef();
+        renderer_->AddViewObject(terrainView, 0, 0);
+        terrainView->Release();
+    }
     // Windows 0x007acc90 (0x007ad0bb): the region camera runs at a custom magnification of 0.25 (0x3e800000), set before
     // the view utilities are assigned.
     cameraControl_->SetCustomMagnification(0.25f);
@@ -580,10 +605,8 @@ void cSC4WinRegionScreen::InitApplicationServices() {   // @ 0x100238972 (PARTIA
         host->PostEngineMessage(kMsgRegionCityViewChanged);
         host->PostEngineMessage(kRegionScreenCameraGridMessage);
     }
-    // PARTIAL: the original also builds cSC4RegionalTerrainMap from the region rect, creates the cS3DCamera /
-    // cSC4CameraControl through GZCOM, configures cSC43DRender (vslots 0x18/0x28/0x30/0x38/0x60/0x78/0x88/0x100/0x1b8),
-    // adds the cSC4RegionalTerrainView and assigns SL::spViewUtilities / spLightingManager / spRenderer. The renderer
-    // and the two services come from the host here.
+    // The original makes the camera and its control through GZCOM (0xe9c6262a / 0xc9c628ec) and constructs them itself when
+    // no factory answers, as the port always does; the renderer, the frame service and the effects manager come from the host.
 }
 
 // (anonymous namespace)::SetupScript @ 0x10023d1b6: clears the accept-focus flag of every window of a script and points the
@@ -1052,17 +1075,17 @@ void cSC4WinRegionScreen::ComputeBaseLimits() {   // @ 0x100237106
     }
 }
 
+// GOG Windows 0x007ac1a0: the camera target is the point (window centre + scroll target) of the screen plane in world units,
+// right * x - up * y with the view utilities' right (+0x60), up (+0x6c) and world units per viewport unit (+0x150), components in
+// x, y, z order (the Mac-derived port had y and z swapped).
 void cSC4WinRegionScreen::UpdateRendererPosition() {   // @ 0x100237632
     RegionCameraBasis basis;
     IRegionScreenHost* host = RegionScreenHost();
     const bool haveBasis = host && host->CameraBasis(basis);
-    const float worldX = (static_cast<float>(GetW()) * 0.5f + targetX_) * basis.worldPerUnit;
-    const float rightX = basis.right[0] * worldX;
-    const float rightZ = basis.right[2] * worldX;
-    const float rightY = basis.right[1] * worldX;
     const float worldY = (static_cast<float>(GetH()) * 0.5f + targetY_) * basis.worldPerUnit;
-    cS3DVector3 position{rightX - basis.up[0] * worldY, rightZ - basis.up[2] * worldY,
-                         rightY - basis.up[1] * worldY};
+    const float worldX = (static_cast<float>(GetW()) * 0.5f + targetX_) * basis.worldPerUnit;
+    cS3DVector3 position{worldX * basis.right[0] - worldY * basis.up[0], worldX * basis.right[1] - worldY * basis.up[1],
+                         worldX * basis.right[2] - worldY * basis.up[2]};
     // The original calls the control unconditionally (a missing view-utilities object crashes it); the port skips the
     // call when the host has no basis.
     if (haveBasis && cameraControl_) cameraControl_->SetViewTargetPosition(position);
@@ -1129,6 +1152,15 @@ bool cSC4WinRegionScreen::GZPaint() {   // @ 0x100237382
     // Quirk: x rounds through the float bits with a +12582912 bias, y with 12582912 - value (a negated result).
     const int scrollX = RoundThroughBits(planeX) - GetW() / 2 - kRoundBiasBits;
     const int scrollY = RoundThroughBits(-planeY) - GetH() / 2 - kRoundBiasBits;
+    if (std::getenv("SC4_REGIONDEBUG")) {   // dev: the scroll position and what the screen's target alone would give
+        static int lastX = 0x7fffffff, lastY = 0x7fffffff;
+        if (scrollX != lastX || scrollY != lastY) {
+            lastX = scrollX;
+            lastY = scrollY;
+            std::printf("region: scroll %d %d plane %.2f %.2f target %.2f %.2f (target-only plane %.2f %.2f)\n", scrollX, scrollY, planeX,
+                        planeY, targetX_, targetY_, targetX_ + static_cast<float>(GetW()) * 0.5f, -(targetY_ + static_cast<float>(GetH()) * 0.5f));
+        }
+    }
     if (view_) view_->SetScrollPos(scrollX, scrollY);
     if (clouds_) clouds_->SetOffset(cRZPoint{scrollX, scrollY});
     if (frameService_) frameService_->EndFrame();

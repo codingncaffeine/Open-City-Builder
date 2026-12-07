@@ -133,6 +133,18 @@ bool ShutdownApplication() {
     return true;
 }
 
+namespace {
+std::vector<cRZString>& GameArguments() {
+    static std::vector<cRZString> arguments{cRZString("sc4")};   // the program name, then the game's switches
+    return arguments;
+}
+}  // namespace
+
+void SetGameArguments(const std::vector<std::string>& arguments) {
+    GameArguments().resize(1);
+    for (const std::string& argument : arguments) GameArguments().emplace_back(argument.c_str());
+}
+
 bool RunBoot(bool verbose, bool keepAlive, gd::cIGZGDriver* driver, const std::function<void(cGZFramework&, cSC4App&)>& beforeInit) {
     int failures = 0;
     auto Step = [&](const char* name, bool ok) { std::printf("[%s] %s\n", ok ? "OK" : "FAIL", name); std::fflush(stdout); if (!ok) ++failures; };
@@ -218,7 +230,9 @@ bool RunBoot(bool verbose, bool keepAlive, gd::cIGZGDriver* driver, const std::f
     // The log service (0x9b69c4e): its back ends write to the framework's standard output or to the -GZLog file.
     nGZLog::InstallFrameworkLogServiceHost();
     app->SetServiceFactory("nGZLog::cService", []() -> cIGZUnknown* { return static_cast<cIGZSystemService*>(new nGZLog::cService()); });
-    cRZCmdLine line("sc4");
+    cRZString text;
+    cRZCmdLine::JoinArguments(GameArguments(), text);
+    cRZCmdLine line(text.ToChar());
     framework->SetCommandLine(line);
 
     // GZCOM class cSCLua (0xea10c4a2 / 0x4b2811aa): the scripting host on the vendored Lua 5.0 (the app's Lua, advisors, tutorial).

@@ -43,6 +43,13 @@ extern char** environ;
 #include "sc4/ServiceLocator.h"
 #include "sc4/SCPropertyHelp.h"
 #include "sc4/Exemplar.h"
+#include "sc4/LightingManager.h"
+#include "sc4/Render3D.h"
+#include "sc4/RegionalTerrainView.h"
+#include "sc4/TiledScrollingCanvas.h"
+#include "sc4/ViewUtilities.h"
+#include "sc4/CameraControl.h"
+#include "sc4/WinRegion3DView.h"
 
 namespace native {
 
@@ -101,12 +108,137 @@ private:
     std::vector<std::uint32_t> types_;
 };
 
-class Renderer final : public IRegionRenderer {
+// ---- the region's renderer ---------------------------------------------------------------------------------------------------------
+// SL::spGS as the renderer's classes reach it: the screen's buffer and plain CPU buffers (the map tiles).
+class GraphicSystem final : public IRender3DGraphicSystem {
 public:
-    bool Init(int, int) override { return true; }
-    void Shutdown() override {}
-    void GetScreenOffsets(float& x, float& y) override { x = y = 0; }
+    bool QueryInterface(std::uint32_t, void**) override { return false; }
+    std::uint32_t AddRef() override { return 1; }    // static: lives as long as the process
+    std::uint32_t Release() override { return 1; }
+    bool GetGraphicPorts(void** primary, void** secondary) override { *primary = *secondary = nullptr; return false; }
+    cIGZBuffer* GetPrimaryBuffer() override { return g_services.graphics ? g_services.graphics->Primary()->AsGZBuffer() : nullptr; }
+    bool CreateBuffer(cIGZBuffer** out) override {
+        auto* buffer = new cGZBuffer();
+        buffer->AddRef();
+        *out = buffer;
+        return true;
+    }
+} g_graphicSystem;
+
+// The renderer's host while the region screen is up (cSC43DRender's host is one for every renderer, as SL is in the original):
+// the city's answers without a city, and a lighting manager of the region renderer's own (Init makes it, Shutdown deletes it).
+struct RegionRender3DHost final : IRender3DHost {
+    void RegisterStaticShutdown(bool (*)(void*), void*) override {}
+    cIGZMessageServer2* MessageServer() override { return SL::spMS2; }
+    sc4::cISCPropertyHolder* RenderPropertyHolder() override { return nullptr; }
+    IS4LightingManager* CreateLightingManager() override {
+        auto* manager = new sc4::cSC4LightingManager(nullptr);
+        manager->AddRef();
+        IS4LightingManager* view = CreateLightingManagerView(manager);   // the view keeps the manager
+        lighting_ = manager;
+        manager->Release();
+        return view;
+    }
+    cIGZUnknown* TerrainView() override { return nullptr; }
+    cIGZUnknown* City() override { return nullptr; }
+    IRender3DSettings* Settings() override { return nullptr; }
+    sc4::cSC4RenderProperties* RenderProperties() override { return dynamic_cast<sc4::cSC4RenderProperties*>(SL::spRenderProperties); }
+    // The region renderer's lighting manager as SL::spLightingManager (alive while its renderer is: the renderer's view of it holds
+    // the reference).
+    cIGZUnknown* Lighting() const { return lighting_ ? static_cast<cIGZUnknown*>(static_cast<sc4::cISC4LightingManager*>(lighting_)) : nullptr; }
+    sc4::cSC4LightingManager* lighting_ = nullptr;
+} g_regionRenderHost;
+
+// The cSC43DRender of one region screen (made by CreateRenderer, let go by Shutdown), and the backdrop's draw call on it.
+class Renderer final : public IRegionRenderer, public IRegion3DRenderer {
+public:
+    // IRegion3DRenderer (cSC4WinRegion3DView holds a reference while it is up)
+    bool QueryInterface(std::uint32_t, void**) override { return false; }
+    std::uint32_t AddRef() override { return 1; }    // static: the renderer object itself is counted below
+    std::uint32_t Release() override { return 1; }
+    // The window manager's 2-D drawing leaves its clip as the driver viewport: the 3-D pass gets the whole screen back first, as the
+    // city view's does (NativeCityView's RendererAdapter::Draw); the backdrop has suspended the 2-D context around this call.
+    void DrawRegion3D() override {
+        if (!render_) return;
+        if (g_services.driver) g_services.driver->SetViewport();
+        render_->Draw();
+    }
+
+    void Create() {
+        Release3D();
+        sc4::SetRender3DHost(&g_regionRenderHost);
+        SetGraphicSystemService(&g_graphicSystem);
+        render_ = new sc4::cSC43DRender();
+        render_->AddRef();
+    }
+    void SetGraphicSystem() override { render_->SetGraphicSystem(&g_graphicSystem); }
+    void SetViewportSize(int width, int height) override {
+        render_->SetViewportSize(static_cast<std::uint32_t>(width), static_cast<std::uint32_t>(height));
+    }
+    // StaticSetGDriver sizes the backing store from the driver's viewport, which is the whole screen in the original here; the
+    // 2-D windows last left it on one of their own rectangles (as NativeCityView's PrepareCityRenderStack does).
+    void SetGDriver() override {
+        if (g_services.driver) g_services.driver->SetViewport();
+        render_->SetGDriver(g_services.driver);
+    }
+    void SetCamera(s3d::cS3DCamera* camera) override { render_->SetCamera(camera); }
+    void SetCameraControl(cSC4CameraControl* control) override { render_->SetCameraControl(control); }
+    void EnableTransparentBackground(bool enable) override { render_->EnableTransparentBackground(enable); }
+    void SetMapScaleFactor(int factor) override { render_->SetMapScaleFactor(factor); }
+    bool Init() override {
+        const bool ok = render_->Init();
+        if (std::getenv("SC4_REGIONDEBUG")) std::printf("region: renderer %s\n", ok ? "up" : "FAILED");
+        return ok;
+    }
+    bool AddViewObject(cISC4ViewObject3D* object, int list, std::uint32_t priority) override {
+        return render_ && render_->AddViewObject(object, list, priority);
+    }
+    void Shutdown() override {
+        if (!render_) return;
+        render_->Shutdown();
+        Release3D();
+        g_regionRenderHost.lighting_ = nullptr;   // deleted with the renderer's view of it
+    }
+    void GetScreenOffsets(float& x, float& y) override {
+        x = y = 0;
+        if (render_) render_->GetShakeOffsets(x, y);
+    }
+    sc4::cSC43DRender* Render() const { return render_; }
+
+private:
+    void Release3D() {
+        if (!render_) return;
+        sc4::cSC43DRender* render = render_;
+        render_ = nullptr;
+        render->Release();
+    }
+    sc4::cSC43DRender* render_ = nullptr;
 };
+Renderer g_renderer;
+
+// The camera control's services on the region screen: messages on SL::spMS2, and SL::spViewUtilities = the region renderer's view
+// utilities once the screen published them (the camera then keeps them on its position, as every UpdateCameraPosition does in the
+// original). No terrain view on the region screen: nothing to pick.
+class RegionCameraHost final : public sc4::ICameraControlHost {
+public:
+    cIGZMessageServer2* MessageServer() override { return SL::spMS2; }
+    cIGZMessage2Standard* CreateMessage() override {
+        auto* message = new cRZMessage2Standard();
+        message->AddRef();
+        return message;
+    }
+    bool HasViewUtilities() override { return View() != nullptr; }
+    void UpdateViewUtilities(sc4::cSC4CameraControl* control) override { if (SC4ViewUtilities* view = View()) view->UpdateCameraPosition(control); }
+    void GetCityCornerPosition(int corner, cS3DVector3& out) override { if (SC4ViewUtilities* view = View()) view->GetCityCornerPosition(corner, &out.x); }
+    bool PickTerrain(const cS3DVector3&, const cS3DVector3&, cS3DVector3&) override { return false; }
+
+private:
+    static SC4ViewUtilities* View() {
+        sc4::cSC43DRender* render = g_renderer.Render();
+        SC4ViewUtilities* view = render ? render->GetViewUtilities() : nullptr;
+        return view && SL::spViewUtilities == view ? view : nullptr;
+    }
+} g_regionCameraHost;
 // The animation tick manager (GZCOM 0xa9c73857 / iid 0x86ad10ed): Init / Shutdown / DoAnimationTick (vslots 0x18 / 0x20 / 0x48).
 // InitApplicationServices (i386 0x001a114a) creates a NEW manager each time, so the region never inherits the city's pause count
 // (cSC4App::PartialCloseCity pauses the animation and nothing resumes it): the shared native manager is shut down first.
@@ -217,74 +349,24 @@ CityAdapter* CityAt(int x, int z) {
     return holder && holder->get() ? AdapterFor(holder->get()) : nullptr;
 }
 
-// ---- the region map's tiled canvas ----------------------------------------------------------------------------------------------
-class TiledCanvas final : public sc4::ITiledScrollingCanvas {
-public:
-    bool QueryInterface(std::uint32_t, void**) override { return false; }
-    std::uint32_t AddRef() override { return ++refs_; }
-    std::uint32_t Release() override { if (--refs_ == 0) { delete this; return 0; } return refs_; }
-
-    bool Init(int width, int height, int tileWidth, int tileHeight, sc4::ITiledScrollingCanvasSource* source) override {
-        width_ = width; height_ = height; tileW_ = tileWidth; tileH_ = tileHeight; source_ = source;
-        cols_ = (width + tileWidth - 1) / tileWidth;
-        rows_ = (height + tileHeight - 1) / tileHeight;
-        tiles_.clear();
-        for (int i = 0; i < cols_ * rows_; ++i) tiles_.emplace_back(new Buffer(tileWidth, tileHeight, false), true);
-        dirty_ = true;
-        return true;
-    }
-    bool Shutdown() override { tiles_.clear(); cols_ = rows_ = 0; dirty_ = false; source_ = nullptr; return true; }
-    void ScrollTo(int, int) override { InvalidateAllTiles(); }
-    void InvalidateRect(const cRZRect& rect) override {
-        for (int r = 0; r < rows_; ++r)
-            for (int c = 0; c < cols_; ++c)
-                if (rect.left < (c + 1) * tileW_ && rect.right > c * tileW_ && rect.top < (r + 1) * tileH_ && rect.bottom > r * tileH_) {
-                    tiles_[std::size_t(r * cols_ + c)].second = true;
-                    dirty_ = true;
-                }
-    }
-    void InvalidateAllTiles() override { for (auto& tile : tiles_) tile.second = true; dirty_ = true; }
-
-    // Re-renders the dirty tiles and blits every tile onto the screen, every frame: the drifting clouds draw translucently
-    // over the map each frame, so the map under them must be fresh (blitting only after a change let the clouds stack
-    // up into solid white blocks). Returns false when there is nothing to draw.
-    bool Draw() {
-        if (!source_) return false;
-        dirty_ = false;
-        gz::cIGZDrawContext* screen = static_cast<gz::cIGZDrawContext*>(g_services.graphics->Primary()->GetDrawContext());
-        for (int r = 0; r < rows_; ++r)
-            for (int c = 0; c < cols_; ++c) {
-                auto& tile = tiles_[std::size_t(r * cols_ + c)];
-                if (tile.second) {
-                    source_->RenderTile(tile.first->Pixels(), c * tileW_, r * tileH_);   // the CPU pixels: the cities are blended by hand
-                    tile.second = false;
-                }
-                screen->Resume();
-                const cRZRect from{0, 0, tileW_, tileH_}, to{c * tileW_, r * tileH_, (c + 1) * tileW_, (r + 1) * tileH_};
-                screen->Blt(tile.first->Pixels(), from, to);
-                screen->Suspend();
-            }
-        return true;
-    }
-    void MarkDirty() { dirty_ = true; }
-
-private:
-    std::uint32_t refs_ = 0;
-    int width_ = 0, height_ = 0, tileW_ = 256, tileH_ = 256, cols_ = 0, rows_ = 0;
-    sc4::ITiledScrollingCanvasSource* source_ = nullptr;
-    std::vector<std::pair<std::unique_ptr<Buffer>, bool>> tiles_;   // buffer, dirty
-    bool dirty_ = false;
-};
-std::vector<TiledCanvas*> g_layers;
 
 class ViewHost final : public sc4::IRegionViewHost {
 public:
-    sc4::ITiledScrollingCanvas* CreateTiledScrollingCanvas() override { auto* canvas = new TiledCanvas(); canvas->AddRef(); return canvas; }
-    void AddRenderLayer(sc4::ITiledScrollingCanvas* canvas) override { g_layers.push_back(static_cast<TiledCanvas*>(canvas)); }
-    void RemoveRenderLayer(sc4::ITiledScrollingCanvas* canvas) override {
-        g_layers.erase(std::remove(g_layers.begin(), g_layers.end(), static_cast<TiledCanvas*>(canvas)), g_layers.end());
+    // new cSC4TiledScrollingCanvas, then SL::spRenderer vslots 0x100 / 0x108 / 0xa0 (GOG Windows 0x80 / 0x84 / 0x50):
+    // AddViewObject(canvas, 0, 1000), RemoveViewObject(canvas), ForceFullRedraw.
+    sc4::ITiledScrollingCanvas* CreateTiledScrollingCanvas() override {
+        auto* canvas = new sc4::cSC4TiledScrollingCanvas();
+        canvas->AddRef();
+        return canvas;
     }
-    void InvalidateRenderer() override { for (TiledCanvas* layer : g_layers) layer->MarkDirty(); }
+    void AddRenderLayer(sc4::ITiledScrollingCanvas* canvas) override {
+        if (sc4::cSC43DRender* render = g_renderer.Render())
+            render->AddViewObject(static_cast<sc4::cSC4TiledScrollingCanvas*>(canvas), 0, 1000);
+    }
+    void RemoveRenderLayer(sc4::ITiledScrollingCanvas* canvas) override {
+        if (sc4::cSC43DRender* render = g_renderer.Render()) render->RemoveViewObject(static_cast<sc4::cSC4TiledScrollingCanvas*>(canvas));
+    }
+    void InvalidateRenderer() override { if (sc4::cSC43DRender* render = g_renderer.Render()) render->ForceFullRedraw(); }
     int NextActiveTutorialCity() override {   // GetNextActive(region) -> the item's GUID
         sc4::cSC4TutorialRegistry* registry = TutorialRegistry();
         cISC4Region* region = ActiveRegion();
@@ -430,13 +512,32 @@ public:
     int DoubleClickTimeMs() override { return 500; }
     void PlayUiSound(std::uint32_t soundId) override { PostSoundSystemEvent(1, soundId); }
     cIGZUnknown* GraphicSystemObject() override { return nullptr; }
-    void SetTerrainMap(cSC4RegionalTerrainMap*) override {}
-    void SetViewUtilities(IRegionRenderer*) override {}
+    void SetTerrainMap(cSC4RegionalTerrainMap* map) override { sc4::SetRegionalTerrainMapService(map); }
+    // SL::spViewUtilities / spLightingManager / spRenderer = the region renderer's (GOG Windows 0x007ad0c5..0x007ad0e5); the
+    // backdrop window reads SL::spRenderer when it is made, next.
+    void SetViewUtilities(IRegionRenderer*) override {
+        sc4::cSC43DRender* render = g_renderer.Render();
+        if (!render) return;
+        SL::spRenderer = static_cast<cIGZUnknown*>(static_cast<cISC43DRender*>(render));
+        SL::spViewUtilities = render->GetViewUtilities();
+        if (render->GetLightingManager()) SL::spLightingManager = g_regionRenderHost.Lighting();
+        sc4::SetWinRegion3DRendererService(&g_renderer);
+    }
     void ClearEffectsManagerGlobal() override {}
-    void ClearViewGlobals() override {}
-    void ClearTerrainMapGlobal() override {}
+    void ClearViewGlobals() override {
+        sc4::cSC43DRender* render = g_renderer.Render();
+        if (render && SL::spRenderer == static_cast<cIGZUnknown*>(static_cast<cISC43DRender*>(render))) SL::spRenderer = nullptr;
+        if (render && SL::spViewUtilities == render->GetViewUtilities()) SL::spViewUtilities = nullptr;
+        if (SL::spLightingManager && SL::spLightingManager == g_regionRenderHost.Lighting()) SL::spLightingManager = nullptr;
+        if (sc4::WinRegion3DRendererService() == &g_renderer) sc4::SetWinRegion3DRendererService(nullptr);
+    }
+    void ClearTerrainMapGlobal() override { sc4::SetRegionalTerrainMapService(nullptr); }
     void FlushResources() override {}
-    IRegionRenderer* CreateRenderer() override { return &renderer_; }
+    IRegionRenderer* CreateRenderer() override {
+        g_renderer.Create();
+        return &g_renderer;
+    }
+    void InstallCameraControlHost() override { sc4::SetCameraControlHost(&g_regionCameraHost); }
     IRegionFrameService* CreateFrameService() override { return &frame_; }
     IEffectsManager* CreateEffectsManager() override { return &effects_; }
     cIGZWinKeyAccelerator* CreateKeyAccelerator() override { return native::CreateGameKeyAccelerator(gz::kKeyAcceleratorRegionView); }
@@ -797,7 +898,18 @@ public:
         second = bytes[1];
         return true;
     }
-    bool CameraBasis(RegionCameraBasis&) override { return false; }
+    // SL::spViewUtilities +0x68 (right), +0x74 (up), +0x158 (world units per viewport unit): the region renderer's.
+    bool CameraBasis(RegionCameraBasis& out) override {
+        sc4::cSC43DRender* render = g_renderer.Render();
+        SC4ViewUtilities* view = render ? render->GetViewUtilities() : nullptr;
+        if (!view) return false;
+        const cS3DVector3& right = view->RightVector();
+        const cS3DVector3& up = view->UpVector();
+        out.right[0] = right.x; out.right[1] = right.y; out.right[2] = right.z;
+        out.up[0] = up.x; out.up[1] = up.y; out.up[2] = up.z;
+        out.worldPerUnit = view->WorldPerViewportUnit();
+        return true;
+    }
     void SetWaterErosionTunables(std::uint32_t, std::uint32_t, std::uint32_t) override {}
     void SetRegionHeightGlobals(std::uint32_t base, std::uint32_t other) override {
         cSC4Region::sBaseTerrainTypeHeight[0] = base;
@@ -821,7 +933,6 @@ public:
     }
 
 private:
-    Renderer renderer_;
     FrameService frame_;
     EffectsManager effects_;
     NotificationHelper notifications_;
@@ -838,12 +949,6 @@ void InstallRegionScreenHost(const RegionScreenServices& services) {
     g_winMgr = RZ::WM();
     sc4::SetRegionScreenHost(&g_screenHost);
     sc4::SetRegionViewHost(&g_viewHost);
-}
-
-bool DrawRegionLayers() {
-    bool drew = false;
-    for (TiledCanvas* layer : g_layers) drew = layer->Draw() || drew;
-    return drew;
 }
 
 void InstallScriptResources();   // app/NativeAutomataScripts.cpp

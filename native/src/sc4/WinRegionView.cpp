@@ -373,15 +373,20 @@ const cSC4WinRegionView::PreparedCity& cSC4WinRegionView::Prepare(const cSC4Regi
     return p;
 }
 
-void cSC4WinRegionView::RenderTile(cIGZBuffer* buffer, int x, int y) {   // @ 0x10075bb66 (Mac i386 0x005002da)
+// (canvasX, canvasY): the tile's place in canvas space, as cSC4TiledScrollingCanvas::Render passes it ((origin + column) * tile
+// width). The tiled sky is offset by the scroll plus that position (GOG Windows 0x007b4169..0x007b41a0); a city's picture goes at its
+// screen rectangle (GetRegionScreenRect: the map position less the scroll, 0x007b3030) less the tile's screen position
+// (canvas position less the scroll, 0x007b4200..0x007b4228), so (x, y) below is the tile's screen position.
+void cSC4WinRegionView::RenderTile(cIGZBuffer* buffer, int canvasX, int canvasY) {   // @ 0x10075bb66 (Mac i386 0x005002da, GOG Windows 0x007b4150)
     if (!buffer) return;
     if (backdrop_) {
         const cRZRect* source = backdrop_->GetBufferArea();
         const cRZRect* destination = buffer->GetBufferArea();
-        RZDrawBltTiled(buffer, backdrop_, *source, *destination, -(scrollX_ + x), -(scrollY_ + y), nullptr);
+        RZDrawBltTiled(buffer, backdrop_, *source, *destination, -(scrollX_ + canvasX), -(scrollY_ + canvasY), nullptr);
     } else {
         buffer->Fill(buffer->ConvertRGBValueToNative(0, 0, 0), static_cast<const cRZRect*>(nullptr));
     }
+    const int x = canvasX - scrollX_, y = canvasY - scrollY_;
     // The cities, back to front, each prepared once and blended over the tile at its map position: opaque runs copy,
     // partly transparent ones blend with the colours taken as premultiplied (dst = src + dst * (255 - alpha) / 255).
     // Each city locks the tile for its picture and lets go before its label, which the font renderer locks itself.

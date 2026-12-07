@@ -20,6 +20,7 @@
 
 #include "fake_winmgr2.h"
 #include "sc4/WinRegionScreen.h"
+#include "sc4/RegionalTerrainView.h"
 #include "sc4/WinRegion3DView.h"
 
 // The import city confirmation (sc4/SC4UI.cpp, not linked here): answered "no", so a replace is never confirmed.
@@ -224,7 +225,27 @@ struct FakeGraphicSystem final : cIGZUnknown {
 struct FakeRenderer final : IRegionRenderer {
     float screenX = 0, screenY = 0;
     int inits = 0, shutdowns = 0;
-    bool Init(int, int) override { ++inits; return true; }
+    std::vector<std::string> calls;           // the setup calls, in order
+    int width = 0, height = 0, scale = 0;
+    s3d::cS3DCamera* camera = nullptr;
+    cSC4CameraControl* control = nullptr;
+    bool transparent = false;
+    std::vector<std::pair<cISC4ViewObject3D*, std::pair<int, std::uint32_t>>> objects;
+    ~FakeRenderer() { for (auto& o : objects) o.first->Release(); }
+    void SetGraphicSystem() override { calls.push_back("graphics"); }
+    void SetViewportSize(int w, int h) override { calls.push_back("viewport"); width = w; height = h; }
+    void SetGDriver() override { calls.push_back("driver"); }
+    void SetCamera(s3d::cS3DCamera* c) override { calls.push_back("camera"); camera = c; }
+    void SetCameraControl(cSC4CameraControl* c) override { calls.push_back("control"); control = c; }
+    void EnableTransparentBackground(bool on) override { calls.push_back("transparent"); transparent = on; }
+    void SetMapScaleFactor(int f) override { calls.push_back("scale"); scale = f; }
+    bool Init() override { calls.push_back("init"); ++inits; return true; }
+    bool AddViewObject(cISC4ViewObject3D* o, int list, std::uint32_t priority) override {
+        calls.push_back("view");
+        o->AddRef();
+        objects.push_back({o, {list, priority}});
+        return true;
+    }
     void Shutdown() override { ++shutdowns; }
     void GetScreenOffsets(float& x, float& y) override { x = screenX; y = screenY; }
 };
@@ -294,6 +315,7 @@ struct FakeHost final : IRegionScreenHost {
     void ClearTerrainMapGlobal() override { log.push_back("clearTerrain"); }
     void FlushResources() override { log.push_back("flush"); }
     IRegionRenderer* CreateRenderer() override { return renderer; }
+    void InstallCameraControlHost() override { log.push_back("cameraHost"); }
     IRegionFrameService* CreateFrameService() override { return frameService; }
     IEffectsManager* CreateEffectsManager() override { return effects; }
     cIGZWinKeyAccelerator* CreateKeyAccelerator() override { return &accelerator; }
@@ -459,6 +481,15 @@ int main() {
     CHECK(screen->TargetX() == 80.0f && screen->TargetY() == 60.0f);   // -w/2 + 400, -h/2 + 300
     CHECK(screen->SignpostMode() == 1);   // restored from the preference by LoadGUI
     CHECK(host.renderer->inits == 1 && host.effects->inits == 1);
+    // GOG Windows 0x007acc90: the renderer's setup in its order, one map scale per 64 pixels of the longer side, the regional
+    // terrain view as the first pre-static view object (list 0, priority 0).
+    CHECK((host.renderer->calls == std::vector<std::string>{"graphics", "viewport", "driver", "camera", "control", "transparent",
+                                                           "scale", "init", "view"}));
+    CHECK(host.renderer->width == screen->GetW() && host.renderer->height == screen->GetH());
+    CHECK(host.renderer->scale == std::max(std::max((screen->GetW() + 63) >> 6, (screen->GetH() + 63) >> 6), 1));
+    CHECK(host.renderer->camera == screen->Camera() && host.renderer->control == screen->CameraControl() && host.renderer->transparent);
+    CHECK(host.renderer->objects.size() == 1 && dynamic_cast<cSC4RegionalTerrainView*>(host.renderer->objects[0].first) != nullptr &&
+          host.renderer->objects[0].second == std::make_pair(0, std::uint32_t(0)));
     CHECK(Count(host.log, "terrainMap") == 1 && Count(host.log, "viewUtilities") == 1);
     CHECK(screen->Camera() != nullptr && screen->CameraControl() != nullptr && screen->TerrainMap() != nullptr);
     CHECK(screen->CameraControl() && screen->CameraControl()->GetCustomMagnification() == 0.25f);   // Windows 0x007ad0bb
@@ -509,14 +540,14 @@ int main() {
     host.cellBottom = 1;
     screen->ComputeBaseLimits();
 
-    // --- UpdateRendererPosition: the basis scales the target and swaps z into y
+    // --- UpdateRendererPosition (GOG Windows 0x007ac1a0): right * x - up * y in world units, components in x, y, z order
     host.basis.right[0] = 1.0f; host.basis.right[1] = 0.0f; host.basis.right[2] = 0.0f;
     host.basis.up[0] = 0.0f; host.basis.up[1] = 0.0f; host.basis.up[2] = -1.0f;
     host.basis.worldPerUnit = 2.0f;
     screen->SetTarget(10.0f, 20.0f);
     screen->UpdateRendererPosition();
     const cS3DVector3& target = screen->CameraControl()->ViewTarget();
-    CHECK(target.x == 660.0f && target.y == 520.0f && target.z == 0.0f);
+    CHECK(target.x == 660.0f && target.y == 0.0f && target.z == 520.0f);
     host.basis = RegionCameraBasis{};   // no camera plane offset from here on
 
     // --- GZPaint: first call starts the timer, then the clamp and the scroll position

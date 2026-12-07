@@ -187,6 +187,7 @@ public:
     int ViewportHeight() const { return viewportH_; }           // +0x34
     const cS3DVector3& RightVector() const { return right_; }   // +0x68
     const cS3DVector3& UpVector() const { return up_; }         // +0x74
+    float WorldPerViewportUnit() const { return worldPerViewportUnit_; }   // +0x158
     int Rotation() const { return rotation_; }
     float RotationAngle() const { return rotationAngle_; }                              // +0x24
     float PitchAngle() const { return pitch_; }                                         // +0x20

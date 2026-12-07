@@ -2,6 +2,7 @@
 #pragma once
 #include <string>
 #include <functional>
+#include <vector>
 
 class cGZFramework;
 namespace gd { class cIGZGDriver; }
@@ -16,6 +17,9 @@ bool GraphicsIsFullScreenMode();
 // Where the game keeps its documents: $SC4_DOCUMENTS, else $XDG_DATA_HOME/open-city-builder, else ~/.local/share/open-city-builder.
 std::string DocumentsDirectory();
 bool SavedPreferenceSoftwareDriver();   // the saved Graphic Options renderer row is Software
+// The game's own command-line arguments (its switches: -GZLog:, -intro:, ...), before RunBoot: the framework's command line,
+// which the original builds from the whole process command line. The Linux main's own --options are not among them.
+void SetGameArguments(const std::vector<std::string>& arguments);
 // Runs PreFrameWorkInit -> Init -> PostFrameWorkInit (-> shutdown unless keepAlive) of the recovered cSC4App against
 // the real game data.
 // `beforeInit` runs after the framework and the application object exist and before PreFrameWorkInit: the place to register the window

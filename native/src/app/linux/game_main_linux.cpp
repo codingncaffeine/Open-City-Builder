@@ -145,6 +145,7 @@ namespace native { sc4::cSC4ViewInputControl* NativeViewCurrentControl(); }   //
 
 namespace linuxapp {   // StubClock.cpp: the game's stub SDL clock and timer
 double NowMs();
+std::uint32_t GameTicks();   // SDL_GetTicks as the recovered code reads it (sampled once per frame)
 void UpdateStubTicks();
 void PumpTimers();
 }  // namespace linuxapp
@@ -720,7 +721,8 @@ void Frame() {
     native::TickGlyphTextures(static_cast<std::uint32_t>(SDL_GetTicks()));   // the framework's tick of the glyph texture service
     gLaps.Lap("glyphs");
     const bool regionScreen = gAppWindow && gAppWindow->CurrentScreen() && gAppWindow->CurrentScreen()->GetID() == 0xea659793;
-    if (regionScreen && native::DrawRegionLayers()) InvalidateTree(gMgr->GetMainWindow());   // the map is drawn under the windows: they repaint over it
+    // The region screen's backdrop draws its renderer (the map tiles) every frame and the clouds drift over it: the whole tree repaints.
+    if (regionScreen) InvalidateTree(gMgr->GetMainWindow());
     // The city view redraws the 3D scene into the whole screen every frame, so the windows over it repaint every frame too.
     if (gAppWindow && gAppWindow->View3D() && !regionScreen) InvalidateTree(gMgr->GetMainWindow());
     // The start-up screens (intro movies, logo, splash) repaint only what changed, but the frame alternates between two GL buffers: the
@@ -908,6 +910,7 @@ bool Boot() {
         native::RegionScreenServices screen;
         screen.app = app;
         screen.graphics = gGraphics.get();
+        screen.driver = gDriver.get();
         screen.createWindowFromScript = &native::CreateWindowFromScript;
         screen.loadBitmap = [](std::uint32_t group, std::uint32_t instance) { return native::LoadBitmapResource(group, instance); };
         native::SetCityScreenCallbacks({[] { DestroyCurrentScreen(); }, [] {
@@ -1955,14 +1958,16 @@ int RunScenario(const std::string& path) {
             int x = 0, y = 0; words >> x >> y;
             gMgr->GZWinMsgPost_Mouse(kGZMsgMouseMove, x, y, 0);
             Frame();
-        } else if (command == "gamedelay") {   // gamedelay MS [paints]: SC4GameDelay (the modal delay window) for MS milliseconds or MS paints, then the time it took
+        } else if (command == "gamedelay") {   // gamedelay MS [paints]: SC4GameDelay (the modal delay window) for MS milliseconds or MS paints, then the time it took on the game's clock (the ticks the delay's timer reads, sampled once per frame) and on the wall clock
             int amount = 0;
             std::string kind;
             words >> amount >> kind;
             const auto start = std::chrono::steady_clock::now();
+            const std::uint32_t startTicks = linuxapp::GameTicks();
             sc4::SC4GameDelay(amount, kind != "paints");
+            const std::uint32_t gameTook = linuxapp::GameTicks() - startTicks;
             const long long took = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
-            std::printf("gamedelay: %d %s took %lld ms\n", amount, kind == "paints" ? "paints" : "ms", took);
+            std::printf("gamedelay: %d %s took %u game ms, %lld ms\n", amount, kind == "paints" ? "paints" : "ms", gameTook, took);
         } else if (command == "logservice") {   // logservice [GROUP TEXT]: the log service's back ends, each with its level for GROUP (or "none"), then TEXT sent to GROUP at level 1
             std::string group, text;
             words >> group;
@@ -2697,6 +2702,7 @@ int main(int argc, char** argv) {
     int windowW = 0, windowH = 0;   // --size WxH: the window's size in pixels (default: most of the display; 1024x768 headless)
     double uiScale = -1;            // --scale S: the UI scale (0 or "auto": from the window height); headless default 1
     bool fullscreen = false;        // --fullscreen: borderless, the whole display
+    std::vector<std::string> gameArguments;
     for (int i = 1; i < argc; ++i) {
         if (!std::strcmp(argv[i], "--shot") && i + 1 < argc) shot = argv[++i];
         else if (!std::strcmp(argv[i], "--frames") && i + 1 < argc) frames = std::atoi(argv[++i]);
@@ -2704,8 +2710,12 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(argv[i], "--size") && i + 1 < argc) std::sscanf(argv[++i], "%dx%d", &windowW, &windowH);
         else if (!std::strcmp(argv[i], "--scale") && i + 1 < argc) uiScale = std::strcmp(argv[i + 1], "auto") ? std::atof(argv[i + 1]) : 0.0, ++i;
         else if (!std::strcmp(argv[i], "--fullscreen")) fullscreen = true;
-        else if (!strncasecmp(argv[i], "-intro:", 7)) gIntroSwitch = argv[i] + 7;   // the game's own switch (-intro:off)
+        else {
+            if (!strncasecmp(argv[i], "-intro:", 7)) gIntroSwitch = argv[i] + 7;   // the game's own switch (-intro:off)
+            gameArguments.emplace_back(argv[i]);   // the game's own switches go on to the framework's command line
+        }
     }
+    native::SetGameArguments(gameArguments);
     const bool interactive = shot.empty() && scenario.empty();
     // A scenario or a shot starts at the region screen as before unless SC4_INTRO=on asks for the intro.
     if (!interactive && gIntroSwitch.empty()) {
@@ -2827,9 +2837,9 @@ int main(int argc, char** argv) {
             app->RunMessageServer2Pump(0, 64, 4);
             if (gMessages2) gMessages2->OnTick(16);
         }
-        // the region map under the dialog: re-blitted every frame like Frame() does (the clouds keep drawing over it)
+        // the region map under the dialog: its backdrop redraws it every frame like Frame() does (the clouds keep drawing over it)
         const bool regionScreen = gAppWindow && gAppWindow->CurrentScreen() && gAppWindow->CurrentScreen()->GetID() == 0xea659793;
-        if (regionScreen && native::DrawRegionLayers()) InvalidateTree(gMgr->GetMainWindow());
+        if (regionScreen) InvalidateTree(gMgr->GetMainWindow());
         if (gAppWindow && gAppWindow->View3D()) InvalidateTree(gMgr->GetMainWindow());
         // A dialog pauses the simulation but not the animation (cSC4AutoGamePause(false, false, true, true)): the advisor
         // heads keep talking and the props keep moving under it.

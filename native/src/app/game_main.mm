@@ -429,7 +429,7 @@ void Frame() {
         app->OnTick(16);
     }
     const bool regionScreen = gAppWindow && gAppWindow->CurrentScreen() && gAppWindow->CurrentScreen()->GetID() == 0xea659793;
-    if (regionScreen && native::DrawRegionLayers()) InvalidateTree(gMgr->GetMainWindow());   // the map is drawn under the windows: they repaint over it
+    if (regionScreen) InvalidateTree(gMgr->GetMainWindow());   // the backdrop draws the map under the windows every frame
     // The city view redraws the 3D scene into the whole screen every frame, so the windows over it repaint every frame too.
     if (gAppWindow && gAppWindow->View3D() && !regionScreen) InvalidateTree(gMgr->GetMainWindow());
     gMgr->Pump();
@@ -827,7 +827,7 @@ int main(int argc, char** argv) {
                 }
                 PumpTimers();
                 const bool regionScreen = gAppWindow && gAppWindow->CurrentScreen() && gAppWindow->CurrentScreen()->GetID() == 0xea659793;
-                if (regionScreen && native::DrawRegionLayers()) InvalidateTree(gMgr->GetMainWindow());
+                if (regionScreen) InvalidateTree(gMgr->GetMainWindow());
                 if (gAppWindow && gAppWindow->View3D()) InvalidateTree(gMgr->GetMainWindow());
                 gMgr->Pump();
                 gMgr->Plot();

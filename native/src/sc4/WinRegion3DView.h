@@ -1,13 +1,14 @@
 // cSC4WinRegion3DView (Mac 0x10023d4d2..0x10023d5d8; Windows init 0x007ab520, paint 0x007ab590, vtable 0x00ab8f50): the region
 // screen's backdrop window that paints the region renderer (SL::spRenderer) between the draw context's Suspend and Resume.
-// The region screen creates it hidden and nothing shows it (Windows 0x007b1ac1), so retail never draws the region effects.
+// The region screen creates it hidden (Windows 0x007b1ac1) and shows it on the city-view-changed message its
+// InitApplicationServices posts.
 #pragma once
 #include "gz/DrawContext.h"
 #include "gz/Win.h"
 
 namespace sc4 {
 
-// The renderer service (SL::spRenderer): slot 0xa8 draws the region.
+// The renderer service (SL::spRenderer): slot 21 (GOG Windows +0x54, cSC43DRender::Draw 0x007cb530) draws the region.
 class IRegion3DRenderer : public cIGZUnknown {
 public:
     virtual void DrawRegion3D() = 0;   // vslot 0xa8

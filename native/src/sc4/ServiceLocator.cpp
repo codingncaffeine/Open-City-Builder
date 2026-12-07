@@ -236,3 +236,11 @@ cIGZUnknown* SS() { return spSS; }
 cIGZPersistResourceManager* RM() { return spRM; }
 
 }  // namespace SL
+
+// SL::spGS as the renderer's classes see it (declared in sc4/Render3D.h): the screen's buffer and new buffers.
+class IRender3DGraphicSystem;
+namespace {
+IRender3DGraphicSystem* g_graphicSystemService = nullptr;
+}
+IRender3DGraphicSystem* GraphicSystemService() { return g_graphicSystemService; }
+void SetGraphicSystemService(IRender3DGraphicSystem* system) { g_graphicSystemService = system; }

@@ -31,6 +31,8 @@ void UpdateStubTicks() {
     g_ticksNS = 1'000'000ull + static_cast<std::uint64_t>(ms * 1'000'000.0);
 }
 
+std::uint32_t GameTicks() { return g_ticks; }
+
 // Fires every armed timer whose interval has passed (a timer is armed from the first pump after it was added). The callback
 // answers the next interval; 0 ends the timer. Callbacks may add or remove timers, so each one is looked up again by id.
 void PumpTimers() {

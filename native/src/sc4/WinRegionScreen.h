@@ -56,6 +56,8 @@
 #include "sc4/WinRegionClouds.h"
 #include "sc4/WinRegionScroll.h"
 
+class cISC4ViewObject3D;   // sc4/Render3D.h
+
 namespace sc4 {
 
 class cSC4WinRegionScreen;
@@ -234,14 +236,24 @@ public:
 };
 
 // ---------------------------------------------------------------------------------------------------------------
-// cSC43DRender at +0x270 and the two services at +0x250 / +0x258 (all not recovered).
+// cSC43DRender at +0x270 and the two services at +0x250 / +0x258.
 // ---------------------------------------------------------------------------------------------------------------
+// The region's cSC43DRender (GOG Windows +0x168): the slots InitApplicationServices (0x007acc90) calls, in its order. The host
+// makes a new one for every screen; the graphic system and its driver are SL::spGS's, which the renderer's host holds.
 class IRegionRenderer {
 public:
     virtual ~IRegionRenderer() = default;
-    virtual bool Init(int viewportWidth, int viewportHeight) = 0;   // vslot 0x18
-    virtual void Shutdown() = 0;                                    // vslot 0x20
-    // vslot 0x168: GZPaint asks for two floats and ignores the answer, but the call is part of the frame.
+    virtual void SetGraphicSystem() = 0;                                        // slot 6: SL::spGS
+    virtual void SetViewportSize(int width, int height) = 0;                    // slot 12
+    virtual void SetGDriver() = 0;                                              // slot 7: the graphic system's driver
+    virtual void SetCamera(s3d::cS3DCamera* camera) = 0;                        // slot 15
+    virtual void SetCameraControl(cSC4CameraControl* control) = 0;              // slot 17
+    virtual void EnableTransparentBackground(bool enable) = 0;                  // slot 55
+    virtual void SetMapScaleFactor(int factor) = 0;                             // slot 5
+    virtual bool Init() = 0;                                                    // slot 3
+    virtual bool AddViewObject(cISC4ViewObject3D* object, int list, std::uint32_t priority) = 0;   // slot 32
+    virtual void Shutdown() = 0;                                                // slot 4, then the reference goes
+    // slot 45 GetShakeOffsets: GZPaint asks for two floats and ignores the answer, but the call is part of the frame.
     virtual void GetScreenOffsets(float& x, float& y) = 0;
 };
 // The service at +0x250 (GZCOM 0xa9c73857 / iid 0x86ad10ed); its vslot 0x48 runs once per paint.
@@ -295,6 +307,9 @@ public:
     // The three services below are borrowed: the screen Shutdowns them but does not destroy them (the original holds
     // COM references; the host keeps the lifetime in the port).
     virtual IRegionRenderer* CreateRenderer() = 0;                          // new cSC43DRender
+    // The camera control reaches SL::spMS2 and SL::spViewUtilities (the region renderer's, once SetViewUtilities ran) through
+    // its host: the screen's camera uses this screen's from here on.
+    virtual void InstallCameraControlHost() = 0;
     virtual IRegionFrameService* CreateFrameService() = 0;                  // GZCOM 0xa9c73857 / iid 0x86ad10ed
     virtual IEffectsManager* CreateEffectsManager() = 0;                    // GZCOM 0x49822f75 / iid 0xc97cf5cd
     virtual cIGZWinKeyAccelerator* CreateKeyAccelerator() = 0;              // GZCOM 0x42e967be / iid 0xe2c1b3c4

@@ -117,6 +117,7 @@ struct SC4Mesh {
 // ---------------------------------------------------------------------------------------------
 
 class cISC43DRender;   // sc4/Render3D.h
+class IRender3DGraphicSystem;   // sc4/Render3D.h (SL::spGS)
 
 // SC4ViewUtilities (draw context +0x28, cSC43DRender +0x170). A recovery of the class is in progress
 // (src/sc4/ViewUtilities.* was being written when this class was ported); the draw context only needs the one
@@ -259,6 +260,10 @@ public:
     s3d::cS3DCamera* Camera() const { return camera_; }
     void SetRenderProperties(sc4::cSC4RenderProperties* properties) { renderProperties_ = properties; }   // +0x50
     void SetViewUtilities(IS4ViewUtilities* utilities) { viewUtilities_ = utilities; }   // +0x28
+    // GOG Windows cSC43DRender::Init (0x007c6410) stores the graphic system's 0x0073283c view at +0x28 (i386 offsets); the
+    // tiled canvas asks it for the screen's buffer (cSC4TiledScrollingCanvas::Update).
+    void SetGraphicSystem(IRender3DGraphicSystem* system) { graphicSystem_ = system; }
+    IRender3DGraphicSystem* GraphicSystem() const { return graphicSystem_; }
     void SetLightingManager(IS4LightingManager* lighting) { lightingManager_ = lighting; }   // +0x68
     IS4LightingManager* LightingManager() const { return lightingManager_; }                  // +0x68
     // The render properties' (+0x50) bool `index`; false without properties or past the table.
@@ -311,7 +316,7 @@ private:
     [[maybe_unused]] std::int32_t reserved20_ = 0;          // +0x20
     [[maybe_unused]] std::int32_t reserved24_ = 0;          // +0x24 (never initialised by the original)
     IS4ViewUtilities* viewUtilities_ = nullptr;        // +0x28
-    [[maybe_unused]] void* rendererObject30_ = nullptr;     // +0x30 (cSC43DRender +0x20; unused here)
+    IRender3DGraphicSystem* graphicSystem_ = nullptr;      // +0x30 (i386 +0x28: the renderer's graphic system view, cSC43DRender +0x14)
     [[maybe_unused]] void* rendererObject38_ = nullptr;     // +0x38 (cSC43DRender +0x28; unused here)
     gd::cIGZGDriver* driver_ = nullptr;    // +0x40
     cISC43DRender* renderer_ = nullptr;      // +0x48 cSC43DRender* (the screen flash draws through it)

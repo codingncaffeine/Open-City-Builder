@@ -36,7 +36,7 @@ bool cSC4WinRegion3DView::Shutdown() {
 bool cSC4WinRegion3DView::GZPaint() {
     auto* context = static_cast<gz::cIGZDrawContext*>(drawContext_);
     context->Suspend();                // vslot 0x150
-    if (renderer_) renderer_->DrawRegion3D();   // renderer vslot 0xa8 (the port's region screen has no renderer: never shown)
+    if (renderer_) renderer_->DrawRegion3D();   // cSC43DRender::Draw (GOG Windows 0x007ab590 -> 0x007cb530)
     context->Resume();                 // vslot 0x158
     return true;
 }

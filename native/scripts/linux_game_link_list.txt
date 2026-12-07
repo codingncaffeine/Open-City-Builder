@@ -281,6 +281,8 @@ src/gz/ScriptVocab.cpp
 src/gz/WinBMP.cpp
 src/sc4/WinSmallViews.cpp
 src/sc4/WinRegion3DView.cpp
+src/sc4/RegionalTerrainView.cpp
+src/sc4/TiledScrollingCanvas.cpp
 src/sc4/EstablishCityWinProc.cpp
 src/gz/WinUtils.cpp
 src/sc4/BudgetUIWinProc.cpp

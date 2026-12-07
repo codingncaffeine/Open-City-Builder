@@ -373,6 +373,7 @@ bool cSC43DRender::Init() {
     drawContext_->SetViewportSize(viewportWidth_, viewportHeight_);
     viewUtilitiesSeam_ = std::make_unique<ViewUtilitiesSeam>(viewUtilities_);
     drawContext_->SetViewUtilities(viewUtilitiesSeam_.get());
+    drawContext_->SetGraphicSystem(graphicSystem_);   // +0x28 (GOG Windows 0x007c6410)
     drawContext_->SetZoomAndRotation(viewUtilities_->Zoom(), viewUtilities_->Rotation());
     drawContext_->Init();
 
