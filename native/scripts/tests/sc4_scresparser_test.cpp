@@ -153,7 +153,7 @@ int main() {
     needed.SetParser(p6);
     needed.AddInputFilePath("/tmp/scres_nofile.txt", 1);     // a missing required file fails
     CHECK(!needed.ParseFiles());
-    CHECK(files.DoMessage(cFileParser::kMessageFilesChanged) && files.ParseFilesModified());
+    // DoMessage and the watched folders (flag 2): gz_persistdirectorywatcher
 
     if (failures == 0) std::puts("sc4_scresparser: all passed");
     return failures ? 1 : 0;

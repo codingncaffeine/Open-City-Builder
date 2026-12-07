@@ -166,6 +166,8 @@ cGZResManCOMDirector::cGZResManCOMDirector() {
     AddCls(0x3b0ab2b4, &cGZResManCOMDirector::CreateASCIIWriter);
     AddCls(0x35990a3, &cGZResManCOMDirector::CreatecRZFastCompression3);
     AddCls(0xa63df8c, &cGZResManCOMDirector::CreateBinaryResourceFactory);
+    // the directory watcher (GOG Windows 0x009751df adds it last; gz/PersistDirectoryWatcher.cpp registers the maker)
+    AddCls(0xe953da68, +[]() -> cIGZUnknown* { return DirectorMake("cGZPersistDirectoryWatcher"); });
 }
 
 cIGZUnknown* cGZResManCOMDirector::CreateGZDBSerialRecordAsIGZFile() { return DirectorMake("CreateGZDBSerialRecordAsIGZFile"); }

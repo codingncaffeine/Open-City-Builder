@@ -21,9 +21,10 @@ void StartWatcher(FileChangeNotification& watcher, const cRZString& directory, c
     if (directory.Strlen() == 0) return;
     if (!cRZDirectory::DoesDirectoryExist(directory)) cRZDirectory::CreateDirectoryA(directory);
     if (!cRZDirectory::DoesDirectoryExist(directory)) return;
+    // GOG Windows 0x00453240: file names only (1), the folder itself (option 0), the application as the target
     watcher.SetWatchedDirectory(directory);
-    watcher.SetChangeTypeFlags(0x13);
-    watcher.SetOptionFlags(1);
+    watcher.SetChangeTypeFlags(1);
+    watcher.SetOptionFlags(0);
     watcher.SetNotificationTarget(static_cast<cIGZMessageTarget*>(target));
     watcher.Init();
     watcher.Start();

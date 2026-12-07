@@ -65,7 +65,7 @@ void cGZCOM::FreeUnusedLibraries() {
 }
 
 bool cGZCOM::UpdateClassRegistry(cGZCOMLibrary& library) {
-    if (!library.Load()) return false;
+    if (!library.Load(this)) return false;
     cIGZCOMDirector* director = library.GetDirector();
     std::lock_guard<std::recursive_mutex> guard(lock_);
     registering_ = &library;
@@ -111,7 +111,7 @@ cGZCOMLibrary* cGZCOM::AddLoadedLibrary(const cIGZString& path, cIGZCOMDirector*
 }
 
 bool cGZCOM::GetLibObject(cGZCOMLibrary& library, std::uint32_t clsid, std::uint32_t iid, void** out) {
-    if (!library.IsLoaded() && !library.Load()) return false;
+    if (!library.IsLoaded() && !library.Load(this)) return false;
     return library.GetDirector()->GetClassObject(clsid, iid, out);
 }
 

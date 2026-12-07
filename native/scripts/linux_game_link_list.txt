@@ -32,6 +32,7 @@ src/sc4/AppCity.cpp
 src/rz/SpanList.cpp
 src/rz/cRZString.cpp
 src/rz/Threading.cpp
+src/gz/PersistDirectoryWatcher.cpp
 src/rz/cRZVariant.cpp
 src/gz/WinHTML.cpp
 src/gz/WinKnob.cpp

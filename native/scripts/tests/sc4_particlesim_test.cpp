@@ -60,7 +60,7 @@ int main() {
     cRZString pathA("alpha.dll"), pathB("beta.dll"), pathLong("alpha.dll.bak");
     cGZCOMLibrary a1(pathA), b1(pathB), l1(pathLong);
     CHECK(a1 < b1 && !(b1 < a1) && a1 < l1 && !(l1 < a1) && !(a1 < a1));
-    CHECK(!a1.Load() && !a1.IsLoaded() && a1.GetHandle() == nullptr && a1.GetDirector() == nullptr);
+    CHECK(!a1.Load(nullptr) && !a1.IsLoaded() && a1.GetHandle() == nullptr && a1.GetDirector() == nullptr);
     cRZString out;
     a1.GetPath(out);
     CHECK(std::string(out.Data()) == "alpha.dll");

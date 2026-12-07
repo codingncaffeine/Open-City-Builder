@@ -33,6 +33,8 @@
 #include <vector>
 
 #include "gz/CheatCodeManager.h"
+#include "gz/GZCOMDirector.h"
+#include "rz/cRZCOMDllDirector.h"
 #include "platform/GameDataPath.h"
 #include "platform/PointerState.h"
 #include "sc4/EffectsManager.h"
@@ -1950,6 +1952,34 @@ int RunScenario(const std::string& path) {
             int x = 0, y = 0; words >> x >> y;
             gMgr->GZWinMsgPost_Mouse(kGZMsgMouseMove, x, y, 0);
             Frame();
+        } else if (command == "plugincopy") {   // plugincopy FILE|- CLSID [MS]: whether class CLSID is known, then FILE copied into the user plugin folder (written, then closed; "-" copies nothing) and frames run until the class is known (MS, default 8000)
+            std::string file, classText;
+            int ms = 8000;
+            words >> file >> classText >> ms;
+            const std::uint32_t clsid = static_cast<std::uint32_t>(std::strtoul(classText.c_str(), nullptr, 16));
+            auto known = [clsid] {
+                void* object = nullptr;
+                cIGZCOM* com = GZCOM();
+                if (!com || !com->CreateInstance(clsid, 1, &object) || !object) return false;
+                static_cast<cIGZUnknown*>(object)->Release();
+                return true;
+            };
+            cSC4App* app = native::BootApplication();
+            cRZString folder;
+            if (app) app->GetUserPluginDirectory(folder);
+            const bool before = known();
+            std::string target = file == "-" ? std::string("-") : std::string(folder.ToChar()) + std::filesystem::path(file).filename().string();
+            bool copied = false;
+            if (file != "-") {
+                std::ifstream in(file, std::ios::binary);
+                std::ofstream out(target, std::ios::binary);
+                copied = in && out && (out << in.rdbuf());
+            }
+            const double end = ScriptNowMs() + ms;
+            int frames = 0;
+            while (!known() && ScriptNowMs() < end) { Frame(); Nap(); ++frames; }
+            std::printf("plugincopy: %s -> %s copied %d class %08x before %d after %d frames %d\n", file.c_str(), target.c_str(), int(copied), clsid,
+                        int(before), int(known()), frames);
         } else if (command == "wait") {   // run frames until MS milliseconds of real time passed (the game's eases and timers run on time)
             int ms = 0; words >> ms;
             const double end = ScriptNowMs() + ms;

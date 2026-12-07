@@ -1,5 +1,9 @@
 #include "gz/COMLibrary.h"
 
+#include <dlfcn.h>
+
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 
@@ -10,14 +14,43 @@ bool cGZCOMLibrary::QueryInterface(std::uint32_t iid, void** out) {
     return true;
 }
 
-bool cGZCOMLibrary::Load() {
+bool cGZCOMLibrary::Load(cIGZCOM* com) {
     if (loaded_) return true;
-    // (the original converts the path to the system code page first and then ignores the result)
+    const bool debug = std::getenv("SC4_DEBUG") != nullptr;
+    void* module = dlopen(path_.ToChar(), RTLD_NOW | RTLD_LOCAL);
+    if (!module) {
+        if (debug) std::fprintf(stderr, "Failed to load the requested library \"%s\": %s\n", path_.ToChar(), dlerror());
+        return false;
+    }
     loaded_ = true;
-    director_ = nullptr;
-    handle_ = nullptr;
-    loaded_ = false;
+    handle_ = module;
+    ownsModule_ = true;
+    using GetDirector = cIGZCOMDirector* (*)();
+    auto entry = reinterpret_cast<GetDirector>(dlsym(module, "GZDllGetGZCOMDirector"));
+    if (!entry) {
+        MarkUnloaded();
+        return false;
+    }
+    cIGZCOMDirector* director = entry();
+    if (!director) {
+        if (debug) std::fprintf(stderr, "cGZCOMLibrary::Load: Failed to aquire GZCOM director from library: \"%s\"\n", path_.ToChar());
+        MarkUnloaded();
+        return false;
+    }
+    director_ = director;
+    if (director->InitializeCOM(com, path_)) return true;
+    if (debug) std::fprintf(stderr, "cGZCOMLibrary::Load: GZCOM Director failed initialization in library: \"%s\"\n", path_.ToChar());
+    MarkUnloaded();
     return false;
+}
+
+void cGZCOMLibrary::MarkUnloaded() {
+    if (!loaded_) return;
+    director_ = nullptr;
+    if (ownsModule_ && handle_) dlclose(handle_);
+    handle_ = nullptr;
+    ownsModule_ = false;
+    loaded_ = false;
 }
 
 bool cGZCOMLibrary::operator<(const cGZCOMLibrary& other) const {

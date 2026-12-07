@@ -8,7 +8,10 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "gz/GZCOMDirector.h"
+#include "gz/PersistDirectoryWatcher.h"
 #include "rz/RZConvert.h"
+#include "rz/cRZCOMDllDirector.h"
 #include "rz/cRZString.h"
 #include "rz/cRZTextFile.h"
 
@@ -29,8 +32,6 @@ const std::string kSeparators = "/\\";
 const std::string kStopChars = kWhiteSpace + kOpenBrackets;
 const std::string kStopCharsPlusQuotes = kWhiteSpace + kOpenBrackets + kQuotes;
 constexpr std::size_t npos = std::string::npos;
-
-FileParserServices g_fileServices;
 
 bool IsAlpha(char c) { return std::isalpha(static_cast<unsigned char>(c)) != 0; }
 bool IsDigit(char c) { return std::isdigit(static_cast<unsigned char>(c)) != 0; }
@@ -806,11 +807,18 @@ const char* cCommandParser::Variable(const char* name) const {
 
 // ---- cFileParser ----------------------------------------------------------------------------------------------
 
-FileParserServices& GetFileParserServices() { return g_fileServices; }
-
 cFileParser::~cFileParser() {
+    Shutdown();
     if (parser_) parser_->Shutdown();
     if (parser_) parser_->Release();
+}
+
+// the message target interface (0x452294aa) and 1 come from the base (GOG Windows 0x009457c6)
+bool cFileParser::QueryInterface(std::uint32_t iid, void** out) {
+    if (iid != kIID && iid != 0x452294aa && iid != 1) return false;
+    *out = static_cast<cIGZMessageTarget2*>(this);
+    AddRef();
+    return true;
 }
 
 std::uint32_t cFileParser::Release() {
@@ -820,13 +828,16 @@ std::uint32_t cFileParser::Release() {
 }
 
 bool cFileParser::Shutdown() {
-    watchers_.clear();
+    std::map<std::string, cIGZPersistDirectoryWatcher*> watchers;
+    watchers.swap(watchers_);
+    for (auto& [directory, watcher] : watchers) watcher->Release();
     return true;
 }
 
-bool cFileParser::DoMessage(std::uint32_t type) {
-    if (type == kMessageFilesChanged) modified_ = true;
-    return type == kMessageFilesChanged;
+bool cFileParser::DoMessage(cIGZMessage2* message) {
+    if (message->GetType() != kMessageFilesChanged) return false;
+    modified_ = true;
+    return true;
 }
 
 void cFileParser::SetParser(cICommandParser* parser) {
@@ -844,8 +855,16 @@ void cFileParser::AddInputFilePath(const char* path, std::uint16_t flags) {
     spec.required = (flags & 1) != 0;
     files_.push_back(spec);
     if ((flags & 2) && watchers_.find(spec.directory) == watchers_.end()) {
-        if (g_fileServices.watchDirectory) g_fileServices.watchDirectory(spec.directory);
-        watchers_[spec.directory] = true;
+        cIGZPersistDirectoryWatcher* watcher = nullptr;
+        cIGZCOM* com = GZCOM();
+        if (com && com->CreateInstance(kGZCLSID_cGZPersistDirectoryWatcher, kGZIID_cIGZPersistDirectoryWatcher,
+                                       reinterpret_cast<void**>(&watcher)) && watcher) {
+            watcher->Init();
+            watcher->SetNotificationTarget(this);
+            watcher->SetWatch(cRZString(spec.directory.c_str()), 0x18, 1);   // size and last write, the subtree
+            watcher->Start();
+            watchers_[spec.directory] = watcher;
+        }
     }
     modified_ = true;
 }

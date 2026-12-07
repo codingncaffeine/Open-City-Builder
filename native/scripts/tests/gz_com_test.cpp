@@ -87,6 +87,15 @@ int main() {
     // adding a known library succeeds, an unknown one cannot be loaded on this platform
     CHECK(com.AddLibrary(cRZString("a.dll")) && !com.AddLibrary(cRZString("new.dll")));
 
+    // a library file is opened as the GOG Windows Load does (0x0087ba7e): a missing file fails and stays unloaded; a
+    // library without GZDllGetGZCOMDirector is closed again
+    {
+        cGZCOMLibrary missing(cRZString("/nonexistent/plugin.so"));
+        CHECK(!missing.Load(&com) && !missing.IsLoaded() && !missing.GetHandle());
+        cGZCOMLibrary noEntry(cRZString("libm.so.6"));
+        CHECK(!noEntry.Load(&com) && !noEntry.IsLoaded() && !noEntry.GetHandle() && !noEntry.GetDirector());
+    }
+
     // unloading
     a.canUnload = false;
     com.FreeUnusedLibraries();

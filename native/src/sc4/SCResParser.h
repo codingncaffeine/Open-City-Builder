@@ -25,6 +25,10 @@
 #include <string>
 #include <vector>
 
+#include "gz/cIGZMessage2.h"
+
+class cIGZPersistDirectoryWatcher;
+
 namespace nSCRes {
 
 class cParseError : public std::exception {
@@ -206,21 +210,20 @@ public:
 };
 
 // ---- file parser ----------------------------------------------------------------------------------------------
-struct FileParserServices {
-    std::function<void(const std::string& path)> watchDirectory;   // creates a cIGZPersistDirectoryWatcher (0xe953da68) for the file
-};
-FileParserServices& GetFileParserServices();
-
-class cFileParser {
+// A file added with flag 2 has its folder watched (GOG Windows 0x00681da0): a cGZPersistDirectoryWatcher from the class
+// factory (class 0xe953da68), one per folder, with this parser's message target as its target; the watcher's change
+// message 0x6ae76406 marks the files modified (DoMessage 0x006808d0).
+class cFileParser : public cIGZMessageTarget2 {
 public:
     static constexpr std::uint32_t kIID = 0x1cf94583, kMessageFilesChanged = 0x6ae76406;
     cFileParser() = default;
     ~cFileParser();
-    std::uint32_t AddRef() { return ++refCount_; }
-    std::uint32_t Release();
+    bool QueryInterface(std::uint32_t iid, void** out) override;   // @ 0x006808a0
+    std::uint32_t AddRef() override { return ++refCount_; }
+    std::uint32_t Release() override;
     bool Init() { return true; }
-    bool Shutdown();
-    bool DoMessage(std::uint32_t type);                        // @ 0x1006012a0
+    bool Shutdown();                                           // @ 0x006814c0: the watchers released
+    bool DoMessage(cIGZMessage2* message) override;            // @ 0x006808d0
     void SetParser(cICommandParser* parser);                   // @ 0x1006012f4
     void AddInputFilePath(const char* path, std::uint16_t flags);   // @ 0x10060138e (bit 0: required, bit 1: watch the folder)
     bool ParseFiles();                                         // @ 0x1006019c4
@@ -242,7 +245,7 @@ private:
     std::vector<cInputFileSpec> files_;                        // +0x28
     std::string error_;                                        // +0x40
     bool modified_ = false;                                    // +0x68
-    std::map<std::string, bool> watchers_;                     // +0x70
+    std::map<std::string, cIGZPersistDirectoryWatcher*> watchers_;   // +0x70 (referenced)
 };
 
 std::string FindParentDir(const char* path);                   // @ 0x100601827 (anonymous namespace)
