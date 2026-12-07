@@ -1,3 +1,6 @@
+#include <chrono>
+
+#include "platform/SimClock.h"
 #include "rz/cRZTimer.h"
 
 #include "platform/MacTools.h"
@@ -120,16 +123,20 @@ void cRZTimer::Delay(std::uint32_t duration) const noexcept {
 }
 
 // cRZTimer::GetTimerCycle(unsigned long long*) @ 0x1007b717a
+// The cycle counter is the game's clock in nanoseconds (platform::ClockNow: the machine's steady clock, or the fixed-step
+// clock of a test run), so the ratios below are those of a 1 GHz counter. The recovered code builds against the test
+// stub SDL.h, whose performance counter is a constant: the cycle count never moved and GetTimerTime read 0.
 void cRZTimer::GetTimerCycle(std::uint64_t* cycle) noexcept {
-    *cycle = SDL_GetPerformanceCounter();
+    *cycle = static_cast<std::uint64_t>(
+        std::chrono::duration_cast<std::chrono::nanoseconds>(platform::ClockNow().time_since_epoch()).count());
 }
 
 // cRZTimer::GetSecondsToTimerCyclesRatio() @ 0x1007b7192
 double cRZTimer::GetSecondsToTimerCyclesRatio() noexcept {
-    return 1.0 / static_cast<double>(SDL_GetPerformanceFrequency());
+    return 1.0 / 1.0e9;
 }
 
 // cRZTimer::GetMillisecondsToCPUCyclesRatio() @ 0x1007b71c2
 double cRZTimer::GetMillisecondsToCPUCyclesRatio() noexcept {
-    return 1000.0 / static_cast<double>(SDL_GetPerformanceFrequency());
+    return 1000.0 / 1.0e9;
 }

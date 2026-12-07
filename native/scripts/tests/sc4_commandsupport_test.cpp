@@ -187,6 +187,10 @@ int main() {
         Command locked(0x0bce8aa5);
         support->DoMessage(&locked.message);
         CHECK(!locked.out.GetParameter(0)->GetValBool());
+        Command timer(0xebac13fa);   // GetTimerTime in milliseconds since the counter started; Lua reads it as a double
+        timer.Text(0, "ms");
+        support->DoMessage(&timer.message);
+        CHECK(timer.out.GetParameter(0)->GetValUint64() > 0 && timer.out.GetParameter(0)->GetValFloat64() > 0.0);
         Command registry(0x4bb17c4d);
         registry.Text(0, "HKEY_CURRENT_USER\\Software\\x");
         support->DoMessage(&registry.message);
