@@ -52,7 +52,9 @@ public:
 
     bool QueryInterface(std::uint32_t iid, void** out) override;
     std::uint32_t AddRef() override { return cRZSystemService::AddRef(); }
-    std::uint32_t Release() override { return cRZSystemService::Release(); }
+    // The registry lives inside the framework: GOG Windows 0x0087b37d forwards Release instead of deleting, so the
+    // service table letting go of it (the framework's shutdown) never destroys the member.
+    std::uint32_t Release() override { return cRZSystemService::RemoveRef(); }
     bool Init() override { return true; }
     bool Shutdown() override { return true; }
     void SetServiceRunning(bool running) override { cRZSystemService::SetServiceRunning(running); }

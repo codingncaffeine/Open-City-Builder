@@ -542,19 +542,21 @@ void TickAudio() {
 void AudioPreAppShutdown() {
     if (!g_running) return;
     g_running = false;
-    cGZFramework* framework = cGZFramework::FrameWork();
-    if (!framework) return;
-    GetSC4AudioCOMDirector()->PreAppShutdown();
-    GetHitManCOMDirector()->PreAppShutdown();
-    gz::GetGZSoundCOMDirector()->PreAppShutdown();
-    std::vector<cIGZSystemService*> services;
-    for (const std::uint32_t id : {kGZSID_cRZRadio, kGZSID_cGZSndSys, kGZSID_cGZSndMgr, cGZSndSysMac::kServiceId, kGZSID_HitMan, kGZSID_cHitDebugInfo})
-        if (auto* service = Service<cIGZSystemService>(*framework, id, kGZIID_cIGZSystemService)) services.push_back(service);
-    std::stable_sort(services.begin(), services.end(),
-                     [](cIGZSystemService* a, cIGZSystemService* b) { return a->GetServicePriority() < b->GetServicePriority(); });
-    for (cIGZSystemService* service : services) {
-        service->Shutdown();
-        service->SetServiceRunning(false);
+    // After the framework's orderly shutdown (native::ShutdownApplication) the directors' hooks and the sound services
+    // have run their shutdown and the framework is gone: only the output is left to release.
+    if (cGZFramework* framework = cGZFramework::FrameWork()) {
+        GetSC4AudioCOMDirector()->PreAppShutdown();
+        GetHitManCOMDirector()->PreAppShutdown();
+        gz::GetGZSoundCOMDirector()->PreAppShutdown();
+        std::vector<cIGZSystemService*> services;
+        for (const std::uint32_t id : {kGZSID_cRZRadio, kGZSID_cGZSndSys, kGZSID_cGZSndMgr, cGZSndSysMac::kServiceId, kGZSID_HitMan, kGZSID_cHitDebugInfo})
+            if (auto* service = Service<cIGZSystemService>(*framework, id, kGZIID_cIGZSystemService)) services.push_back(service);
+        std::stable_sort(services.begin(), services.end(),
+                         [](cIGZSystemService* a, cIGZSystemService* b) { return a->GetServicePriority() < b->GetServicePriority(); });
+        for (cIGZSystemService* service : services) {
+            service->Shutdown();
+            service->SetServiceRunning(false);
+        }
     }
     AudioPlatform::SetBackend(nullptr);
     g_backend.reset();

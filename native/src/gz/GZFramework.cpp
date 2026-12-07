@@ -414,17 +414,66 @@ bool cGZFramework::RemoveHook(cIGZFrameWorkHooks* hooks) {
     return false;
 }
 
-// phase: 0 PreFrameWorkInit, 1 PreAppInit, 2 PostAppInit
+// phase: 0 PreFrameWorkInit, 1 PreAppInit, 2 PostAppInit, 3 PreAppShutdown, 4 PostAppShutdown, 5 PostSystemServiceShutdown,
+// 6 AbortiveQuit
 bool cGZFramework::RunHooks(int phase) {
     if (hooksLocked_) return false;
     HookList copy;
     MakeHookListCopy(copy);
     for (auto& hook : copy) {
-        if (phase == 0) hook->PreFrameWorkInit();
-        else if (phase == 1) hook->PreAppInit();
-        else hook->PostAppInit();
+        switch (phase) {
+            case 0: hook->PreFrameWorkInit(); break;
+            case 1: hook->PreAppInit(); break;
+            case 2: hook->PostAppInit(); break;
+            case 3: hook->PreAppShutdown(); break;
+            case 4: hook->PostAppShutdown(); break;
+            case 5: hook->PostSystemServiceShutdown(); break;
+            default: hook->AbortiveQuit(); break;
+        }
     }
     return true;
+}
+
+bool cGZFramework::HookPreAppShutdown() { return RunHooks(3); }
+bool cGZFramework::HookPostAppShutdown() { return RunHooks(4); }
+bool cGZFramework::HookPostSystemServiceShutdown() { return RunHooks(5); }
+bool cGZFramework::HookAbortiveQuit() { return RunHooks(6); }
+
+bool cGZFramework::ReleaseServiceList() {
+    Locked guard(lock_);
+    idleList_.clear();
+    idlePending_.clear();
+    tickList_.clear();
+    tickPending_.clear();
+    servicesById_.clear();
+    while (!services_.empty()) services_.erase(services_.begin());
+    return true;
+}
+
+bool cGZFramework::ReleaseHooks() {
+    Locked guard(lock_);
+    hooks_.clear();
+    return true;
+}
+
+void cGZFramework::ShutdownCOM() {
+    Locked guard(lock_);
+    com_.RealShutdown();
+}
+
+void cGZFramework::sReleaseGlobals() {
+    if (sApp) {
+        sApp->Release();
+        sApp = nullptr;
+    }
+    if (sFrameWork) {
+        sFrameWork->Release();
+        sFrameWork = nullptr;
+    }
+    if (sSavedFrameWork) {
+        sSavedFrameWork->Release();
+        sSavedFrameWork = nullptr;
+    }
 }
 
 // GOG Windows build 0x00879685: the tick paused around a warning box titled "Exception encountered" (no text: the
@@ -489,7 +538,9 @@ bool cGZFramework::SetStream(int which, cIGZUnknown* stream) {
     return stream->QueryInterface(iid, slot);
 }
 
+// GOG Windows 0x0087a610: the abortive-quit hooks, then _exit with the code.
 void cGZFramework::AbortiveQuit(int exitCode) {
+    HookAbortiveQuit();
     Quit(exitCode);
     if (sPlatform) sPlatform->ExitProcess(exitCode_);
     else std::_Exit(exitCode_);
@@ -509,8 +560,36 @@ void cGZFramework::Run() {
 
 bool cGZFramework::Main(const cRZCmdLine& commandLine, bool install) {
     if (sInit(commandLine, install)) sRun();
+    sShutdown();
     sReturnCode = 0;
     return false;
+}
+
+// GOG Windows 0x0087ab07, the end of cGZFramework::Main.
+bool cGZFramework::sShutdown() {
+    cGZFramework* framework = sFrameWork;
+    if (!framework) return false;
+    cIGZApp* app = framework->Application();
+    framework->state_ = 8;
+    framework->state_ = 9;
+    framework->state_ = kStateShutdown;
+    framework->HookPreAppShutdown();
+    if (app) app->PreFrameWorkShutdown();
+    framework->PreAppShutdown();
+    framework->state_ = kStateAppShutdown;
+    framework->AppShutdown();
+    framework->HookPostAppShutdown();
+    framework->state_ = kStatePostAppShutdown;
+    framework->PostAppShutdown();
+    framework->ToggleTick(false);
+    framework->HookPostSystemServiceShutdown();
+    framework->ReleaseServiceList();
+    framework->ReleaseHooks();
+    framework->ShutdownCOM();
+    framework->state_ = 13;
+    framework->state_ = kStateDone;
+    sReleaseGlobals();
+    return sReturnCode == 0;
 }
 
 bool cGZFramework::sInit(const cRZCmdLine& commandLine, bool install) {

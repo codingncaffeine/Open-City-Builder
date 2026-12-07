@@ -2,7 +2,9 @@
 // registry, the system-service table (a priority-ordered multimap plus an id -> service hash), the tick and idle
 // lists, the framework hooks, the std streams and the application. The startup order is driven from
 // cGZFramework::Main: sInit (COM init, application registration hooks, PreAppInit / AppInit / PostAppInit by service
-// priority) then sRun (the application's own loop, else Run).
+// priority), sRun (the application's own loop, else Run), then sShutdown (GOG Windows 0x0087ab07: the shutdown hooks
+// around the application's PreFrameWorkShutdown and the three service shutdown bands, then the service list, the hooks,
+// COM and the globals released).
 //
 // Service priority bands (higher first on start, lowest first on shutdown):
 //   PreAppInit   priority >= -1999999            Init, then SetServiceRunning(true)
@@ -55,7 +57,10 @@ void FixCommandLine(cIGZCmdLine& commandLine, const cIGZString* extra);
 class cGZFramework final : public cIGZFrameWork, public cIGZFrameWorkWindow, private IGZCOMHost {
 public:
     enum State { kStateNew = 0, kStatePreInit = 1, kStatePreAppInit = 3, kStateAppInit = 4, kStatePostAppInit = 5,
-                 kStateRunning = 6, kStateRun = 7 };
+                 kStateRunning = 6, kStateRun = 7,
+                 // the shutdown (0x0087ab07): 8, 9, 10 in a row, 11 before AppShutdown, 12 before PostAppShutdown,
+                 // 13 and 14 after COM
+                 kStateShutdown = 10, kStateAppShutdown = 11, kStatePostAppShutdown = 12, kStateDone = 14 };
 
     cGZFramework();                                  // @ 0x10002ab58
     ~cGZFramework();
@@ -67,6 +72,7 @@ public:
     static bool Main(const cRZCmdLine& commandLine, bool install);   // @ 0x10002d3ec (returns the original's 0)
     static bool sInit(const cRZCmdLine& commandLine, bool install);  // @ 0x10002d410
     static bool sRun();                                              // @ 0x10002d5da
+    static bool sShutdown();                                         // GOG Windows 0x0087ab07
     static int ReturnCode() { return sReturnCode; }
     static void SetPlatform(IFrameworkPlatform* platform) { sPlatform = platform; }
     // RZGetCOMDllDirector(): the process-wide director the COM registry initialises with.
@@ -137,7 +143,14 @@ public:
     bool HookPreFrameWorkInit();   // @ 0x10002cb4a
     bool HookPreAppInit();         // @ 0x10002cbc0
     bool HookPostAppInit();        // @ 0x10002cc36
-    // The other hook phases (shutdown, abortive quit) are driven from the application.
+    bool HookPreAppShutdown();             // GOG Windows 0x0087a376 (hook slot 6)
+    bool HookPostAppShutdown();            // GOG Windows 0x0087a3c6 (hook slot 7)
+    bool HookPostSystemServiceShutdown();  // GOG Windows 0x0087a416 (hook slot 8)
+    bool HookAbortiveQuit();               // GOG Windows 0x0087a466 (hook slot 9)
+    bool ReleaseServiceList();             // GOG Windows 0x0087aa81: the idle / tick lists, the id table, the services
+    bool ReleaseHooks();                   // GOG Windows 0x00879922
+    void ShutdownCOM();                    // GOG Windows 0x008793fd: the COM registry's RealShutdown under the lock
+    static void sReleaseGlobals();         // GOG Windows 0x008794cc: the application, the framework, the saved framework
     cGZCOM& COM() { return com_; }
     IGZAppFramework* AppView() { return &appView_; }
 

@@ -22,6 +22,7 @@
 #include <cstring>
 #include <strings.h>
 #include <filesystem>
+#include <sys/stat.h>
 #include <fnmatch.h>
 #include <fstream>
 #include <iterator>
@@ -1952,6 +1953,15 @@ int RunScenario(const std::string& path) {
             int x = 0, y = 0; words >> x >> y;
             gMgr->GZWinMsgPost_Mouse(kGZMsgMouseMove, x, y, 0);
             Frame();
+        } else if (command == "prefsfile") {   // prefsfile: the application's preferences file and its modification time (seconds.nanoseconds), or "missing"
+            cSC4App* app = native::BootApplication();
+            cRZString path;
+            if (app) app->GetAppPreferencesFilePath(path);
+            struct stat info {};
+            if (app && stat(path.ToChar(), &info) == 0)
+                std::printf("prefsfile: %s mtime %lld.%09ld\n", path.ToChar(), static_cast<long long>(info.st_mtim.tv_sec), static_cast<long>(info.st_mtim.tv_nsec));
+            else
+                std::printf("prefsfile: %s missing\n", path.ToChar());
         } else if (command == "plugincopy") {   // plugincopy FILE|- CLSID [MS]: whether class CLSID is known, then FILE copied into the user plugin folder (written, then closed; "-" copies nothing) and frames run until the class is known (MS, default 8000)
             std::string file, classText;
             int ms = 8000;
@@ -2926,7 +2936,7 @@ int main(int argc, char** argv) {
     if (!scenario.empty()) {
         const int result = RunScenario(scenario);
         ReportUnsupportedDriverCalls();
-        CloseWindows();
+        if (!native::ShutdownApplication()) CloseWindows();
         return result;
     }
 
@@ -2946,7 +2956,7 @@ int main(int argc, char** argv) {
             for (auto& kv : gDriver->UnsupportedCalls()) std::printf("debug: unsupported %s x%d\n", kv.first.c_str(), kv.second);
         }
         WritePng(shot);
-        CloseWindows();
+        if (!native::ShutdownApplication()) CloseWindows();
         return 0;
     }
     int n = 0;
@@ -2957,7 +2967,9 @@ int main(int argc, char** argv) {
         if (frames > 0 && ++n >= frames) break;
     }
     ReportUnsupportedDriverCalls();
-    CloseWindows();
+    // the framework's orderly shutdown (the city closed, the preferences saved, every service shut down) while the
+    // windows, the GL context and the audio output still exist; the windows are only cleared here without it
+    if (!native::ShutdownApplication()) CloseWindows();
     native::AudioPreAppShutdown();   // the sound services and the output: its voices are SDL audio streams, they go before SDL_Quit
     if (gDriver) gDriver->DetachContext();
     SDL_GL_DestroyContext(context);

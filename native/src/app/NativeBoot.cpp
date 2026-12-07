@@ -118,6 +118,19 @@ static cSC4App* g_app = nullptr;
 cGZFramework* BootFramework() { return g_framework; }
 cSC4App* BootApplication() { return g_app; }
 
+// The end of the GOG Windows cGZFramework::Main (0x0087ab07) after the game loop: the shutdown hooks, the application's
+// PreFrameWorkShutdown (the city closed, the preferences saved), every service shut down by priority band, the lists,
+// hooks and COM released. Once; false when there is no framework or it already ran.
+bool ShutdownApplication() {
+    static bool done = false;
+    if (done || !cGZFramework::FrameWork()) return false;
+    done = true;
+    const bool ok = cGZFramework::sShutdown();
+    std::printf("framework: shut down (%s)\n", ok ? "ok" : "failed");
+    std::fflush(stdout);
+    return true;
+}
+
 bool RunBoot(bool verbose, bool keepAlive, gd::cIGZGDriver* driver, const std::function<void(cGZFramework&, cSC4App&)>& beforeInit) {
     int failures = 0;
     auto Step = [&](const char* name, bool ok) { std::printf("[%s] %s\n", ok ? "OK" : "FAIL", name); std::fflush(stdout); if (!ok) ++failures; };
@@ -138,6 +151,7 @@ bool RunBoot(bool verbose, bool keepAlive, gd::cIGZGDriver* driver, const std::f
     g_app = app;
     app->AddRef();
     app->SetFramework(framework);
+    cGZFramework::sSetApplication(app);   // the framework's application: its shutdown runs PreFrameWorkShutdown
     // Dev switch (not in the original): the debug functionality the cheat-only tools register under (Casper, DrawPaths, ...).
     if (std::getenv("SC4_DEBUGFUNCTIONALITY")) app->SetDebugFunctionalityEnabled(true);
     auto* languages = new cRZLanguageManager();

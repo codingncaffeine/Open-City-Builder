@@ -442,6 +442,10 @@ int main() {
     server->EnumerateScriptIDs(ids);
     CHECK(ids.empty());
     CHECK(!server->KillScript(1));
+    // This test's Lua answers status -1 for the finished body (its compatibility layer has no thread registry for the
+    // state), so OnTick finalised the record without DestroyThread, as the GOG Windows 0x008b2380 does for any status
+    // but 0: the registry's reference is still held. Release it, then this test's own (GetScriptInfo).
+    if (thread) thread->Release();
     if (thread) thread->Release();
 
     // ---- RunScriptFile ------------------------------------------------------------------------------------

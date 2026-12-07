@@ -34,6 +34,7 @@ public:
     bool Shutdown() override { gLog.push_back("app.shutdown"); return true; }
     bool PreFrameWorkInit() override { gLog.push_back("app.PreFrameWorkInit"); return true; }
     bool PostFrameWorkInit() override { gLog.push_back("app.PostFrameWorkInit"); return true; }
+    bool PreFrameWorkShutdown() override { gLog.push_back("app.PreFrameWorkShutdown"); return true; }
     void AddApplicationServicesHere() override { gLog.push_back("app.AddApplicationServices"); AddApplicationService(this); for (auto* s : extra) framework.AddSystemService(s); }
     void AddCOMDirectorsHere() override { gLog.push_back("app.AddCOMDirectors"); }
     void AddDynamicLibrariesHere() override { gLog.push_back("app.AddDynamicLibraries"); }
@@ -53,10 +54,10 @@ public:
     bool PreFrameWorkInit() override { gLog.push_back("hook.PreFrameWorkInit"); return true; }
     bool PreAppInit() override { gLog.push_back("hook.PreAppInit"); return true; }
     bool PostAppInit() override { gLog.push_back("hook.PostAppInit"); return true; }
-    bool PreAppShutdown() override { return true; }
-    bool PostAppShutdown() override { return true; }
-    bool PostSystemServiceShutdown() override { return true; }
-    bool AbortiveQuit() override { return true; }
+    bool PreAppShutdown() override { gLog.push_back("hook.PreAppShutdown"); return true; }
+    bool PostAppShutdown() override { gLog.push_back("hook.PostAppShutdown"); return true; }
+    bool PostSystemServiceShutdown() override { gLog.push_back("hook.PostSystemServiceShutdown"); return true; }
+    bool AbortiveQuit() override { gLog.push_back("hook.AbortiveQuit"); return true; }
     bool OnInstall() override { return true; }
     std::uint32_t refs = 1;
 };
@@ -126,6 +127,10 @@ int main() {
         once->onTick = [&] { f->RemoveFromTick(once); };       // removal during a tick pass
         CHECK(f->AddToTick(ticker) && f->AddToTick(ticker) && f->AddToTick(once));   // duplicates are accepted silently
         CHECK(f->AddToOnIdle(ticker));
+        for (cRZSystemService* own : {static_cast<cRZSystemService*>(pre), static_cast<cRZSystemService*>(high), static_cast<cRZSystemService*>(mid),
+                                      static_cast<cRZSystemService*>(post), static_cast<cRZSystemService*>(ticker), static_cast<cRZSystemService*>(once)})
+            own->AddRef();                                           // the test's own: the shutdown drops the framework's
+        app->AddRef();
         Platform platform;
         platform.framework = f;
         cGZFramework::SetPlatform(&platform);
@@ -136,28 +141,34 @@ int main() {
         CHECK(log.find("app.AddApplicationServices app.AddCOMDirectors app.AddDynamicLibraries app.PreFrameWorkInit hook.PreFrameWorkInit") != std::string::npos);
         CHECK(log.find("high.init pre.init hook.PreAppInit app.init mid.init post.init app.PostFrameWorkInit hook.PostAppInit") != std::string::npos);
         CHECK(log.find("platform.begin") != std::string::npos && log.find("platform.end") != std::string::npos);
-        CHECK(f->GetState() == cGZFramework::kStateRun);
+        // the end of Main (GOG Windows 0x0087ab07): the shutdown hooks around the application's PreFrameWorkShutdown and the
+        // three bands (<= -3000000, then (-3000000,-2000000], then the rest, ascending priority each)
+        const std::size_t down = log.find("hook.PreAppShutdown app.PreFrameWorkShutdown post.shutdown mid.shutdown app.shutdown "
+                                          "hook.PostAppShutdown pre.shutdown high.shutdown hook.PostSystemServiceShutdown");
+        CHECK(down != std::string::npos && log.find("platform.end") < down);
+        if (down == std::string::npos) std::printf("log: %s\n", log.c_str());
+        CHECK(f->GetState() == cGZFramework::kStateDone && !f->IsTickEnabled());
+        CHECK(cGZFramework::FrameWork() == nullptr && f->Application() == nullptr);   // the globals released
+        void* gone = nullptr;
+        CHECK(!f->GetSystemService(1, kGZIID_cIGZSystemService, &gone) && !f->GetSystemService(kGZSID_cGZCOM, kGZIID_cIGZSystemService, &gone));
+        CHECK(hooks->refs == 1);                                    // the hook list released
+        CHECK(!pre->IsServiceRunning() && !high->IsServiceRunning() && !post->IsServiceRunning());
         // 3 loop passes + 1 final pass: ticks 1..4; the idle service runs on every 4th pass (once, number 1)
         CHECK(log.find("tk.tick1 once.tick1") != std::string::npos && log.find("tk.tick4") != std::string::npos);
         CHECK(log.find("once.tick2") == std::string::npos);
         CHECK(log.find("tk.idle1") != std::string::npos && log.find("tk.idle2") == std::string::npos);
-        CHECK(f->IsTickEnabled());
         CHECK(cGZFramework::ReturnCode() == 0);
         CHECK(std::string(f->CommandLine()->argv(1)) == "-x");
-        CHECK(pre->IsServiceRunning() && high->IsServiceRunning() && mid->IsServiceRunning() && post->IsServiceRunning());
         CHECK(f->IsInstall() == false);   // quirk: the install argument is stored elsewhere
-
-        // shutdown bands: <= -3000000, then (-3000000,-2000000], then the rest (ascending priority each)
-        gLog.clear();
-        CHECK(f->PreAppShutdown()); CHECK(f->AppShutdown()); CHECK(f->PostAppShutdown());
-        CHECK(Joined() == "post.shutdown mid.shutdown app.shutdown pre.shutdown high.shutdown ");
-        CHECK(!post->IsServiceRunning() && !high->IsServiceRunning());
+        CHECK(log.find("hook.AbortiveQuit") == std::string::npos);
+        f->HookAbortiveQuit();                                       // GOG Windows 0x0087a466: none left after the shutdown
+        CHECK(Joined().find("hook.AbortiveQuit") == std::string::npos);
         cGZFramework::SetPlatform(nullptr);
-        // The framework's tables hold the services and hooks; the test owns the hooks and the application (framework + sSetApplication refs).
-        f->COM().AddRef();   // the member COM service sits in the service table: keep the table from deleting it
-        delete f;
-        CHECK(hooks->refs == 1);
+        delete f;                                                    // the services and hooks were released by the shutdown
         delete hooks;
+        for (cRZSystemService* own : {static_cast<cRZSystemService*>(pre), static_cast<cRZSystemService*>(high), static_cast<cRZSystemService*>(mid),
+                                      static_cast<cRZSystemService*>(post), static_cast<cRZSystemService*>(ticker), static_cast<cRZSystemService*>(once)})
+            own->Release();
         app->Release();
     }
 

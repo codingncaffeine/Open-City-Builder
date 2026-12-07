@@ -88,6 +88,9 @@ private:
 void InstallLuaScriptServerHost() {
     static Host host;
     SetLuaScriptServerHost(&host);
+    // the server itself (GZCOM 0xcbd101a9, the application's start-up creates and registers it as a service)
+    gz::RegisterDirectorMaker("cGZLuaScriptServer",
+                              +[]() -> cIGZUnknown* { return static_cast<cIGZSystemService*>(new cGZLuaScriptServer()); });
     gz::RegisterDirectorMaker("cGZLua5CommandGenerator",
                               +[]() -> cIGZUnknown* { return static_cast<cIGZCommandGenerator*>(new cGZLua5CommandGenerator()); });
 }

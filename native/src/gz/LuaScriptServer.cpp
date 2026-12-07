@@ -610,6 +610,7 @@ bool cGZLuaScriptServer::OnTick(std::uint32_t /*elapsedMs*/) {
             const int threadId = thread->GetID();
             PostScriptChangeMessage(threadId, kLuaScriptDestroyedMessage, 0);
             if (status == 0 && lua_) lua_->DestroyThread(threadId);
+            data->thread = nullptr;   // GOG Windows 0x008b2380 clears the slot before the release: the record's destructor releases none
             thread->Release();
             delete data;
             it = threads_.erase(it);

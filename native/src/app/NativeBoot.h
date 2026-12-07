@@ -24,6 +24,7 @@ bool RunBoot(bool verbose, bool keepAlive = false, gd::cIGZGDriver* driver = nul
              const std::function<void(cGZFramework&, cSC4App&)>& beforeInit = {});
 // The application object RunBoot built (null before it ran).
 cSC4App* BootApplication();
+bool ShutdownApplication();   // the framework's orderly shutdown after the game loop (GOG Windows 0x0087ab07)
 // The string detokenizer service (null before the boot).
 sc4::cSCStringDetokenizer* NativeDetokenizer();
 // The framework RunBoot built (null before it ran); with keepAlive it stays up so GZCOM() and the services work.
