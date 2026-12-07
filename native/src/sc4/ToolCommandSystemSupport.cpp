@@ -27,9 +27,9 @@ struct CommandName {
     const char* name;
 };
 constexpr CommandName kCommands[] = {
-    {kPlaceNetwork, "PlaceNetwork"}, {kPlaceNetworkIntersection, "PlaceNetworkIntersection"}, {kPlaceLot, "PlaceLot"},
-    {kPlaceZone, "PlaceZone"},       {kDemolish, "Demolish"},       {kGetViewTarget, "GetViewTarget"},
-    {kSetViewTarget, "SetViewTarget"},
+    {0xcbade58e, "PlaceNetwork"}, {0x2badf573, "PlaceNetworkIntersection"}, {0x2bb48d26, "PlaceLot"},
+    {0xebb48d31, "PlaceZone"},       {0x2bb48d41, "Demolish"},       {0x0bb9853c, "GetViewTarget"},
+    {0x8bb756a4, "SetViewTarget"},
 };
 
 cIGZVariant& Parameter(cIGZCommandParameterSet* set, std::uint32_t id) { return (*set)[id]; }

@@ -37,13 +37,13 @@ struct CommandName {
     const char* name;
 };
 constexpr CommandName kCommands[] = {
-    {kMoveCursorToPosition, "GZWinMoveCursorToPosition"}, {kMoveCursorToWindow, "GZWinMoveCursorToWindow"},
-    {kIsWindowPresent, "GZWinIsWindowPresent"},           {kWaitForWindow, "GZWinWaitForWindow"},
-    {kCreateWindow, "GZWinCreateWindow"},                 {kMoveWindow, "GZWinMoveWindow"},
-    {kShowWindow, "GZWinShowWindow"},                     {kDestroyWindow, "GZWinDestroyWindow"},
-    {kEnableUserInput, "GZWinEnableUserInput"},           {kGenerateInputEvent, "GZWinGenerateInputEvent"},
-    {kClickButton, "GZWinClickButton"},                   {kSetWindowText, "GZWinSetWindowText"},
-    {kSelectListboxItem, "GZWinSelectListboxItem"},       {kMessageBox, "GZWinMessageBox"},
+    {0x0ba11ef8, "GZWinMoveCursorToPosition"}, {0x4ba12ce5, "GZWinMoveCursorToWindow"},
+    {0xaba12ce8, "GZWinIsWindowPresent"},           {0x4ba6c540, "GZWinWaitForWindow"},
+    {0xabb17c0e, "GZWinCreateWindow"},                 {0x4bb151b8, "GZWinMoveWindow"},
+    {0xabb151c8, "GZWinShowWindow"},                     {0xebb151d7, "GZWinDestroyWindow"},
+    {0x4ba12cee, "GZWinEnableUserInput"},           {0x8ba12cf2, "GZWinGenerateInputEvent"},
+    {0xcba12cfa, "GZWinClickButton"},                   {0xeba12cfd, "GZWinSetWindowText"},
+    {0x2ba12da6, "GZWinSelectListboxItem"},       {0x8ba12d0f, "GZWinMessageBox"},
 };
 
 cIGZVariant& Parameter(cIGZCommandParameterSet* set, std::uint32_t id) { return (*set)[id]; }

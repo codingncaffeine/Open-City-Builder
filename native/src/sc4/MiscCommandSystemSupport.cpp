@@ -53,19 +53,19 @@ struct CommandName {
     const char* name;
 };
 constexpr CommandName kCommands[] = {
-    {kListCommands, "ListCommands"}, {kSetDebugLevel, "SetDebugLevel"}, {kCreateGZLog, "CreateGZLog"}, {kGZLog, "GZLog"},
-    {kSetGZLogLevel, "SetGZLogLevel"}, {kAssert, "Assert"}, {kRZCheckHeap, "RZCheckHeap"}, {kExecuteScript, "ExecuteScript"},
-    {kGetDateAndTime, "GetDateAndTime"}, {kGetTimerTime, "GetTimerTime"}, {kGetFrameCount, "GetFrameCount"},
-    {kGetFrameRate, "GetFrameRate"}, {kExecuteCheat, "ExecuteCheat"}, {kWaitForMessage2, "WaitForMessage2"},
-    {kCancelWaitForMessage2, "CancelWaitForMessage2"}, {kGetPathDirectory, "GetPathDirectory"},
-    {kGetPathFileName, "GetPathFileName"}, {kGetDirectory, "GetDirectory"}, {kGetRandomNumber, "GetRandomNumber"},
-    {kGetRandomInteger, "GetRandomInteger"}, {kTakeSnapshot, "TakeSnapshot"}, {kGameDelay, "GameDelay"},
-    {kGamePause, "GamePause"}, {kReadRegistry, "ReadRegistry"}, {kWriteRegistry, "WriteRegistry"},
-    {kViewWebBrowser, "ViewWebBrowser"}, {kSendMessage, "SendMessage"}, {kGetAppState, "GetAppState"},
-    {kSetScriptAutoYield, "SetScriptAutoYield"}, {kCreateException, "CreateException"},
-    {kGetPopupModalDialogsSafe, "GetPopupModalDialogsSafe"}, {kGetPopupModalDialogsEnabled, "GetPopupModalDialogsEnabled"},
-    {kSetPopupModalDialogsEnabled, "SetPopupModalDialogsEnabled"}, {kGetOccupantCount, "GetOccupantCount"},
-    {kGetMemInfo, "GetMemInfo"},
+    {0xabac4ee4, "ListCommands"}, {0x2bb40833, "SetDebugLevel"}, {0x6bbc0dad, "CreateGZLog"}, {0x8ba12d18, "GZLog"},
+    {0x4bc4581c, "SetGZLogLevel"}, {0x8bbd797f, "Assert"}, {0x0ba12d1b, "RZCheckHeap"}, {0xabac067c, "ExecuteScript"},
+    {0x4c149310, "GetDateAndTime"}, {0xebac13fa, "GetTimerTime"}, {0x2bac2385, "GetFrameCount"},
+    {0x0bbef8a5, "GetFrameRate"}, {0xabac26b5, "ExecuteCheat"}, {0xcbac32f4, "WaitForMessage2"},
+    {0xebac3957, "CancelWaitForMessage2"}, {0x0bbc1580, "GetPathDirectory"},
+    {0xebbc158b, "GetPathFileName"}, {0xcbb14bdc, "GetDirectory"}, {0x8bb14dcb, "GetRandomNumber"},
+    {0x8bb14dd6, "GetRandomInteger"}, {0x2bb17574, "TakeSnapshot"}, {0xcbb17c11, "GameDelay"},
+    {0xcbb17c12, "GamePause"}, {0x4bb17c4d, "ReadRegistry"}, {0x2bb17c4e, "WriteRegistry"},
+    {0x0bb17c64, "ViewWebBrowser"}, {0xabb17c74, "SendMessage"}, {0x0bb5c013, "GetAppState"},
+    {0x6bb9bbe3, "SetScriptAutoYield"}, {0x0bc24f90, "CreateException"},
+    {0x0bce8aa5, "GetPopupModalDialogsSafe"}, {0xabce8aa7, "GetPopupModalDialogsEnabled"},
+    {0x6bce8ae6, "SetPopupModalDialogsEnabled"}, {0x6bcecfce, "GetOccupantCount"},
+    {0xcc363667, "GetMemInfo"},
 };
 
 // The constructor's notification list (0x005c8339..0x005c84d8): the command ids, except that GetPopupModalDialogsSafe
