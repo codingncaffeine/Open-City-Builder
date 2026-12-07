@@ -121,6 +121,7 @@
 #include "gz/WinBtn.h"
 #include "gz/WinCombo.h"
 #include "gz/WinListBox.h"
+#include "gz/WinGrid.h"
 #include "gz/WinOptGrp.h"
 #include "gz/WinScrollbar.h"
 #include "gz/WinSlider.h"
@@ -747,15 +748,61 @@ std::string SweepDiff(const SweepState& a, const SweepState& b, bool dialogs = t
     return out;
 }
 
-// The center of `w` in SDL window points (the game draws at gW x gH logical pixels).
-void SweepPoint(cIGZWin* w, float& px, float& py) {
+// `w` in game coordinates (its area plus every parent's offset).
+cRZRect SweepScreenArea(cIGZWin* w) {
     cRZRect a = w->GetArea();
-    int x = a.left, y = a.top;
-    for (cIGZWin* p = w->GetParentWin(); p; p = p->GetParentWin()) { const cRZRect pa = p->GetArea(); x += pa.left; y += pa.top; }
+    const int width = a.right - a.left, height = a.bottom - a.top;
+    for (cIGZWin* p = w->GetParentWin(); p; p = p->GetParentWin()) { const cRZRect pa = p->GetArea(); a.left += pa.left; a.top += pa.top; }
+    a.right = a.left + width;
+    a.bottom = a.top + height;
+    return a;
+}
+
+// The part of `w` its parents let show (a grid clips its cell windows), in game coordinates; `clipper` = the innermost
+// parent that cut it to nothing.
+cRZRect SweepVisibleArea(cIGZWin* w, cIGZWin** clipper = nullptr) {
+    cRZRect a = SweepScreenArea(w);
+    if (clipper) *clipper = nullptr;
+    for (cIGZWin* p = w->GetParentWin(); p; p = p->GetParentWin()) {
+        const cRZRect pa = SweepScreenArea(p);
+        a.left = std::max(a.left, pa.left); a.top = std::max(a.top, pa.top);
+        a.right = std::min(a.right, pa.right); a.bottom = std::min(a.bottom, pa.bottom);
+        if (a.right - a.left < 3 || a.bottom - a.top < 3) { if (clipper) *clipper = p; break; }
+    }
+    return a;
+}
+
+// The center of the visible part of `w` (where a player clicks) in SDL window points (the game draws at gW x gH logical
+// pixels); a window with no visible part gives its own center.
+void SweepPoint(cIGZWin* w, float& px, float& py) {
+    cIGZWin* clipper = nullptr;
+    cRZRect a = SweepVisibleArea(w, &clipper);
+    if (clipper) a = SweepScreenArea(w);
     int ww = 0, wh = 0;
     SDL_GetWindowSize(gWindow, &ww, &wh);
-    px = float(x + (a.right - a.left) / 2) * float(ww) / float(gW);
-    py = float(y + (a.bottom - a.top) / 2) * float(wh) / float(gH);
+    px = float((a.left + a.right) / 2) * float(ww) / float(gW);
+    py = float((a.top + a.bottom) / 2) * float(wh) / float(gH);
+}
+
+// A control a parent hides entirely (a grid row scrolled out of view) is scrolled into view one row or column at a time,
+// as a player would: 0 = visible, 1 = the grid was scrolled (it lays its rows out again when drawn: wait a frame and ask
+// again), 2 = it cannot be shown (the click would land on another window).
+int SweepEnsureVisible(cIGZWin* w) {
+    cIGZWin* clipper = nullptr;
+    SweepVisibleArea(w, &clipper);
+    if (!clipper) return 0;
+    const cRZRect a = SweepScreenArea(w), pa = SweepScreenArea(clipper);
+    if (std::getenv("SC4_SWEEPDEBUG"))
+        std::printf("sweep: %08x at %d,%d-%d,%d hidden by %08x %d,%d-%d,%d\n", w->GetID(), a.left, a.top, a.right, a.bottom,
+                    clipper->GetID(), pa.left, pa.top, pa.right, pa.bottom);
+    void* raw = nullptr;
+    if (!clipper->QueryInterface(gz::kGZIID_cIGZWinGrid, &raw) || !raw) return 2;
+    auto* grid = static_cast<gz::cIGZWinGrid*>(raw);
+    bool scrolled;
+    if (a.bottom <= pa.top || a.top >= pa.bottom) scrolled = grid->ScrollCellsVertically(a.bottom <= pa.top ? -1 : 1);
+    else scrolled = grid->ScrollCellsHorizontally(a.right <= pa.left ? -1 : 1);
+    grid->Release();
+    return scrolled ? 1 : 2;
 }
 
 // A left click at the center of `w` queued as SDL events (move, press, release); the next PumpEvents delivers it.
@@ -783,7 +830,7 @@ void SweepPushClick(cIGZWin* w) {
 struct ModalSweep {
     enum Phase { Armed, Prepath, Collect, Press, After, Again, Radio, Over };
     Phase phase = Over;
-    int from = 0, k = 0, wait = 0, step = 0;
+    int from = 0, k = 0, wait = 0, step = 0, scrolls = 0;
     std::uint32_t root = 0, pressed = 0;
     std::vector<std::uint32_t> prepath, buttons;
     cIGZWin* dialog = nullptr;
@@ -847,6 +894,13 @@ void ModalSweepStep() {
                 const std::uint32_t id = m.buttons[std::size_t(m.k)];
                 cIGZWin* w = shown(id);
                 if (!w || !w->IsEnabled()) { std::printf("press %d %08x: not shown\n", m.k, id); continue; }
+                if (const int visible = SweepEnsureVisible(w); visible != 0) {
+                    if (visible == 1 && ++m.scrolls < 40) { settled(2); return; }   // the grid scrolled: look again when drawn
+                    std::printf("press %d %08x: clipped\n", m.k, id);
+                    m.scrolls = 0;
+                    continue;
+                }
+                m.scrolls = 0;
                 m.before = SweepStateOf(m.dialog, nullptr);
                 m.caption = w->GetCaption().ToChar();
                 m.pressed = id;
@@ -2553,7 +2607,7 @@ int RunScenario(const std::string& path) {
                 for (int i = 0; i < 5; ++i) { PumpEvents(); Frame(); Nap(); }
                 left = SweepDiff(gSweepBase, SweepStateOf(gMgr->GetMainWindow(), nullptr), false);
             }
-            if (!left.empty()) {   // a tool Escape does not end (the MySim move-in tool): the view's escape command drops the tools
+            if (!left.empty()) {   // a tool Escape did not end (the focus outside the city view): the view's escape command drops the tools
                 if (sc4::cSC4View3DWin* view = native::CityView3DWin()) view->ProcessViewCommand(0x6a935cf1u, false);
                 for (int i = 0; i < 5; ++i) { PumpEvents(); Frame(); Nap(); }
                 left = SweepDiff(gSweepBase, SweepStateOf(gMgr->GetMainWindow(), nullptr), false);

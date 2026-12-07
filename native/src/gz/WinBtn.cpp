@@ -646,10 +646,7 @@ bool cGZWinBtn::GZOnKeyDown(std::uint32_t key, std::uint32_t modifiers) {
         ButtonActivated();
         return true;
     }
-    if (key != 0x20) {
-        SendMsg(notify_, kGZMsgKeyDown, key, modifiers, 0);
-        return true;
-    }
+    if (key != 0x20) return SendMsg(notify_, kGZMsgKeyDown, key, modifiers, 0);   // Windows 0x009b16c2: the target's answer
     if (!(btnFlags_ & kBtnKeyPressed)) {
         btnFlags_ |= kBtnKeyPressed;
         SendMsg(this, kGZMsgMouseDownL, 1, 1, modifiers);
@@ -658,13 +655,11 @@ bool cGZWinBtn::GZOnKeyDown(std::uint32_t key, std::uint32_t modifiers) {
 }
 
 bool cGZWinBtn::GZOnKeyUp(std::uint32_t key, std::uint32_t modifiers) {
-    if (key == 0x20) {
+    if (key == 0x20) {                                   // Windows 0x009b1722: both forms return the message's answer
         btnFlags_ &= ~kBtnKeyPressed;
-        SendMsg(this, kGZMsgMouseUpL, 1, 1, modifiers);
-    } else {
-        SendMsg(notify_, kGZMsgKeyUp, key, modifiers, 0);
+        return SendMsg(this, kGZMsgMouseUpL, 1, 1, modifiers);
     }
-    return true;
+    return SendMsg(notify_, kGZMsgKeyUp, key, modifiers, 0);
 }
 
 bool cGZWinBtn::GZOnMouseDownL(int, int, std::uint32_t) {

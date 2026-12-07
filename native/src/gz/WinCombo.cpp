@@ -242,10 +242,7 @@ bool cGZWinCombo::GZOnKeyDown(std::uint32_t key, std::uint32_t modifiers) {   //
     if (key == 0x26) {
         target = selection_ - 1;
     } else {
-        if (key != 0x28) {
-            SendMsg(notify_, kGZMsgKeyDown, key, modifiers, 0);
-            return true;
-        }
+        if (key != 0x28) return SendMsg(notify_, kGZMsgKeyDown, key, modifiers, 0);   // Windows 0x009ced46: the target's answer
         if (modifiers & 4) {
             do_drop_down();
             return true;

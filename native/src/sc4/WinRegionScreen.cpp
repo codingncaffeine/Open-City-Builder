@@ -1262,14 +1262,16 @@ void cSC4WinRegionScreen::RestoreSignposts() {   // @ 0x1002379ae
     if (view_) view_->ClearSelection();
 }
 
-void cSC4WinRegionScreen::ShowPanel(int panel) {   // @ 0x100237a58
+void cSC4WinRegionScreen::ShowPanel(int panel) {   // Windows 0x007abdf0
     IRegionScreenHost* host = RegionScreenHost();
     cIGZWin* rootChild = GetChildWindowFromID(kRegionScreenRootChildId);
+    int checkedPanel = -1;
     if (panel >= 0 && panels_[panel] && panels_[panel]->IsVisible()) {
-        // Clicking the visible panel's button hides the panel and its button.
+        // Clicking the visible panel's button hides the panel and its button; no panel button stays checked.
         panels_[panel]->HideWindow();
         if (panelButtons_[panel]) panelButtons_[panel]->HideWindow();
     } else {
+        checkedPanel = panel;
         for (int i = 0; i < 3; ++i) {
             if (panels_[i]) panels_[i]->SetFlag(kWinVisible, i == panel);
             if (panelButtons_[i]) {
@@ -1285,7 +1287,7 @@ void cSC4WinRegionScreen::ShowPanel(int panel) {   // @ 0x100237a58
     for (int i = 0; i < 3; ++i) {
         void* button = nullptr;
         if (GetChildAsRecursive(kRegionScreenPanelButtonIds[i], gz::kGZIID_cIGZWinBtn, &button) && button) {
-            static_cast<gz::cIGZWinBtn*>(button)->SetChecked(i == panel);
+            static_cast<gz::cIGZWinBtn*>(button)->SetChecked(i == checkedPanel);
             static_cast<gz::cIGZWinBtn*>(button)->Release();
         }
     }
