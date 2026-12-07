@@ -77,7 +77,25 @@ PixelBlitterFn GetPixelBlitterColorKey(const cGZBufferColorType& dst, const cGZB
     return Blitters().table[TableIndex(dst)][TableIndex(src)][1];
 }
 
+// Native (phase 9): the draw context's resampling makes its pictures from this class and learns when one of them changes.
+namespace {
+const bool g_pictureHooksSet = [] {
+    gz::g_pictureHooks.make = [](int width, int height) -> cIGZBuffer* {
+        auto* picture = new cGZBuffer();
+        picture->AddRef();
+        if (!picture->Init(static_cast<std::uint32_t>(width), static_cast<std::uint32_t>(height), cGZBufferColorType{kBufferColorARGB8888, 32})) {
+            picture->Release();
+            return nullptr;
+        }
+        return picture;
+    };
+    gz::g_pictureHooks.plain = [](cIGZBuffer* buffer) { return dynamic_cast<cGZBuffer*>(buffer) != nullptr; };
+    return true;
+}();
+}  // namespace
+
 cGZBuffer::~cGZBuffer() {
+    if (gz::g_pictureHooks.gone) gz::g_pictureHooks.gone(this);
     bits_.reset();
     ready_ = false;
     if (hardwareCache_) hardwareCache_->Release();
@@ -120,12 +138,14 @@ bool cGZBuffer::Init(std::uint32_t width, std::uint32_t height, cGZBufferColorTy
 }
 
 bool cGZBuffer::Uninitialize() {
+    if (gz::g_pictureHooks.gone) gz::g_pictureHooks.gone(this);
     DestroySurfaces();
     ready_ = false;
     return true;
 }
 
 bool cGZBuffer::Shutdown() {
+    if (gz::g_pictureHooks.gone) gz::g_pictureHooks.gone(this);
     DestroySurfaces();
     ready_ = false;
     return true;

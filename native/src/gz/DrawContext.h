@@ -13,12 +13,15 @@
 // Not recovered (left partial): the software Rasterize* / Tesselate* fallbacks the engine asks for when it
 // cannot draw a primitive itself (0x100650260..0x1006527fc).
 #pragma once
+#include <cmath>
 #include <cstdint>
 #include <vector>
 
 #include "gz/StreamOps.h"
 #include "gz/cIGZUnknown.h"
 #include "rz/cRZPoint.h"
+
+class cIGZBuffer;
 
 namespace gz {
 
@@ -82,6 +85,34 @@ public:
 IDrawContextHost* DrawContextHost();
 void SetDrawContextHost(IDrawContextHost* host);
 
+// Native (phase 9, every resolution): where an edge at game coordinate `v` falls in a buffer drawn `scale` pixels per game
+// pixel. It is the pixel-centre rule the GL driver rasterizes the frame with (a pixel is inside when its centre is), so a
+// private buffer and the screen agree on every edge, and neighbouring rectangles still meet. Scale 1 returns `v`.
+// Float arithmetic in the order the context's own fill rasterizer uses (ceil(v - 0.5) on the scaled corner).
+inline int DetailEdge(float v, float scale) { return static_cast<int>(std::ceil(v * scale - 0.5f)); }
+// The pixel whose centre is nearest the centre of game pixel `v` (for code that plots single pixels or line end points).
+// Native (phase 9): the plain buffer class (cGZBuffer, gz/Buffer.cpp) as the draw context's resampling needs it, filled in by
+// Buffer.cpp when it is part of the program (the context then works without linking it): `make` a fresh ARGB8888 picture (a
+// counted reference), whether a buffer is `plain` (its change counter follows every write), and `gone`, which the context
+// sets and cGZBuffer calls when a buffer goes away or is re-made.
+struct PictureHooks {
+    cIGZBuffer* (*make)(int width, int height) = nullptr;
+    bool (*plain)(cIGZBuffer* buffer) = nullptr;
+    void (*gone)(const void* buffer) = nullptr;
+};
+inline PictureHooks g_pictureHooks;
+inline int DetailPixel(int v, float scale) { return static_cast<int>(std::lround((static_cast<float>(v) + 0.5f) * scale - 0.5f)); }
+
+// Native (phase 9): what a draw context or a buffer over one tells about drawing at a larger detail. Header only (no type
+// information of its own to link), so code can ask any context or buffer with a cross-cast.
+class IDetailTarget {
+public:
+    virtual bool DetailScale(float& sx, float& sy) const = 0;   // false (and 1 x 1) for a target drawn at the game's pixels
+    virtual cIGZBuffer* DetailPixels() const = 0;                // the buffer's own pixels, when there is one behind it
+protected:
+    ~IDetailTarget() = default;
+};
+
 class cIGZDrawContext : public cIGZUnknown {
 public:
     virtual void PushTransform() = 0;                                                    // [3]
@@ -131,7 +162,7 @@ public:
     virtual void Unlock() = 0;                                                           // [47]
 };
 
-class cGZDrawContext final : public cIGZDrawContext {
+class cGZDrawContext final : public cIGZDrawContext, public IDetailTarget {
 public:
     cGZDrawContext();
     ~cGZDrawContext();
@@ -149,8 +180,8 @@ public:
     void PopTransform() override;
     void PushState() override;
     void PopState() override;
-    cRZRect GetCanvasArea() override { return canvas_; }
-    cRZRect GetClipRect() override { return clip_; }
+    cRZRect GetCanvasArea() override { return scaled_ ? logicalCanvas_ : canvas_; }
+    cRZRect GetClipRect() override { return scaled_ ? ToLogical(clip_) : clip_; }
     cRZPoint GetOrigin() override { return {static_cast<int>(originX_), static_cast<int>(originY_)}; }
     int GetTransformStackDepth() override { return static_cast<int>(transforms_.size()); }
     bool IsTargetAttached() override { return target_ != nullptr; }
@@ -188,7 +219,33 @@ public:
 
     void RecomputeClipRect();
 
+    // Native (phase 9, every resolution): the target holds `sx` x `sy` pixels per game pixel (a window's private buffer drawn
+    // at the frame's resolution). Callers keep drawing in game coordinates over `logicalArea`; the context turns every
+    // position, clip, blit and line into the target's pixels, so text and edges are drawn at full detail rather than
+    // stretched afterwards. The clip and canvas are kept in target pixels inside (the rasterizers clip with them). 1 x 1 is
+    // the original context, untouched.
+    void SetDetailScale(float sx, float sy, const cRZRect& logicalArea);
+    bool DetailScaled() const { return scaled_; }
+    bool DetailScale(float& sx, float& sy) const override { sx = scaleX_; sy = scaleY_; return scaled_; }
+    cIGZBuffer* DetailPixels() const override { return nullptr; }
+    float DetailScaleX() const { return scaleX_; }
+    float DetailScaleY() const { return scaleY_; }
+    cRZRect ToDevice(const cRZRect& r) const;     // game rectangle -> target pixels
+    cRZRect ToLogical(const cRZRect& r) const;    // target pixels -> the game rectangle that maps onto them
+
 private:
+    void ScaledLine(const float* points, int count);   // a line as quads of the game-pixel thickness (DetailScaled only)
+    void ScaledBltTiled(IDrawTargetBuffer* source, const cRZRect& tile, const cRZRect& destRect, int dx, int dy);
+    // A picture stretched by a fractional amount on its way into the target: resampled with bilinear filtering (inside the
+    // part of the source the blit shows, the colour key kept as a key) into a temporary picture of the target's pixels, which
+    // is then copied as the original would have copied the source. False when the scale is whole (the original's own
+    // nearest blit is exact there) or the source format is not one this reads; nothing is drawn then.
+    // With `tile` the source repeats: texels wrap inside that rectangle instead of stopping at the shown part.
+    bool FilteredBlt(IDrawTargetBuffer* source, float x, float y, float sx, float sy, const cRZRect& destRect,
+                     const cRZRect* tile = nullptr);
+    void Resample(cIGZBuffer* source, int type, bool keyed, std::uint32_t key, bool targetKeyed, std::uint32_t targetKey,
+                  const cRZRect& texels, bool tiled, const cRZRect& device, float ox, float oy, float sx, float sy,
+                  std::uint32_t pictureKey, cIGZBuffer* picture);
     struct cTransform { float x, y; cRZRect clip; };            // 0x18 bytes
     struct cState { bool antialias, modulate; int alphaBlend; float thickness; int thicknessPixels; };   // 0x10 bytes
 
@@ -249,6 +306,12 @@ private:
     std::vector<float> scratchA_, scratchB_;    // +0xd0, +0xe8
     std::vector<std::uint32_t> spans_;      // +0x100
     std::uint32_t refCount_ = 0;            // +0x118
+    // native (SetDetailScale)
+    bool scaled_ = false;
+    float scaleX_ = 1.0f, scaleY_ = 1.0f;
+    cRZRect logicalCanvas_;
+    cIGZUnknown* filterPicture_ = nullptr;   // FilteredBlt's resampled picture, kept for the next one (a cGZBuffer)
+    int filterW_ = 0, filterH_ = 0;
 };
 
 }  // namespace gz

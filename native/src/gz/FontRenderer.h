@@ -3,6 +3,7 @@
 // [5] DrawBegin, [6] DrawEnd, [7] DrawChars. The two renderers add their own members after that.
 #pragma once
 #include <cstdint>
+#include <vector>
 
 #include "gz/StreamOps.h"  // cRZRect
 #include "gz/cIGZUnknown.h"
@@ -10,6 +11,16 @@
 class cIGZFont;
 
 constexpr std::uint32_t kGZIID_cIGZFontRenderer = 0xa8bc2a75;
+
+// Native (phase 9, every resolution): a glyph rasterized larger than the font's own size (cGZFont::RasterizeScaled). `coverage` is
+// width x height bytes (0..255, the antialiasing lookup applied); left / top are the large bitmap's bearings (pixels right of the
+// pen, above the baseline) and baseLeft / baseTop the same glyph's at the font's own size, so the caller can place it on the pen
+// and baseline the original layout chose.
+struct cGZScaledGlyph {
+    std::vector<std::uint8_t> coverage;
+    std::uint32_t width = 0, height = 0;
+    std::int32_t left = 0, top = 0, baseLeft = 0, baseTop = 0;
+};
 
 class cIGZFontRenderer : public cIGZUnknown {
 public:

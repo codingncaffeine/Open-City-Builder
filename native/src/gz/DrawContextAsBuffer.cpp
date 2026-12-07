@@ -1,5 +1,9 @@
 #include "gz/DrawContextAsBuffer.h"
 
+#include <cmath>
+
+#include "gz/DrawContext.h"
+
 namespace gz {
 
 namespace {
@@ -65,10 +69,11 @@ void cGZDrawContextAsBuffer::Init(cIGZDrawContext* context, cIGZBuffer* buffer) 
     surface_.width = static_cast<std::uint32_t>(area_.right - area_.left);
     surface_.height = static_cast<std::uint32_t>(area_.bottom - area_.top);
     context_->SetTarget(nullptr);
+    hasLogicalArea_ = false;
 }
 
 void cGZDrawContextAsBuffer::ResetSize() {   // @ 0x1006531da
-    area_ = *buffer_->GetBufferArea();
+    area_ = hasLogicalArea_ ? logicalArea_ : *buffer_->GetBufferArea();
     context_->SetTarget(nullptr);
     context_->SetTarget(buffer_);
     context_->Suspend();
@@ -195,8 +200,13 @@ bool cGZDrawContextAsBuffer::IsPixelTransparent(std::uint32_t x, std::uint32_t y
     const cRZPoint origin = context_->GetOrigin();
     std::uint32_t key;
     if (!buffer_->GetTransparentColor(key)) return false;
-    const std::uint32_t px = x + static_cast<std::uint32_t>(origin.x);
-    const std::uint32_t py = y + static_cast<std::uint32_t>(origin.y);
+    std::uint32_t px = x + static_cast<std::uint32_t>(origin.x);
+    std::uint32_t py = y + static_cast<std::uint32_t>(origin.y);
+    if (float sx, sy; DetailScale(sx, sy)) {
+        // native (phase 9): the buffer pixel under the game pixel's centre
+        px = static_cast<std::uint32_t>(std::floor((static_cast<float>(static_cast<std::int32_t>(px)) + 0.5f) * sx));
+        py = static_cast<std::uint32_t>(std::floor((static_cast<float>(static_cast<std::int32_t>(py)) + 0.5f) * sy));
+    }
     if (px >= surface_.width || py >= surface_.height) return false;
     const std::uint32_t pixel = GetPixel(px, py);
     const std::uint32_t index = surface_.format - 4;

@@ -145,7 +145,10 @@ public:
     explicit Canvas(Buffer* buffer) : buffer_(buffer) {}
 
     // The cIGZBuffer the window's other drawing uses: the screen's draw context, or a private buffer's pixels (Buffer::Fill).
-    cIGZBuffer* Target() { return buffer_->OnScreen() ? buffer_->AsBuffer() : static_cast<cIGZBuffer*>(buffer_->Pixels()); }
+    // A private buffer drawn at a larger detail (phase 9) also goes through its context, which places everything in its pixels.
+    cIGZBuffer* Target() {
+        return buffer_->OnScreen() || buffer_->Detailed() ? buffer_->AsBuffer() : static_cast<cIGZBuffer*>(buffer_->Pixels());
+    }
     // Text always goes through the context (the windows' fonts draw the same way: WinFont::DrawText).
     cIGZBuffer* TextTarget() { return buffer_->AsBuffer(); }
 

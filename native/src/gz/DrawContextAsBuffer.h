@@ -20,7 +20,7 @@ namespace gz {
 
 constexpr std::uint32_t kLockContextFlags = 0x8010;
 
-class cGZDrawContextAsBuffer : public cIGZBuffer, public cRZRefCount, public cIGZBufferDrawTarget {
+class cGZDrawContextAsBuffer : public cIGZBuffer, public cRZRefCount, public cIGZBufferDrawTarget, public IDetailTarget {
 public:
     cGZDrawContextAsBuffer();
     ~cGZDrawContextAsBuffer() override;
@@ -80,6 +80,18 @@ public:
 
     std::uint32_t NativeToARGB32(std::uint32_t native) const;   // @ 0x10065323e
 
+    // Native (phase 9): the game-size area of a buffer whose context draws at a larger detail (cGZDrawContext::
+    // SetDetailScale). Width / Height / GetBufferArea then answer the game size; the pixels and the locked surface stay the
+    // buffer's own, and DetailPixels() is that buffer for code that writes pixels itself.
+    void SetLogicalArea(const cRZRect& area) { logicalArea_ = area; hasLogicalArea_ = true; area_ = area; }
+    // IDetailTarget: the context's detail, and the buffer's own pixels.
+    bool DetailScale(float& sx, float& sy) const override {
+        auto* detail = dynamic_cast<const IDetailTarget*>(context_);
+        sx = sy = 1.0f;
+        return detail && detail->DetailScale(sx, sy);
+    }
+    cIGZBuffer* DetailPixels() const override { return buffer_; }
+
 private:
     cIGZDrawContext* context_ = nullptr;   // +0x20
     cIGZBuffer* buffer_ = nullptr;         // +0x28
@@ -89,6 +101,8 @@ private:
     cGZBufferSurfaceDesc surface_{};       // +0x48
     bool hasKey_ = false;                  // +0x68
     bool suspendOnUnlock_ = false;         // +0x69
+    cRZRect logicalArea_{};                // native: SetLogicalArea
+    bool hasLogicalArea_ = false;
 };
 
 }  // namespace gz

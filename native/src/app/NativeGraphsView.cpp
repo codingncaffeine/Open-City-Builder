@@ -10,6 +10,7 @@
 #include "app/NativeMiniMap.h"
 #include "app/NativeUi.h"
 #include "gz/Buffer.h"
+#include "gz/DrawContextAsBuffer.h"
 #include "gz/GZFont.h"
 #include "gz/Graph.h"
 #include "gz/Win.h"
@@ -116,6 +117,16 @@ public:
         surface.pitch = buffer->GetColorSurfaceStride();
         surface.width = buffer->Width();
         surface.height = buffer->Height();
+        float sx, sy;
+        auto* detail = dynamic_cast<gz::IDetailTarget*>(buffer);
+        cIGZBuffer* pixels = detail ? detail->DetailPixels() : nullptr;
+        if (detail && pixels && detail->DetailScale(sx, sy)) {
+            // phase 9: the window's buffer holds more pixels than the game's; the line goes to the matching pixels
+            surface.width = pixels->Width();
+            surface.height = pixels->Height();
+            x0 = gz::DetailPixel(x0, sx); x1 = gz::DetailPixel(x1, sx);
+            y0 = gz::DetailPixel(y0, sy); y1 = gz::DetailPixel(y1, sy);
+        }
         surface.format = static_cast<std::uint32_t>(buffer->GetColorType().type);
         surface.bytesPerPixel = buffer->GetBytesPerPixel();
         DrawLineAntialiasedOnSurface(surface, x0, y0, x1, y1, static_cast<std::uint32_t>(color));

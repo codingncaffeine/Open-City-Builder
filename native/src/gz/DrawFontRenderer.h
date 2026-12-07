@@ -11,6 +11,7 @@
 #pragma once
 #include <cstdint>
 #include <unordered_map>
+#include <vector>
 
 #include "gz/Buffer.h"
 #include "gz/DrawContext.h"
@@ -23,6 +24,12 @@ public:
     virtual cIGZFontRenderer* CreateBufferFontRenderer() = 0;   // GZCOM() vslot 0x18 (clsid 0x08cda30b, iid 0xa8bc2a75): counted reference
     virtual cIGZBuffer* CreateBuffer() = 0;                     // GZCOM() vslot 0x18 (clsid 0xc470d325, iid 0x20732180): counted reference
     virtual void NativeColorToRGB(std::uint32_t native, std::uint8_t& r, std::uint8_t& g, std::uint8_t& b) = 0;   // RZ::GS() vslot 0x120
+    // Native (phase 9): `character` of `font` rasterized at `scale` times its size (cGZFont::RasterizeScaled); false when the
+    // font cannot (the glyph then keeps the original path).
+    virtual bool RasterizeScaled(cIGZFont* font, std::uint32_t character, float scale, cGZScaledGlyph& out) {
+        (void)font; (void)character; (void)scale; (void)out;
+        return false;
+    }
 };
 
 class cGZDrawFontRenderer : public cIGZFontRenderer {
@@ -51,7 +58,13 @@ public:
     // Copies the glyph into the atlas and records where; null when it does not fit and `flushIfFull` is false.
     const cCachedGlyphImgInfo* CreateCachedGlyphImg(cIGZFont* font, const sGlyphInfo& glyph, bool flushIfFull);   // 0x100658052
 
+    // Native (phase 9, every resolution): the frame is drawn at `x` x `y` pixels per game pixel. Glyphs then come from a
+    // second atlas rasterized at that size (cGZFont::RasterizeScaled) and are placed on the original layout's pen and
+    // baseline, so text stays sharp at a fractional UI scale; 1 x 1 (the default) is the original path only.
+    static void SetDetailScale(float x, float y);
+
     // --- inspection (tests) ---
+    cIGZBuffer* HiResAtlas() const { return hiAtlas_; }
     cIGZBuffer* Atlas() const { return atlas_; }
     std::uint32_t PenX() const { return penX_; }
     std::uint32_t PenY() const { return penY_; }
@@ -75,4 +88,33 @@ private:
     gz::cIGZDrawContext* context_ = nullptr;           // +0x468
     bool direct_ = false;                              // +0x470
     std::int32_t originX_ = 0, originY_ = 0;           // +0x474, +0x478
+
+    // Native: the larger glyphs (SetDetailScale). A glyph that cannot be drawn larger keeps the original path.
+    struct HiResGlyph {
+        std::int32_t x = 0, y = 0;                 // inside hiAtlas_ (a transparent texel border around it)
+        std::uint32_t width = 0, height = 0;
+        std::int32_t left = 0, top = 0, baseLeft = 0, baseTop = 0;
+        bool usable = false;
+    };
+    using HiResMap = std::unordered_map<std::uint32_t, HiResGlyph>;
+    bool DrawHiRes(cIGZFont* font, const sGlyphInfo& glyph);
+    // The direct path into a buffer drawn at a larger detail (cGZDrawContext::SetDetailScale): each glyph rasterized at that
+    // size on the original pen and baseline, or the original bitmap enlarged when the font cannot redraw it.
+    bool DrawCharsDetailed(cIGZFont* font, sGlyphInfo* glyphs, std::uint32_t count, eRenderingMode mode,
+                           const std::uint32_t* colors, const cRZRect* clip);
+    struct DetailedGlyph {
+        std::vector<std::uint8_t> coverage;
+        std::uint32_t width = 0, height = 0;
+        std::int32_t left = 0, top = 0, baseLeft = 0, baseTop = 0;
+        bool usable = false;
+    };
+    float directScaleX_ = 1.0f, directScaleY_ = 1.0f;   // the locked context's detail (1 = the original direct path)
+    cIGZBuffer* directPixels_ = nullptr;                 // the buffer's own pixels while directScale is not 1
+    float detailedFor_ = 0.0f;                           // the scale detailed_ was rasterized at
+    std::unordered_map<cIGZFont*, std::unordered_map<std::uint32_t, DetailedGlyph>> detailed_;
+    const HiResGlyph* HiResGlyphFor(cIGZFont* font, std::uint32_t character);
+    cIGZBuffer* hiAtlas_ = nullptr;
+    std::uint32_t hiPenX_ = 0, hiPenY_ = 0, hiRowHeight_ = 0;
+    bool hiFull_ = false;   // flushed at the next DrawBegin, never in the middle of a run of glyphs
+    std::unordered_map<cIGZFont*, HiResMap> hiMaps_;
 };

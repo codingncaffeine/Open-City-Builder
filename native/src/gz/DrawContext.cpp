@@ -1,12 +1,18 @@
 #include "gz/DrawContext.h"
 
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <unordered_map>
 #include <bit>
 #include <cmath>
 #include <cstdint>
 #include <utility>
 #include <vector>
 
+#include "gz/Buffer.h"
 #include "rz/SpanList.h"
 
 
@@ -30,6 +36,7 @@ cGZDrawContext::cGZDrawContext() = default;
 
 cGZDrawContext::~cGZDrawContext() {
     if (engine_) engine_->Shutdown();
+    if (filterPicture_) filterPicture_->Release();
 }
 
 bool cGZDrawContext::QueryInterface(std::uint32_t iid, void** out) {
@@ -64,12 +71,14 @@ void cGZDrawContext::ClipReset() { clip_ = canvas_; }
 // The new clip is the intersection with the (origin-translated) rectangle, or empty when they miss.
 void cGZDrawContext::Clip(const cRZRect& rect) {
     const int dx = static_cast<int>(originX_), dy = static_cast<int>(originY_);
-    const cRZRect moved{rect.left + dx, rect.top + dy, rect.right + dx, rect.bottom + dy};
+    cRZRect moved{rect.left + dx, rect.top + dy, rect.right + dx, rect.bottom + dy};
+    if (scaled_) moved = ToDevice(moved);
     clip_ = Overlaps(moved, clip_) ? Intersect(moved, clip_) : cRZRect{0, 0, 0, 0};
     RecomputeClipRect();
 }
 
-void cGZDrawContext::ClipAbsolute(const cRZRect& rect) {
+void cGZDrawContext::ClipAbsolute(const cRZRect& given) {
+    const cRZRect rect = scaled_ ? ToDevice(given) : given;
     clip_ = Overlaps(rect, clip_) ? Intersect(rect, clip_) : cRZRect{0, 0, 0, 0};
     engine_->SetClipRect(clip_);
 }
@@ -180,6 +189,15 @@ void cGZDrawContext::ClearBlt() {
 }
 
 void cGZDrawContext::SetBlt(cIGZUnknown* source, float x, float y, float sx, float sy) {
+    if (scaled_) {
+        // The blit's own scale times the detail scale; a product within rounding of 1 is exactly 1, so a buffer drawn at the
+        // same detail is copied texel for pixel rather than through the stretching blitter.
+        const auto snap = [](float v) { return std::fabs(v - 1.0f) < 1e-4f ? 1.0f : v; };
+        bltActive_ = engine_->SetBltSource(source, (x + originX_) * scaleX_, (y + originY_) * scaleY_, snap(sx * scaleX_),
+                                           snap(sy * scaleY_), bltClip_);
+        RecomputeClipRect();
+        return;
+    }
     bltActive_ = engine_->SetBltSource(source, x + originX_, y + originY_, sx, sy, bltClip_);
     RecomputeClipRect();
 }
@@ -223,6 +241,11 @@ void cGZDrawContext::Clear() {
 }
 
 void cGZDrawContext::Point(int x, int y) {
+    if (scaled_) {   // the game pixel's whole square
+        const float box[4] = {static_cast<float>(x), static_cast<float>(y), static_cast<float>(x + 1), static_cast<float>(y + 1)};
+        Draw(eDrawingOp::FillRect, box, 2);
+        return;
+    }
     const float point[2] = {static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f};
     Draw(eDrawingOp::Point, point, 1);
 }
@@ -255,6 +278,11 @@ void cGZDrawContext::Blt(IDrawTargetBuffer* source, const cRZRect& sourceRect, c
     const int dw = destRect.right - destRect.left, dh = destRect.bottom - destRect.top;
     if (sw == 0 || sourceRect.left > sourceRect.right || sh == 0 || sourceRect.top > sourceRect.bottom) return;
     if (dw == 0 || destRect.left > destRect.right || dh == 0 || destRect.top > destRect.bottom) return;
+    if (scaled_ && FilteredBlt(source, static_cast<float>(destRect.left - sourceRect.left), static_cast<float>(destRect.top - sourceRect.top),
+                               static_cast<float>(dw) / static_cast<float>(sw), static_cast<float>(dh) / static_cast<float>(sh), destRect)) {
+        ClearBltTiling();
+        return;
+    }
     SetBlt(source, static_cast<float>(destRect.left - sourceRect.left), static_cast<float>(destRect.top - sourceRect.top),
            static_cast<float>(dw) / static_cast<float>(sw), static_cast<float>(dh) / static_cast<float>(sh));
     ClearBltTiling();
@@ -264,6 +292,10 @@ void cGZDrawContext::Blt(IDrawTargetBuffer* source, const cRZRect& sourceRect, c
 
 void cGZDrawContext::BltTiled(IDrawTargetBuffer* source, const cRZRect& tile, const cRZRect& destRect, int dx, int dy) {
     if (!NonEmpty(tile) || !NonEmpty(destRect)) return;
+    if (scaled_) {
+        ScaledBltTiled(source, tile, destRect, dx, dy);
+        return;
+    }
     SetBlt(source, static_cast<float>(destRect.left + dx), static_cast<float>(destRect.top + dy), 1.0f, 1.0f);
     SetBltTiling(tile);
     Fill(destRect);
@@ -272,6 +304,28 @@ void cGZDrawContext::BltTiled(IDrawTargetBuffer* source, const cRZRect& tile, co
 }
 
 void cGZDrawContext::Draw(eDrawingOp op, const float* points, int count) {
+    if (scaled_) {
+        if (op == eDrawingOp::Line) {
+            ScaledLine(points, count);
+            return;
+        }
+        if (op == eDrawingOp::Point) {   // each point as its game pixel's square
+            std::vector<float> boxes(static_cast<std::size_t>(count) * 4);
+            for (int i = 0; i < count; ++i) {
+                const float x = std::floor(points[i * 2]), y = std::floor(points[i * 2 + 1]);
+                boxes[i * 4] = x; boxes[i * 4 + 1] = y; boxes[i * 4 + 2] = x + 1.0f; boxes[i * 4 + 3] = y + 1.0f;
+            }
+            Draw(eDrawingOp::FillRect, boxes.data(), count * 2);
+            return;
+        }
+        transformed_.resize(static_cast<std::size_t>(count) * 2);
+        for (int i = 0; i < count; ++i) {
+            transformed_[i * 2] = (points[i * 2] + originX_) * scaleX_;
+            transformed_[i * 2 + 1] = (points[i * 2 + 1] + originY_) * scaleY_;
+        }
+        DrawNoTransform(op, transformed_.data(), count);
+        return;
+    }
     transformed_.resize(static_cast<std::size_t>(count) * 2);
     for (int i = 0; i < count; ++i) {
         transformed_[i * 2] = points[i * 2] + originX_;
@@ -283,6 +337,64 @@ void cGZDrawContext::Draw(eDrawingOp op, const float* points, int count) {
 void cGZDrawContext::DrawNoTransform(eDrawingOp op, const float* points, int count) {
     std::swap(scratchA_, scratchB_);
     DirectDraw(op, points, count);
+}
+
+// ---- native: a target drawn at more pixels than the game's resolution (phase 9) -----------------------------------------
+void cGZDrawContext::SetDetailScale(float sx, float sy, const cRZRect& logicalArea) {
+    scaled_ = std::fabs(sx - 1.0f) > 1e-4f || std::fabs(sy - 1.0f) > 1e-4f;
+    scaleX_ = scaled_ ? sx : 1.0f;
+    scaleY_ = scaled_ ? sy : 1.0f;
+    logicalCanvas_ = logicalArea;
+}
+
+cRZRect cGZDrawContext::ToDevice(const cRZRect& r) const {
+    return {DetailEdge(r.left, scaleX_), DetailEdge(r.top, scaleY_), DetailEdge(r.right, scaleX_), DetailEdge(r.bottom, scaleY_)};
+}
+
+cRZRect cGZDrawContext::ToLogical(const cRZRect& r) const {
+    const auto back = [](int v, float s) { return static_cast<int>(std::lround(static_cast<double>(v) / s)); };
+    return {back(r.left, scaleX_), back(r.top, scaleY_), back(r.right, scaleX_), back(r.bottom, scaleY_)};
+}
+
+// The original draws a line one pixel wide in its own pixels (the diamond rule, or quads of the pixel thickness). At a
+// larger detail that would be a hairline, so the segment becomes the same quad the original's tesselation builds, laid out
+// in game pixels (the thickness and the half-pixel past each end included) and then scaled: the line covers exactly the game
+// pixels it covered before, at full detail.
+void cGZDrawContext::ScaledLine(const float* points, int count) {
+    std::vector<float> segment(4);
+    std::vector<float> quads;
+    for (int s = 0; s + 1 < count; s += 2) {
+        for (int k = 0; k < 4; ++k) segment[k] = points[s * 2 + k] + ((k & 1) ? originY_ : originX_);
+        scratchA_.clear();
+        TesselateLineAdd(segment.data());
+        for (std::size_t i = 0; i < scratchA_.size(); ++i) quads.push_back(scratchA_[i] * ((i & 1) ? scaleY_ : scaleX_));
+    }
+    if (!quads.empty()) DrawNoTransform(eDrawingOp::FillQuad, quads.data(), static_cast<int>(quads.size() / 2));
+}
+
+// A tiled blit at a larger detail: the software engine tiles only at scale 1, so every repeat of the tile is its own
+// (stretched) blit, placed where the original's tiling puts it and cut to the destination.
+void cGZDrawContext::ScaledBltTiled(IDrawTargetBuffer* source, const cRZRect& tile, const cRZRect& destRect, int dx, int dy) {
+    const int tw = tile.right - tile.left, th = tile.bottom - tile.top;
+    const int ox = destRect.left + dx, oy = destRect.top + dy;   // where the tile's corner repeats from
+    if (FilteredBlt(source, static_cast<float>(ox - tile.left), static_cast<float>(oy - tile.top), 1.0f, 1.0f, destRect, &tile)) {
+        ClearBltTiling();
+        return;
+    }
+    const auto floorDiv = [](int a, int b) { return a >= 0 ? a / b : -((-a + b - 1) / b); };
+    const int firstX = ox + floorDiv(destRect.left - ox, tw) * tw;
+    const int firstY = oy + floorDiv(destRect.top - oy, th) * th;
+    for (int y = firstY; y < destRect.bottom; y += th) {
+        for (int x = firstX; x < destRect.right; x += tw) {
+            const cRZRect cell{std::max(x, destRect.left), std::max(y, destRect.top), std::min(x + tw, destRect.right),
+                               std::min(y + th, destRect.bottom)};
+            if (!NonEmpty(cell)) continue;
+            SetBlt(source, static_cast<float>(x - tile.left), static_cast<float>(y - tile.top), 1.0f, 1.0f);
+            ClearBltTiling();
+            Fill(cell);
+        }
+    }
+    ClearBlt();
 }
 
 void cGZDrawContext::DirectDraw(eDrawingOp op, const float* points, int count) {   // the switch of DrawNoTransform, 0x0045f998
@@ -894,6 +1006,336 @@ void cGZDrawContext::RasterizeFillPolygon(const float* p, int count) {   // 0x00
     spans_.clear();
     AddPolygonSpans(p, count);
     FlushSpans();
+}
+
+}  // namespace gz
+
+namespace gz {
+
+namespace {
+// One source texel as straight ARGB (the formats a window picture comes in); false for a format this does not read.
+bool ReadTexel(int type, const std::uint8_t* row, int x, std::uint32_t& argb) {
+    const auto five = [](std::uint32_t v) { return (v << 3) | (v >> 2); };
+    const auto six = [](std::uint32_t v) { return (v << 2) | (v >> 4); };
+    std::uint32_t p;
+    switch (type) {
+        case kBufferColorXRGB1555:
+            p = reinterpret_cast<const std::uint16_t*>(row)[x];
+            argb = 0xff000000u | five(p >> 10 & 31) << 16 | five(p >> 5 & 31) << 8 | five(p & 31);
+            return true;
+        case kBufferColorARGB1555:
+            p = reinterpret_cast<const std::uint16_t*>(row)[x];
+            argb = (p & 0x8000 ? 0xff000000u : 0u) | five(p >> 10 & 31) << 16 | five(p >> 5 & 31) << 8 | five(p & 31);
+            return true;
+        case kBufferColorRGB565:
+            p = reinterpret_cast<const std::uint16_t*>(row)[x];
+            argb = 0xff000000u | five(p >> 11 & 31) << 16 | six(p >> 5 & 63) << 8 | five(p & 31);
+            return true;
+        case kBufferColorARGB4444:
+            p = reinterpret_cast<const std::uint16_t*>(row)[x];
+            argb = (p >> 12 & 15) * 0x11000000u | (p >> 8 & 15) * 0x110000u | (p >> 4 & 15) * 0x1100u | (p & 15) * 0x11u;
+            return true;
+        case kBufferColorXRGB8888:
+            argb = reinterpret_cast<const std::uint32_t*>(row)[x] | 0xff000000u;
+            return true;
+        case kBufferColorARGB8888:
+            argb = reinterpret_cast<const std::uint32_t*>(row)[x];
+            return true;
+        default:
+            return false;
+    }
+}
+// The colour-key mask the software engine compares with, per format (DrawPreclippedSpanList).
+std::uint32_t KeyMask(int type) {
+    switch (type) {
+        case kBufferColorARGB4444: return 0xfff;
+        case kBufferColorXRGB1555: case kBufferColorARGB1555: return 0x7fff;
+        case kBufferColorRGB565: return 0xffff;
+        default: return 0xffffff;
+    }
+}
+bool NearWhole(float v) { return std::fabs(v - std::round(v)) < 1e-3f; }
+}  // namespace
+
+// Resampled pictures, kept while their source is unchanged: most windows repaint the same pictures every frame. Keyed by
+// the source, its change counter and everything that decides the result; a buffer that changes size, shuts down or goes away
+// drops its pictures (g_pictureHooks.gone, called by cGZBuffer). Least recently used pictures go past the budget.
+namespace {
+struct FilterCache {
+    struct Entry {
+        cIGZBuffer* picture = nullptr;
+        std::uint64_t used = 0;
+        std::size_t bytes = 0;
+        const void* source = nullptr;
+    };
+    std::unordered_map<std::string, Entry> entries;
+    std::unordered_map<const void*, std::vector<std::string>> bySource;
+    std::uint64_t clock = 0;
+    std::size_t bytes = 0;
+    bool busy = false;   // releasing a picture calls the gone hook again
+    static constexpr std::size_t kBudget = std::size_t(64) << 20;
+
+    void Drop(const std::string& key) {
+        auto it = entries.find(key);
+        if (it == entries.end()) return;
+        Entry entry = it->second;
+        entries.erase(it);
+        bytes -= entry.bytes;
+        auto& list = bySource[entry.source];
+        list.erase(std::remove(list.begin(), list.end(), key), list.end());
+        if (list.empty()) bySource.erase(entry.source);
+        const bool was = busy;
+        busy = true;
+        entry.picture->Release();
+        busy = was;
+    }
+    void Forget(const void* source) {
+        if (busy) return;
+        auto it = bySource.find(source);
+        if (it == bySource.end()) return;
+        const std::vector<std::string> keys = it->second;
+        for (const std::string& key : keys) Drop(key);
+    }
+    void Trim() {
+        while (bytes > kBudget && !entries.empty()) {
+            auto oldest = entries.begin();
+            for (auto it = entries.begin(); it != entries.end(); ++it)
+                if (it->second.used < oldest->second.used) oldest = it;
+            const std::string key = oldest->first;
+            Drop(key);
+        }
+    }
+};
+FilterCache& Cache() {
+    static FilterCache* cache = [] {
+        g_pictureHooks.gone = [](const void* buffer) { Cache().Forget(buffer); };
+        return new FilterCache;   // never destroyed: buffers still go away during the program's exit
+    }();
+    return *cache;
+}
+}  // namespace
+
+bool cGZDrawContext::FilteredBlt(IDrawTargetBuffer* sourceTarget, float x, float y, float sx, float sy, const cRZRect& destRect,
+                                 const cRZRect* tile) {
+    const float dsx = sx * scaleX_, dsy = sy * scaleY_;
+    if (NearWhole(dsx) && NearWhole(dsy)) return false;
+    static const bool off = [] { const char* v = std::getenv("SC4_UIFILTER"); return v && v[0] == '0'; }();   // debugging: nearest only
+    if (off) return false;
+    void* queried = nullptr;
+    if (!sourceTarget || !sourceTarget->QueryInterface(kGZIID_cIGZBuffer, &queried)) return false;
+    auto* source = static_cast<cIGZBuffer*>(queried);
+    const int type = source->GetColorType().type;
+    if (type < kBufferColorXRGB1555 || type > kBufferColorARGB8888 || !g_pictureHooks.make) {
+        source->Release();
+        return false;
+    }
+    // What the blit shows, in the target's pixels and in source texels (the original's mapping: logical position X shows
+    // source (X - x) / sx, origin included). The picture covers all of it; the clip applies when it is drawn.
+    const cRZRect moved{destRect.left + static_cast<int>(originX_), destRect.top + static_cast<int>(originY_),
+                        destRect.right + static_cast<int>(originX_), destRect.bottom + static_cast<int>(originY_)};
+    cRZRect device = ToDevice(moved);
+    cRZRect area;
+    source->GetBufferArea(area);
+    const float ox = x + originX_, oy = y + originY_;
+    if (!tile) {
+        // Only where the source exists, as the original's blit clips to it (SetBltSource: its corners, rounded half down).
+        const auto corner = [](float v) { return static_cast<int>(std::ceil(v - 0.5f)); };
+        const cRZRect extent{corner((ox + static_cast<float>(area.left) * sx) * scaleX_), corner((oy + static_cast<float>(area.top) * sy) * scaleY_),
+                             corner((ox + static_cast<float>(area.right) * sx) * scaleX_), corner((oy + static_cast<float>(area.bottom) * sy) * scaleY_)};
+        device = Overlaps(device, extent) ? Intersect(device, extent) : cRZRect{0, 0, 0, 0};
+    }
+    cRZRect texels{static_cast<int>(std::floor((static_cast<float>(moved.left) - ox) / sx)),
+                   static_cast<int>(std::floor((static_cast<float>(moved.top) - oy) / sy)),
+                   static_cast<int>(std::ceil((static_cast<float>(moved.right) - ox) / sx)),
+                   static_cast<int>(std::ceil((static_cast<float>(moved.bottom) - oy) / sy))};
+    texels = Overlaps(texels, area) ? Intersect(texels, area) : cRZRect{0, 0, 0, 0};
+    if (tile) texels = Overlaps(*tile, area) ? Intersect(*tile, area) : cRZRect{0, 0, 0, 0};
+    if (!NonEmpty(device) || !NonEmpty(texels) || !Overlaps(device, clip_)) {
+        source->Release();
+        return true;   // nothing of it is visible
+    }
+    std::uint32_t key = 0;
+    const bool keyed = source->GetTransparentColor(key);
+    // A target keyed on a colour (a window buffer with a transparent background: magenta is left out when the buffer is shown)
+    // must get that colour exactly where the source has it, never a blend of it.
+    std::uint32_t targetKey = 0;
+    bool targetKeyed = false;
+    if (void* t = nullptr; target_ && target_->QueryInterface(kGZIID_cIGZBuffer, &t)) {
+        auto* targetBuffer = static_cast<cIGZBuffer*>(t);
+        std::uint32_t native = 0;
+        if (targetBuffer->GetTransparentColor(native)) {
+            const int targetType = targetBuffer->GetColorType().type;
+            std::uint32_t argb = 0;
+            const std::uint8_t* bytes = reinterpret_cast<const std::uint8_t*>(&native);
+            targetKeyed = ReadTexel(targetType, bytes, 0, argb);
+            targetKey = argb & 0xffffffu;
+        }
+        targetBuffer->Release();
+    }
+    if (static const bool trace = std::getenv("SC4_UIFILTERDEBUG") != nullptr; trace)
+        std::printf("uifilter: src %p %ux%u type %d key %d texels %d,%d-%d,%d scale %.3f,%.3f dev %d,%d-%d,%d target %p canvas %d,%d blend %d mod %d\n",
+                    static_cast<void*>(source), source->Width(), source->Height(), type, keyed ? 1 : 0, texels.left, texels.top, texels.right,
+                    texels.bottom, dsx, dsy, device.left, device.top, device.right, device.bottom, static_cast<void*>(target_),
+                    canvas_.right, canvas_.bottom, alphaBlend_, bltModulate_ ? 1 : 0);
+    constexpr std::uint32_t kKey = 0x00fe01fdu;   // the picture's own key for what the source keyed out
+    const int w = device.right - device.left, h = device.bottom - device.top;
+
+    // the cache (only plain buffers: their change counter tracks every write)
+    cIGZBuffer* plain = g_pictureHooks.plain && g_pictureHooks.plain(source) ? source : nullptr;
+    std::string cacheKey;
+    cIGZBuffer* picture = nullptr;
+    if (plain) {
+        struct Key {
+            const void* source; std::uint32_t counter; int type; int texels[4]; int device[4]; float floats[6];
+            std::uint32_t key, targetKey; std::uint8_t keyed, targetKeyed, tiled;
+        } k;
+        std::memset(&k, 0, sizeof k);
+        k.source = plain; k.counter = plain->GetChangeCounter(); k.type = type;
+        k.texels[0] = texels.left; k.texels[1] = texels.top; k.texels[2] = texels.right; k.texels[3] = texels.bottom;
+        k.device[0] = device.left; k.device[1] = device.top; k.device[2] = device.right; k.device[3] = device.bottom;
+        k.floats[0] = sx; k.floats[1] = sy; k.floats[2] = scaleX_; k.floats[3] = scaleY_; k.floats[4] = ox; k.floats[5] = oy;
+        k.key = keyed ? key : 0; k.targetKey = targetKeyed ? targetKey : 0;
+        k.keyed = keyed; k.targetKeyed = targetKeyed; k.tiled = tile != nullptr;
+        cacheKey.assign(reinterpret_cast<const char*>(&k), sizeof k);
+        FilterCache& cache = Cache();
+        auto found = cache.entries.find(cacheKey);
+        if (found != cache.entries.end()) {
+            found->second.used = ++cache.clock;
+            picture = found->second.picture;
+        }
+    }
+    if (!picture) {
+        if (!source->Lock(static_cast<cIGZBuffer::eLockFlags>(0x800))) {
+            source->Release();
+            return false;
+        }
+        if (plain) {
+            picture = g_pictureHooks.make(w, h);
+        } else {
+            if (!filterPicture_ || w > filterW_ || h > filterH_) {
+                if (filterPicture_) filterPicture_->Release();
+                filterW_ = std::max(w, filterW_);
+                filterH_ = std::max(h, filterH_);
+                filterPicture_ = g_pictureHooks.make(filterW_, filterH_);
+            }
+            picture = static_cast<cIGZBuffer*>(filterPicture_);
+        }
+        if (!picture) {
+            source->Unlock(static_cast<cIGZBuffer::eLockFlags>(0x800));
+            source->Release();
+            return false;
+        }
+        if (keyed) picture->SetTransparency(kKey);
+        else picture->RemoveTransparency();
+        Resample(source, type, keyed, key, targetKeyed, targetKey, texels, tile != nullptr, device, ox, oy, sx, sy, kKey, picture);
+        source->Unlock(static_cast<cIGZBuffer::eLockFlags>(0x800));
+        if (plain) {
+            FilterCache& cache = Cache();
+            FilterCache::Entry entry;
+            entry.picture = picture;
+            entry.used = ++cache.clock;
+            entry.bytes = static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 4;
+            entry.source = plain;
+            cache.entries.emplace(cacheKey, entry);
+            cache.bySource[plain].push_back(cacheKey);
+            cache.bytes += entry.bytes;
+        }
+    }
+    source->Release();
+
+    // The picture is copied the way the original copies its source (alpha blend, modulation and colour as set), inside the clip.
+    bltActive_ = engine_->SetBltSource(picture, static_cast<float>(device.left), static_cast<float>(device.top),
+                                       1.0f, 1.0f, bltClip_);
+    RecomputeClipRect();
+    const float box[4] = {static_cast<float>(device.left), static_cast<float>(device.top), static_cast<float>(device.right),
+                          static_cast<float>(device.bottom)};
+    DrawNoTransform(eDrawingOp::FillRect, box, 2);
+    ClearBlt();
+    if (plain) Cache().Trim();   // after the draw: the picture just used is the newest, never the one dropped
+    return true;
+}
+
+// Bilinear resampling of `texels` of the source into `picture` (device.right - device.left by device.bottom - device.top), in
+// proportion to alpha. Fully transparent, keyed and target-key texels are not blended: where they outweigh the visible ones
+// the pixel is that kind (an edge stays where the original's nearest blit puts it), otherwise it is the visible texels' blend.
+void cGZDrawContext::Resample(cIGZBuffer* source, int type, bool keyed, std::uint32_t key, bool targetKeyed, std::uint32_t targetKey,
+                              const cRZRect& texels, bool tiled, const cRZRect& device, float ox, float oy, float sx, float sy,
+                              std::uint32_t pictureKey, cIGZBuffer* picture) {
+    const std::uint32_t keyMask = KeyMask(type);
+    const auto* bits = static_cast<const std::uint8_t*>(source->GetColorSurfaceBits());
+    const std::uint32_t stride = source->GetColorSurfaceStride();
+    const int bpp = static_cast<int>(source->GetBytesPerPixel());
+    auto* out = static_cast<std::uint8_t*>(picture->GetColorSurfaceBits());
+    const std::uint32_t outStride = picture->GetColorSurfaceStride();
+    const int w = device.right - device.left, h = device.bottom - device.top;
+    const int tileW = texels.right - texels.left, tileH = texels.bottom - texels.top;
+    // weight: 1 a colour, 0 keyed out by the source, -1 the target's key colour, -2 fully transparent (a = its RGB)
+    const auto texel = [&](int tx, int ty, float& a, float& r, float& g, float& b, float& weight) {
+        if (tiled) {   // the pattern repeats: wrap inside it
+            tx = texels.left + ((tx - texels.left) % tileW + tileW) % tileW;
+            ty = texels.top + ((ty - texels.top) % tileH + tileH) % tileH;
+        } else {
+            tx = std::clamp(tx, texels.left, texels.right - 1);
+            ty = std::clamp(ty, texels.top, texels.bottom - 1);
+        }
+        const std::uint8_t* row = bits + static_cast<std::size_t>(ty) * stride;
+        std::uint32_t argb = 0;
+        ReadTexel(type, row, tx, argb);
+        std::uint32_t raw = 0;
+        std::memcpy(&raw, row + static_cast<std::size_t>(tx) * static_cast<std::size_t>(bpp), static_cast<std::size_t>(std::min(bpp, 4)));
+        if (keyed && ((raw ^ key) & keyMask) == 0) { weight = 0.0f; return; }
+        if (targetKeyed && (argb & 0xffffffu) == targetKey) { weight = -1.0f; return; }
+        if ((argb >> 24) == 0) { weight = -2.0f; a = static_cast<float>(argb & 0xffffffu); return; }
+        weight = 1.0f;
+        a = static_cast<float>(argb >> 24);
+        const float premultiply = a / 255.0f;
+        r = static_cast<float>(argb >> 16 & 0xff) * premultiply;
+        g = static_cast<float>(argb >> 8 & 0xff) * premultiply;
+        b = static_cast<float>(argb & 0xff) * premultiply;
+    };
+    for (int row = 0; row < h; ++row) {
+        const float v = ((static_cast<float>(device.top + row) + 0.5f) / scaleY_ - oy) / sy - 0.5f;
+        const int ty = static_cast<int>(std::floor(v));
+        const float fy = v - static_cast<float>(ty);
+        auto* line = reinterpret_cast<std::uint32_t*>(out + static_cast<std::size_t>(row) * outStride);
+        for (int col = 0; col < w; ++col) {
+            const float u = ((static_cast<float>(device.left + col) + 0.5f) / scaleX_ - ox) / sx - 0.5f;
+            const int tx = static_cast<int>(std::floor(u));
+            const float fx = u - static_cast<float>(tx);
+            float sa = 0, sr = 0, sg = 0, sb = 0, covered = 0, sourceKeyed = 0, targetKeyColour = 0, clear = 0, clearBest = -1.0f;
+            std::uint32_t clearTexel = 0;
+            const float weights[4] = {(1 - fx) * (1 - fy), fx * (1 - fy), (1 - fx) * fy, fx * fy};
+            for (int k = 0; k < 4; ++k) {
+                if (weights[k] <= 0.0f) continue;
+                float a = 0, r = 0, g = 0, b = 0, inside = 0;
+                texel(tx + (k & 1), ty + (k >> 1), a, r, g, b, inside);
+                if (inside == -2.0f) {
+                    clear += weights[k];
+                    if (weights[k] > clearBest) { clearBest = weights[k]; clearTexel = static_cast<std::uint32_t>(a); }
+                    continue;
+                }
+                if (inside < 0.0f) { targetKeyColour += weights[k]; continue; }
+                if (inside == 0.0f) { sourceKeyed += weights[k]; continue; }
+                sa += a * weights[k]; sr += r * weights[k]; sg += g * weights[k]; sb += b * weights[k]; covered += weights[k];
+            }
+            std::uint32_t pixel;
+            if (covered < 0.5f && clear > 0.0f && clear >= sourceKeyed && clear >= targetKeyColour) {
+                pixel = clearTexel;
+            } else if (covered < 0.5f && targetKeyColour > 0.0f && targetKeyColour >= sourceKeyed) {
+                pixel = 0xff000000u | targetKey;
+            } else if (covered < 0.5f && sourceKeyed > 0.0f) {
+                pixel = pictureKey;
+            } else {
+                const float alpha = covered > 0.0f ? sa / covered : 0.0f;
+                const float unpremultiply = alpha > 0.0f ? 255.0f / (alpha * covered) : 0.0f;
+                const auto channel = [](float c) { return static_cast<std::uint32_t>(std::clamp(c + 0.5f, 0.0f, 255.0f)); };
+                pixel = channel(alpha) << 24 | channel(sr * unpremultiply) << 16 | channel(sg * unpremultiply) << 8 | channel(sb * unpremultiply);
+                if (keyed && (pixel & 0xffffff) == pictureKey) pixel ^= 1;   // a real colour that happens to equal a key
+                if (targetKeyed && (pixel & 0xffffff) == targetKey) pixel ^= 1;
+            }
+            line[col] = pixel;
+        }
+    }
 }
 
 }  // namespace gz

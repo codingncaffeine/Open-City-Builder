@@ -88,9 +88,16 @@ public:
     // The colour windows with a transparent private buffer key out (RZ::WCM() vslot 0xf8 for id 0x08963f6c);
     // false when the window class manager is missing.
     virtual bool GetPrivateBufferKeyColor(std::uint32_t& nativeColor) { (void)nativeColor; return false; }
+    // Native (phase 9, every resolution): true when `buffer` holds more pixels than its game-size bounds (a private buffer
+    // drawn at the frame's resolution), with the pixels per game pixel; false for a 1:1 buffer.
+    virtual bool BufferDetailScale(IWinBuffer* buffer, float& sx, float& sy) { (void)buffer; (void)sx; (void)sy; return false; }
 };
 IWinGraphics* WinGraphics();
 void SetWinGraphics(IWinGraphics* graphics);
+// Native (phase 9): the buffer's detail scale through the graphics system (1 x 1 and false without one), and a game
+// rectangle of the buffer in its own pixels.
+bool WinBufferDetailScale(IWinBuffer* buffer, float& sx, float& sy);
+cRZRect WinBufferPixelRect(IWinBuffer* buffer, const cRZRect& rect);
 // Millisecond clock the fade effect uses (clock() * 1000 / CLOCKS_PER_SEC in the original).
 using WinClockFn = std::uint32_t (*)();
 void SetWinClock(WinClockFn fn);

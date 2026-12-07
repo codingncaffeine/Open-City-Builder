@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <vector>
 
 #include "gz/DrawContextRenderToBuffer.h"
@@ -66,8 +67,16 @@ std::vector<Buffer*> g_buffers;
 
 const std::vector<Buffer*>& Buffer::All() { return g_buffers; }
 
-Buffer::Buffer(int width, int height, bool onScreen) : onScreen_(onScreen) {
+Buffer::Buffer(int width, int height, bool onScreen, float detailX, float detailY) : onScreen_(onScreen) {
     g_buffers.push_back(this);
+    detailed_ = !onScreen && (std::fabs(detailX - 1.0f) > 1e-4f || std::fabs(detailY - 1.0f) > 1e-4f);
+    if (detailed_) {
+        detailX_ = detailX;
+        detailY_ = detailY;
+        logical_ = {0, 0, width, height};
+        width = std::max(1, gz::DetailEdge(float(width), detailX));
+        height = std::max(1, gz::DetailEdge(float(height), detailY));
+    }
     buffer_ = new cGZBuffer();
     buffer_->AddRef();   // this object's own reference (the draw-context wrappers hold theirs)
     if (onScreen) g_screenTarget = buffer_;
@@ -81,6 +90,25 @@ Buffer::Buffer(int width, int height, bool onScreen) : onScreen_(onScreen) {
     asBuffer_ = new gz::cGZDrawContextAsBuffer();
     asBuffer_->AddRef();
     asBuffer_->Init(context_, buffer_);
+    if (detailed_) {
+        context_->SetDetailScale(detailX_, detailY_, logical_);
+        asBuffer_->SetLogicalArea(logical_);
+    }
+}
+
+cRZRect Buffer::ToPixels(const cRZRect& r) const {
+    if (!detailed_) return r;
+    return {gz::DetailEdge(float(r.left), detailX_), gz::DetailEdge(float(r.top), detailY_), gz::DetailEdge(float(r.right), detailX_),
+            gz::DetailEdge(float(r.bottom), detailY_)};
+}
+
+// A game pixel is tested at the buffer pixel under its centre.
+bool Buffer::IsPixelTransparent(int x, int y) {
+    if (detailed_) {
+        x = int(std::floor((float(x) + 0.5f) * detailX_));
+        y = int(std::floor((float(y) + 0.5f) * detailY_));
+    }
+    return buffer_->IsPixelTransparent(std::uint32_t(x), std::uint32_t(y));
 }
 
 Buffer::~Buffer() {
@@ -92,12 +120,36 @@ Buffer::~Buffer() {
 
 // On the screen a fill is a context operation (it reaches the driver); in a private buffer it writes pixels.
 bool Buffer::Fill(std::uint32_t color, const cRZRect& rect) {
-    return onScreen_ ? asBuffer_->Fill(color, rect, nullptr) : buffer_->Fill(color, rect, nullptr);
+    return onScreen_ ? asBuffer_->Fill(color, rect, nullptr) : buffer_->Fill(color, ToPixels(rect), nullptr);
 }
 
+// A plain copy (the source's colour key honoured). With detail on either side both rectangles go to pixels; when the
+// sizes then differ (a game-size picture into a detailed buffer) the context stretches it the way it draws every picture.
 bool Buffer::Blt(IWinBuffer* source, const cRZRect& sourceRect, const cRZRect& destRect) {
-    cGZBuffer* from = static_cast<Buffer*>(source)->buffer_;
-    return onScreen_ ? asBuffer_->Blt(from, sourceRect, destRect, nullptr) : buffer_->Blt(from, sourceRect, destRect, nullptr);
+    auto* src = static_cast<Buffer*>(source);
+    cGZBuffer* from = src->buffer_;
+    if (onScreen_) return asBuffer_->Blt(from, src->ToPixels(sourceRect), destRect, nullptr);
+    if (!detailed_ && !src->detailed_) return buffer_->Blt(from, sourceRect, destRect, nullptr);
+    const cRZRect fromPixels = src->ToPixels(sourceRect);
+    const cRZRect sized{destRect.left, destRect.top, destRect.left + (sourceRect.right - sourceRect.left),
+                        destRect.top + (sourceRect.bottom - sourceRect.top)};   // cGZBuffer::Blt copies the source's size
+    const cRZRect toPixels = ToPixels(sized);
+    if (toPixels.right - toPixels.left == fromPixels.right - fromPixels.left &&
+        toPixels.bottom - toPixels.top == fromPixels.bottom - fromPixels.top)
+        return buffer_->Blt(from, fromPixels, toPixels, nullptr);
+    gz::cIGZDrawContext* ctx = asBuffer_->LockContext();   // resumes the context when it was suspended
+    ctx->PushTransform();
+    ctx->OffsetAbsolute(cRZPoint{0, 0});
+    ctx->ClipReset();
+    ctx->PushState();
+    ctx->ResetToDefaultState();
+    ctx->SetColor(0xffffffffu);
+    ctx->Blt(from, fromPixels, sized);
+    ctx->PopState();
+    ctx->PopTransform();
+    ctx->Flush();
+    asBuffer_->UnlockContext();
+    return true;
 }
 
 Graphics::Graphics(gd::cIGZGDriver* driver, int width, int height) : driver_(driver), services_(driver) {
@@ -107,6 +159,24 @@ Graphics::Graphics(gd::cIGZGDriver* driver, int width, int height) : driver_(dri
     primary_.reset(new Buffer(width, height, true));   // the screen: its context gets the hardware engine
 }
 Graphics::~Graphics() = default;
+
+void Graphics::SetDetailScale(float sx, float sy) {
+    const char* off = std::getenv("SC4_UIDETAIL");
+    if (off && off[0] == '0') sx = sy = 1.0f;
+    detailX_ = sx > 0.0f ? sx : 1.0f;
+    detailY_ = sy > 0.0f ? sy : 1.0f;
+}
+
+bool Graphics::BufferDetailScale(IWinBuffer* buffer, float& sx, float& sy) {
+    for (Buffer* b : g_buffers) {
+        if (b != buffer) continue;
+        if (!b->Detailed()) return false;
+        sx = b->DetailX();
+        sy = b->DetailY();
+        return true;
+    }
+    return false;
+}
 
 gz::cIGZDrawEngine* Graphics::CreateEngine(gz::IDrawTargetBuffer* target) {
     if (target == g_screenTarget) {

@@ -1,6 +1,8 @@
 #include "gz/Win.h"
 
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
 #include <vector>
 
 #include "gz/Buffer.h"
@@ -12,6 +14,18 @@ static IWinGraphics* g_graphics = nullptr;
 static WinClockFn g_clock = nullptr;
 IWinGraphics* WinGraphics() { return g_graphics; }
 void SetWinGraphics(IWinGraphics* graphics) { g_graphics = graphics; }
+
+bool WinBufferDetailScale(IWinBuffer* buffer, float& sx, float& sy) {
+    sx = sy = 1.0f;
+    return buffer && g_graphics && g_graphics->BufferDetailScale(buffer, sx, sy);
+}
+
+cRZRect WinBufferPixelRect(IWinBuffer* buffer, const cRZRect& rect) {
+    float sx, sy;
+    if (!WinBufferDetailScale(buffer, sx, sy)) return rect;
+    return {gz::DetailEdge(static_cast<float>(rect.left), sx), gz::DetailEdge(static_cast<float>(rect.top), sy),
+            gz::DetailEdge(static_cast<float>(rect.right), sx), gz::DetailEdge(static_cast<float>(rect.bottom), sy)};
+}
 void SetWinClock(WinClockFn fn) { g_clock = fn; }
 
 namespace {
@@ -1195,7 +1209,30 @@ bool cGZWin::PlotPresent() {
             else
                 ctx->SetColor(b | (std::uint32_t(g) << 8) | (std::uint32_t(r) << 16) | (std::uint32_t(a) << 24));
         }
-        ctx->Blt(privateBuffer_->AsDrawSource(), drawArea_, dest);
+        float sx, sy;
+        const bool sameSize = dest.right - dest.left == drawArea_.right - drawArea_.left &&
+                              dest.bottom - dest.top == drawArea_.bottom - drawArea_.top;
+        if (WinBufferDetailScale(privateBuffer_, sx, sy) && sameSize) {
+            // Native (phase 9): the buffer holds the frame's pixels. Its corner goes on a whole frame pixel and it is drawn
+            // texel for pixel (scale 1 / detail), so nothing is resampled on the way to the screen.
+            const cRZRect from = WinBufferPixelRect(privateBuffer_, drawArea_);
+            const float x0 = static_cast<float>(gz::DetailEdge(static_cast<float>(dest.left), sx)) / sx;
+            const float y0 = static_cast<float>(gz::DetailEdge(static_cast<float>(dest.top), sy)) / sy;
+            const float box[4] = {x0, y0, x0 + static_cast<float>(from.right - from.left) / sx,
+                                  y0 + static_cast<float>(from.bottom - from.top) / sy};
+            ctx->SetBlt(privateBuffer_->AsDrawSource(), x0 - static_cast<float>(from.left) / sx,
+                        y0 - static_cast<float>(from.top) / sy, 1.0f / sx, 1.0f / sy);
+            ctx->ClearBltTiling();
+            ctx->Draw(gz::eDrawingOp::FillRect, box, 2);
+            ctx->ClearBlt();
+            if (static const bool trace = std::getenv("SC4_PRESENTDEBUG") != nullptr; trace)
+                std::printf("present: buf %p win %08x %p px %d,%d-%d,%d at %d,%d flags %08x target %s\n", static_cast<void*>(privateBuffer_), GetID(), static_cast<void*>(this),
+                            from.left, from.top, from.right, from.bottom, gz::DetailEdge(static_cast<float>(dest.left), sx),
+                            gz::DetailEdge(static_cast<float>(dest.top), sy), flags_,
+                            target == (WinGraphics() ? WinGraphics()->PrimaryBuffer() : nullptr) ? "screen" : "parent");
+        } else {
+            ctx->Blt(privateBuffer_->AsDrawSource(), WinBufferPixelRect(privateBuffer_, drawArea_), dest);
+        }
         ctx->PopState();
         drawTarget->UnlockContext();
     } else if (target->Lock(kLockPresent)) {

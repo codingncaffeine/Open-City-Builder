@@ -44,13 +44,15 @@ private:
 // a private buffer's context draws into its pixels.
 class Buffer final : public IWinBuffer {
 public:
-    Buffer(int width, int height, bool onScreen);
+    // `detailX` / `detailY` (phase 9, private buffers only): pixels per game pixel. The buffer is that much larger and its
+    // context draws game coordinates at that detail; GetBounds stays the game-size rectangle every caller works with.
+    Buffer(int width, int height, bool onScreen, float detailX = 1.0f, float detailY = 1.0f);
     ~Buffer();
     bool QueryInterface(std::uint32_t, void**) override { return false; }
     std::uint32_t AddRef() override { return ++refs_; }
     std::uint32_t Release() override { return --refs_; }
 
-    const cRZRect* GetBounds() const override { return buffer_->GetBufferArea(); }
+    const cRZRect* GetBounds() const override { return detailed_ ? &logical_ : buffer_->GetBufferArea(); }
     std::uint32_t MakeNativeColor(std::uint8_t r, std::uint8_t g, std::uint8_t b) override { return buffer_->ConvertRGBValueToNative(r, g, b); }
     void NativeToRGB(std::uint32_t native, std::uint8_t& r, std::uint8_t& g, std::uint8_t& b) override { buffer_->ConvertNativeValueToRGB(native, r, g, b); }
     void* GetDrawContext() override { return asBuffer_->GetDrawContext(); }
@@ -61,7 +63,7 @@ public:
     bool Fill(std::uint32_t color, const cRZRect& rect) override;
     void SetTransparency(std::uint32_t color) override { buffer_->SetTransparency(color); }
     bool GetTransparency() override { return buffer_->GetTransparency(); }
-    bool IsPixelTransparent(int x, int y) override { return buffer_->IsPixelTransparent(std::uint32_t(x), std::uint32_t(y)); }
+    bool IsPixelTransparent(int x, int y) override;
     bool GetTransparentColor(std::uint32_t& color) override { return buffer_->GetTransparentColor(color); }
     void RemoveTransparency() override { buffer_->RemoveTransparency(); }
     gz::IDrawTargetBuffer* AsDrawSource() override { return buffer_; }
@@ -72,12 +74,20 @@ public:
     cIGZBuffer* AsGZBuffer() override { return asBuffer_; }
     cGZBuffer* Pixels() { return buffer_; }
     bool OnScreen() const { return onScreen_; }
+    // The detail scale (1 x 1 for the screen and for a buffer made without one) and a game rectangle in this buffer's pixels.
+    bool Detailed() const { return detailed_; }
+    float DetailX() const { return detailX_; }
+    float DetailY() const { return detailY_; }
+    cRZRect ToPixels(const cRZRect& r) const;
     // every live buffer (debug dumps of private buffers)
     static const std::vector<Buffer*>& All();
 
 private:
     int refs_ = 1;
     bool onScreen_;
+    bool detailed_ = false;
+    float detailX_ = 1.0f, detailY_ = 1.0f;
+    cRZRect logical_{};
     cGZBuffer* buffer_ = nullptr;
     gz::cGZDrawContext* context_ = nullptr;
     gz::cGZDrawContextAsBuffer* asBuffer_ = nullptr;
@@ -96,7 +106,13 @@ public:
     IWinBuffer* PrimaryBuffer() override { return primary_.get(); }
     bool DrawSystemActive() override { return true; }
     // An empty window has no private buffer (cGZBuffer::Init refuses a zero size; the native buffer crashed on one).
-    IWinBuffer* DrawSystemCreateBuffer(int width, int height) override { return width > 0 && height > 0 ? new Buffer(width, height, false) : nullptr; }
+    IWinBuffer* DrawSystemCreateBuffer(int width, int height) override {
+        return width > 0 && height > 0 ? new Buffer(width, height, false, detailX_, detailY_) : nullptr;
+    }
+    bool BufferDetailScale(IWinBuffer* buffer, float& sx, float& sy) override;
+    // Phase 9: private buffers made from now on hold this many pixels per game pixel (window pixels / game resolution), so
+    // windows are drawn at the frame's resolution. SC4_UIDETAIL=0 keeps them at the game's resolution.
+    void SetDetailScale(float sx, float sy);
     IWinBuffer* GraphicsCreateBuffer() override { return nullptr; }
     bool GetPrivateBufferKeyColor(std::uint32_t& nativeColor) override { nativeColor = primary_->MakeNativeColor(0xff, 0x00, 0xff); return true; }
 
@@ -110,6 +126,7 @@ private:
     gd::cIGZGDriver* driver_;
     DriverServices services_;
     std::unique_ptr<Buffer> primary_;
+    float detailX_ = 1.0f, detailY_ = 1.0f;
 };
 
 }  // namespace native

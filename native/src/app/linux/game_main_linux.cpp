@@ -168,6 +168,7 @@ using linuxapp::PumpTimers;
 // The game's (logical) resolution: the UI lays out in it and every rectangle it draws is in it. The frame target is the
 // window's pixel size; the driver scales the game's rectangles onto it (the UI scale = pixels / logical).
 int gW = 1024, gH = 768;
+float gUiDetailX = 1.0f, gUiDetailY = 1.0f;   // window pixels per game pixel (phase 9: text and windows drawn at that detail)
 std::uint32_t gButtons = 0;   // the SDL mouse button mask (the right button drives scrolling)
 
 SDL_Window* gWindow = nullptr;
@@ -194,6 +195,10 @@ struct DrawFontHost final : IDrawFontRendererHost {
     cIGZFontRenderer* CreateBufferFontRenderer() override { auto* r = new cGZBufferFontRenderer(); r->AddRef(); return r; }
     cIGZBuffer* CreateBuffer() override { auto* b = new cGZBuffer(); b->AddRef(); return b; }
     void NativeColorToRGB(std::uint32_t n, std::uint8_t& r, std::uint8_t& g, std::uint8_t& b) override { r = n >> 16; g = n >> 8; b = n; }
+    bool RasterizeScaled(cIGZFont* font, std::uint32_t character, float scale, cGZScaledGlyph& out) override {
+        auto* gzFont = dynamic_cast<cGZFont*>(font);
+        return gzFont && gzFont->RasterizeScaled(character, scale, out);
+    }
 } gDrawFontHost;
 
 // The game's fonts: the .mxf files of GameData/Fonts (FreeType reads them through NativeFonts' MXF decoder). The font
@@ -1203,6 +1208,7 @@ bool Boot() {
     SetSLBufferHost(&gBufferHost);
     nSC4UI::SetHost(&gUiHost);
     gGraphics.reset(new native::Graphics(gDriver.get(), gW, gH));
+    gGraphics->SetDetailScale(gUiDetailX, gUiDetailY);
     gMgr.reset(new native::WinMgr());
     gMgr->AddRef();
     gMgr->Init();
@@ -2476,6 +2482,19 @@ int RunScenario(const std::string& path) {
         } else if (command == "shot") {
             std::string target; words >> target;
             WritePng(target);
+            if (std::getenv("SC4_BUFDUMP")) {   // debugging: every detailed window buffer's pixels next to the shot
+                for (native::Buffer* b : native::Buffer::All()) {
+                    if (!b->Detailed()) continue;
+                    cGZBuffer* px = b->Pixels();
+                    char name[512];
+                    std::snprintf(name, sizeof name, "%s.buf_%p_%ux%u.argb", target.c_str(), static_cast<void*>(b), px->Width(), px->Height());
+                    if (FILE* f = std::fopen(name, "wb")) {
+                        auto* bits = static_cast<std::uint8_t*>(px->GetColorSurfaceBits());
+                        for (std::uint32_t y = 0; y < px->Height(); ++y) std::fwrite(bits + std::size_t(y) * px->GetColorSurfaceStride(), 4, px->Width(), f);
+                        std::fclose(f);
+                    }
+                }
+            }
         } else if (command == "expect-region") {
             if (!OnRegionScreen()) { std::printf("scenario %d: expected the region screen\n", number); return 5; }
         } else if (command == "expect-city") {
@@ -3387,6 +3406,12 @@ int main(int argc, char** argv) {
     gW = std::max(640, int(std::lround(windowW / uiScale)));
     gH = std::max(480, int(std::lround(windowH / uiScale)));
     std::printf("display: window %dx%d pixels, UI scale %.2f -> game resolution %dx%d\n", windowW, windowH, uiScale, gW, gH);
+    // Windows and text are drawn at the frame's own pixel size, so a UI scale does not resample them (SC4_UIDETAIL=0: off).
+    if (const char* detail = std::getenv("SC4_UIDETAIL"); !detail || detail[0] != '0') {
+        gUiDetailX = float(windowW) / float(gW);
+        gUiDetailY = float(windowH) / float(gH);
+    }
+    cGZDrawFontRenderer::SetDetailScale(gUiDetailX, gUiDetailY);
     sc4::cSC4CameraControl::SetDevicePixelScale(float(windowH) / float(gH));   // the city at window resolution, texel for pixel
     native::SetGameResolution(gW, gH, usable.w, usable.h);
     native::SetFullScreenMode(fullscreen);

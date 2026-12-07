@@ -352,6 +352,12 @@ public:
         if (!context) return false;
         gz::cGZBufferSurfaceDesc surface;
         if (!context->Lock(surface, false)) return false;
+        float sx, sy;
+        if (auto* detail = dynamic_cast<gz::IDetailTarget*>(context); detail && detail->DetailScale(sx, sy)) {
+            // phase 9: the buffer holds more pixels than the game's; the end points go to the matching pixels
+            x0 = gz::DetailPixel(x0, sx); x1 = gz::DetailPixel(x1, sx);
+            y0 = gz::DetailPixel(y0, sy); y1 = gz::DetailPixel(y1, sy);
+        }
         if (surface.pixels && (surface.bytesPerPixel == 2 || surface.bytesPerPixel == 4) && surface.width && surface.height &&
             ClipLine(x0, y0, x1, y1, 0, 0, static_cast<int>(surface.width) - 1, static_cast<int>(surface.height) - 1))
             DrawLineNoClip(surface, x0, y0, x1, y1, colour);

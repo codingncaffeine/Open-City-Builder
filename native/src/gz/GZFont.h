@@ -150,6 +150,14 @@ public:
 
     std::uint32_t FormatForEllipsisLength(cIGZString& text, const cIGZString& ellipsis, const cRZRect& area, bool skip);   // 0x1002bed8e (returns the original length)
 
+    // Native (phase 9, every resolution): `character` rasterized at `scale` times the font's pixel size, for a frame drawn
+    // larger than the game's resolution. `coverage` is width x height bytes (0..255, the antialiasing lookup applied);
+    // left / top are the large bitmap's bearings (pixels right of the pen, above the baseline) and baseLeft / baseTop the
+    // same glyph's at the font's own size, so the caller can place it on the pen and baseline the original layout chose.
+    // False for what cannot be redrawn larger (bitmap fonts, underline / strike-through, a scale of 1).
+    using ScaledGlyph = cGZScaledGlyph;
+    bool RasterizeScaled(std::uint32_t character, float scale, ScaledGlyph& out);
+
     // --- inspection (tests) ---
     int PixelHeight() const { return pixelHeight_; }
     int Ascent() const { return ascent_; }
@@ -196,6 +204,8 @@ private:
     std::uint32_t defaultChar_ = 0x20;         // +0x178
     std::uint32_t defaultGlyph_ = 0;           // +0x17c
     std::unique_ptr<IFontFace> face_;          // +0x180 (cell holding the FT_Face)
+    std::unique_ptr<IFontFace> scaledFace_;    // native: the same face at scaledSize_ pixels (RasterizeScaled)
+    std::uint32_t scaledSize_ = 0;
     std::vector<cIGZFontRenderer::sGlyphInfo> glyphRun_;   // +0x188
     std::uint32_t* currentPalette_ = nullptr;  // +0x1a0
     std::list<std::unique_ptr<std::uint32_t[]>> paletteCache_;   // +0x1a8 (most recently used first)

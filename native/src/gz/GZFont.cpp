@@ -167,6 +167,62 @@ bool cGZFont::InitialiseFace() {
     return true;
 }
 
+namespace {
+// A rendered glyph's bitmap as bytes 0..255 (a mono bitmap's bits expanded), the glyph's bearings alongside.
+bool GlyphCoverage(IFontFace& face, std::uint32_t glyphIndex, bool mono, std::vector<std::uint8_t>* out, std::uint32_t& width,
+                   std::uint32_t& height, std::int32_t& left, std::int32_t& top) {
+    std::unique_ptr<IFontGlyph> glyph = face.LoadGlyph(glyphIndex);
+    if (!glyph || glyph->IsBitmap() || !glyph->ConvertToBitmap(mono)) return false;
+    const FontBitmap& bitmap = glyph->Bitmap();
+    if ((bitmap.numGrays | 0x100) != 0x100) return false;
+    width = bitmap.width;
+    height = bitmap.rows;
+    left = bitmap.left;
+    top = bitmap.top;
+    if (!out) return true;
+    out->assign(static_cast<std::size_t>(width) * height, 0);
+    for (std::uint32_t row = 0; row < height; ++row) {
+        const std::uint8_t* line = bitmap.buffer + static_cast<std::ptrdiff_t>(row) * bitmap.pitch;
+        for (std::uint32_t col = 0; col < width; ++col)
+            (*out)[row * width + col] = mono ? ((line[col >> 3] & (0x80 >> (col & 7))) ? 0xff : 0) : line[col];
+    }
+    return true;
+}
+}  // namespace
+
+bool cGZFont::RasterizeScaled(std::uint32_t character, float scale, ScaledGlyph& out) {
+    if (!face_ || (style_ & 0xc) != 0 || !(scale > 1.001f || scale < 0.999f)) return false;
+    if ((face_->FaceFlags() & 1) == 0) return false;   // FT_FACE_FLAG_SCALABLE: a bitmap font has no larger drawing
+    const std::uint32_t size = static_cast<std::uint32_t>(std::lround(static_cast<double>(size_) * scale));
+    if (size == 0 || size > 0x800) return false;
+    if (!scaledFace_ || scaledSize_ != size) {
+        cRZString utf8Path;
+        ConvertStringEncoding(filePath_, utf8Path, -1);
+        scaledFace_ = host_->Rasterizer()->NewFace(utf8Path.ToChar());
+        if (!scaledFace_) return false;
+        if (!scaledFace_->SelectCharmap(kCharmapUnicode) && !scaledFace_->SelectCharmap(kCharmapAdobeCustom) &&
+            !scaledFace_->SelectCharmap(kCharmapLatin2) && !scaledFace_->SelectCharmap(kCharmapShiftJis)) {
+            scaledFace_->SelectCharmap(kCharmapBig5);
+        }
+        if (!scaledFace_->SetPixelSizes(size, size)) { scaledFace_.reset(); return false; }
+        if (scaleX_ != 1.0f || scaleY_ != 1.0f) {
+            const std::int32_t matrix[4] = {static_cast<std::int32_t>(scaleX_ * 65536.0f), 0, 0, static_cast<std::int32_t>(scaleY_ * 65536.0f)};
+            scaledFace_->SetTransform(matrix);
+        }
+        scaledSize_ = size;
+    }
+    std::uint32_t glyphIndex = face_->GetCharIndex(character);
+    if (glyphIndex == 0) glyphIndex = defaultGlyph_;
+    if (glyphIndex == 0) return false;
+    const bool mono = antialiasing_ == 1;
+    std::uint32_t baseWidth = 0, baseHeight = 0;
+    if (!GlyphCoverage(*face_, glyphIndex, mono, nullptr, baseWidth, baseHeight, out.baseLeft, out.baseTop)) return false;
+    if (!GlyphCoverage(*scaledFace_, glyphIndex, mono, &out.coverage, out.width, out.height, out.left, out.top)) return false;
+    if (!mono && !lookup_.empty())
+        for (std::uint8_t& c : out.coverage) c = lookup_[c];
+    return true;
+}
+
 // 0x1002bb7c4: lookup[i] = 255 * (i / 255) ^ gamma, then an S-curve of strength `sharpness` around the middle.
 void cGZFont::BuildAntialiasingLookupArray() {
     if (gamma_ == 1.0f && sharpness_ == 0.0f) {
@@ -204,6 +260,8 @@ bool cGZFont::Shutdown() {
         currentPalette_ = nullptr;
         paletteCache_.clear();
         face_.reset();   // FT_Done_Face
+        scaledFace_.reset();
+        scaledSize_ = 0;
         initialized_ = false;
     }
     return true;
@@ -271,6 +329,8 @@ void cGZFont::SetScaling(float x, float y) {
     if (sx == scaleX_ && sy == scaleY_) return;
     scaleX_ = sx;
     scaleY_ = sy;
+    scaledFace_.reset();   // native: the larger twin takes the new transform when next made
+    scaledSize_ = 0;
     monoCache_.Clear();
     grayCache_.Clear();
     if (face_) {
