@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-# Phase 6n step 5: the port's press sweep. Starts in a loaded city (the simulation held, scenario verb holdpause) and runs
-# `presssweep ROOT FROM` over the main window; every window a press opens becomes a pose of its own: a fresh session
-# replays the path of clicks that opened it (tapid) and sweeps the buttons under it. A sweep that stops (the state could
-# not be restored) or ends (a press quit the game) resumes in a new session after that press. Each session is one
-# sandboxed run of scratch/s19/run-linux.sh (fresh HOME, game data read-only); JOBS sessions run at once on cores 8-15.
-# A press that runs a dialog becomes a dialog pose: the scenario arms `modalsweep FROM ROOT PREPATH` and clicks the opener,
-# and the dialog's controls are pressed from its own modal loop (a window a press inside it shows = a dialog pose of its own,
-# reached by PREPATH). The region screen is a second start (no city open).
+# Phase 6n step 5: the port's press sweep. Starts in a loaded city (one game day run, then the simulation held) or on the
+# region screen and runs `presssweep ROOT FROM` over the main window; every window a press opens becomes a pose of its own,
+# reached by replaying the path of clicks that opened it (tapid). A press that runs a dialog becomes a dialog pose:
+# `modalsweep FROM ROOT PREPATH OPENER` clicks the opener and presses the dialog's controls from its own modal loop,
+# opening the dialog again after a press that ends it (a window a press inside it shows = a dialog pose reached by PREPATH).
+# Each session is one sandboxed run of scratch/s19/run-linux.sh (fresh HOME, game data read-only) that runs a BATCH of
+# poses of the same start: after each pose the path is clicked again in reverse (`unwind`) and `basecheck` compares the
+# state with the start; once it differs the rest of the batch is skipped and those poses go back on the queue. A pose
+# that stops (the state could not be restored) or ends (a press quit the game) resumes in a later session after that press.
+# JOBS sessions run at once on cores 8-15.
 # Output: re/ui/sweep-KINDS.tsv (pose, root, index, button, caption, what changed) and the session logs under
 # scratch/s137/sweep/runs-KINDS.
-#   [SC4_SWEEPKINDS=buttons|others|all] python3 -I tools/ui/sweep.py [--depth 4] [--jobs 3] [--max 400] [--city NAME]
+#   [SC4_SWEEPKINDS=buttons|others|all] python3 -I tools/ui/sweep.py [--depth 4] [--jobs 3] [--batch 8] [--max 400] [--city NAME]
 # Dialogs end through their own Cancel / Close button (SC4_MODALCLOSE=1), so the game's code after a dialog runs as in play.
 import argparse
 import concurrent.futures as cf
@@ -29,6 +31,7 @@ CPUSETS = ['8-10', '11-13', '14-15']
 ap = argparse.ArgumentParser()
 ap.add_argument('--depth', type=int, default=4)
 ap.add_argument('--jobs', type=int, default=3)
+ap.add_argument('--batch', type=int, default=8)
 ap.add_argument('--max', type=int, default=400)
 ap.add_argument('--city', default='Big City Tutorial')
 ap.add_argument('--starts', default='city,region', help='city, region or both')
@@ -38,6 +41,7 @@ os.makedirs(RUNS, exist_ok=True)
 lock = threading.Lock()
 visited = set()
 rows = []
+tries = {}   # (pose, index) -> sessions that made no progress from it
 sessions = 0
 serial = 0
 
@@ -49,40 +53,45 @@ def pose_name(pose):
     return text
 
 
-def run(pose, start, cpus):
+def run(batch, cpus):
+    """one session: the batch's poses in order, in one game run"""
     global serial
     with lock:
         serial += 1
         name = 's137sw_%s_%04d' % (KINDS[0], serial)
-    if pose['start'] == 'city':
+    if batch[0][0]['start'] == 'city':
         # one game day first: the load's pauses (the view's temporary camera pause included) are released, so the speed
         # panel shows the running city before the hold
         lines = ['wait-region 60000', 'open-city ' + args.city, 'wait-city 60000', 'tutorialend', 'wait-days 1 30000', 'holdpause',
                  'frames 10']
     else:
         lines = ['wait-region 60000', 'frames 60']
-    for pid in pose['path']:
-        lines += ['tapid ' + pid, 'frames 10']
-    if pose['kind'] == 'modal':
-        lines += ['modalsweep %d %s %s' % (start, pose['root'], ','.join(pose['prepath'])), 'tapid ' + pose['opener'], 'frames 10']
-    else:
-        lines += ['presssweep %s %d' % (pose['root'], start)]
-    lines += ['quit']
+    lines.append('basecheck')
+    for i, (pose, start) in enumerate(batch):
+        lines.append('pose %d' % i)
+        for pid in pose['path']:
+            lines += ['tapid ' + pid, 'frames 10']
+        if pose['kind'] == 'modal':
+            lines.append('modalsweep %d %s %s %s' % (start, pose['root'], ','.join(pose['prepath']) or '-', pose['opener']))
+        else:
+            lines.append('presssweep %s %d' % (pose['root'], start))
+        lines += ['unwind ' + (','.join(pose['path']) or '-'), 'basecheck']
+    lines += ['pose end', 'quit']
     with open(os.path.join(S, 's19', 'out', name + '.txt'), 'w') as f:
         f.write('\n'.join(lines) + '\n')
     log = os.path.join(RUNS, name + '.log')
     with open(log, 'w') as f:
         subprocess.run(['taskset', '-c', cpus, 'nice', '-n', '10', 'bash', os.path.join(S, 's19', 'run-linux.sh'),
                         'sc4_game_linux', '--size', '1600x1000', '--script', '/tmp/out/%s.txt' % name],
-                       stdout=f, stderr=subprocess.STDOUT, env=dict(os.environ, SC4_DEBUG='1', SC4_MODALCLOSE='1', SC4_SWEEPKINDS=KINDS, KIT_TIMEOUT='600'), cwd=S)
+                       stdout=f, stderr=subprocess.STDOUT,
+                       env=dict(os.environ, SC4_DEBUG='1', SC4_MODALCLOSE='1', SC4_SWEEPKINDS=KINDS, KIT_TIMEOUT='900'), cwd=S)
     os.remove(os.path.join(S, 's19', 'out', name + '.txt'))
     return name, open(log, encoding='utf-8', errors='replace').read().splitlines()
 
 
-def handle(pose, start, result):
-    """parse one session: rows, new poses, and the resume index (or None)"""
-    name, lines = result
-    pressed, status, new = [], 'ended', []
+def handle_pose(pose, start, name, lines):
+    """one pose's log segment: rows, new poses, and what happens to it next ('finished', ('again', index))"""
+    pressed, status, new = [], None, []
     depth = len(pose['path']) + (1 + len(pose['prepath']) if pose['kind'] == 'modal' else 0)
     for line in lines:
         m = PRESS.match(line)
@@ -105,15 +114,47 @@ def handle(pose, start, result):
             status = 'done'
         elif line.startswith('presssweep: stopped at'):
             status = 'stopped'
+        elif line.startswith('presssweep') and line.endswith('skipped (dirty)'):
+            status = 'skipped'
         elif line.startswith('presssweep') and 'not shown' in line:
-            status = 'unreached'
-    if pose['kind'] == 'modal' and not any(l.startswith('modalsweep: dialog') for l in lines):
-        status = 'unreached'
+            status = status or 'unreached'
+    if status is None:
+        status = 'ended'
     rows.append((pose_name(pose), pose['root'], -1, '', '', 'session ' + status, name))
-    resume = None
-    if status in ('stopped', 'ended') and pressed:
-        resume = max(pressed) + 1
-    return new, resume
+    if status in ('done', 'unreached'):
+        return new, 'finished'
+    if status == 'skipped':
+        return new, ('again', start)
+    return new, ('again', max(pressed) + 1 if pressed else start)
+
+
+def handle(batch, result):
+    name, lines = result
+    segments, current = {}, None
+    for line in lines:
+        if line.startswith('pose '):
+            current = line[5:].strip()
+            segments[current] = []
+        elif current is not None:
+            segments[current].append(line)
+    new, again = [], []
+    for i, (pose, start) in enumerate(batch):
+        segment = segments.get(str(i))
+        if segment is None:   # the run ended before this pose
+            again.append((pose, start))
+            continue
+        found, outcome = handle_pose(pose, start, name, segment)
+        new += found
+        if outcome == 'finished':
+            continue
+        if outcome[1] == start and not any(l.endswith('skipped (dirty)') for l in segment):
+            key = (pose_name(pose), start)
+            tries[key] = tries.get(key, 0) + 1
+            if tries[key] >= 3:   # no press got through three times: recorded and dropped
+                rows.append((pose_name(pose), pose['root'], -1, '', '', 'session given up', name))
+                continue
+        again.append((pose, outcome[1]))
+    return new, again
 
 
 def main():
@@ -125,19 +166,21 @@ def main():
         slot = 0
         while pending or running:
             while pending and len(running) < args.jobs and sessions < args.max:
-                pose, start = pending.pop(0)
+                start_kind = pending[0][0]['start']
+                batch = [p for p in pending if p[0]['start'] == start_kind][:args.batch]
+                for p in batch:
+                    pending.remove(p)
                 cpus = CPUSETS[slot % len(CPUSETS)]
                 slot += 1
                 sessions += 1
-                running[pool.submit(run, pose, start, cpus)] = (pose, start)
+                running[pool.submit(run, batch, cpus)] = batch
             if not running:
                 break
             done, _ = cf.wait(running, return_when=cf.FIRST_COMPLETED)
             for fut in done:
-                pose, start = running.pop(fut)
-                new, resume = handle(pose, start, fut.result())
-                if resume is not None:
-                    pending.insert(0, (pose, resume))
+                batch = running.pop(fut)
+                new, again = handle(batch, fut.result())
+                pending[0:0] = again   # resumes and skipped poses first
                 for key, child in new:
                     key = child['start'] + ':' + key
                     if key not in visited:
