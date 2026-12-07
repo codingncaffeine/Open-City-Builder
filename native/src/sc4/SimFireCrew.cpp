@@ -2,6 +2,8 @@
 
 #include <cfloat>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 
 #include "rz/cRZMessage2Standard.h"
 #include "s3d/S3DMath.h"
@@ -98,6 +100,8 @@ void cSC4SimFireCrew::SetClosestFire(cSC4FireOccupant* fire, bool aimed) {
     if (closestFire_) closestFire_->Release();
     closestFire_ = fire;
     if (closestFire_) closestFire_->SetHosed(strength);
+    static const bool trace = std::getenv("SC4_FIREDEBUG") != nullptr;
+    if (trace && closestFire_ && strength > 0) std::fprintf(stderr, "crew: hosing a fire, strength %d, hosed now %u\n", strength, closestFire_->GetHosed());
 }
 
 void cSC4SimFireCrew::SetClosestToxicSpill(cSC4ToxicOccupant* spill, bool aimed) {

@@ -39,6 +39,12 @@ class cRZCOMDllDirector;
 class cIGZFont;
 class IScriptVocab;
 
+// GOG Windows 0x005c6e80: a log file for the log service. `path` is emptied first unless `append`; the file becomes an output
+// back end named `groups` (no time stamps) whose default level is "all" (0, nothing shown), then each comma-separated entry of
+// `groups` sets a level: "[<level>]<group>" or "[<level>]all" (the default), the level 0x7fffffff when none is given, the
+// group name trimmed and unquoted. `buffered` false flushes every write. False without the log service or the file.
+bool SC4OpenLogFile(const cIGZString& path, const std::string& groups, bool buffered, bool append);
+
 class cSC4App;
 
 namespace sc4 {
@@ -120,8 +126,6 @@ struct AppStartupHooks {
     std::function<std::string()> bundleGameDataDirectory;
     // SC4GetInstalledLanguageAndCountryIDs (the Mac build reports none)
     std::function<bool(std::uint32_t& language, std::uint32_t& country)> installedLanguage;
-    // the -GZLog / -GZShutdownLog switches (the log files are set up by the debug runtime)
-    std::function<void(cIGZCmdLine&)> configureLogging;
     // for every `-x:<code>` switch (in order, each consumed once): cGZCheatCodeManager::DoDefaultCheatCodeProcessing
     std::function<void(const cIGZString& cheatCode)> processCheatCode;
     // SC4GamePause(pause, true, true, true, true): pause/resume the whole game

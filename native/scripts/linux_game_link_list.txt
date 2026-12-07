@@ -948,6 +948,8 @@ src/app/NativeKeyboard.cpp
 src/gz/WinKeyAcceleratorRes.cpp
 src/gz/WinKeyAccelerator.cpp
 src/gz/CommandServer.cpp
+src/gz/LogService.cpp
+src/gz/LogOutputBackEnd.cpp
 src/gz/StringCommandGenerator.cpp
 src/gz/LuaScriptServer.cpp
 src/gz/Lua5CommandGenerator.cpp

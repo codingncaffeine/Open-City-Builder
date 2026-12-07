@@ -30,6 +30,10 @@ private:
     std::int32_t counter_;                // +0x174: paints left
 };
 
+// GOG Windows 0x005f9140 SC4GameDelay: the game runs on for `delay` milliseconds (`timed`) or `delay` paints inside a modal
+// cSC4WinGameDelay (the window manager's DoModalWin), which then shuts down.
+void SC4GameDelay(int delay, bool timed);
+
 class cSC4WinGenTransparent : public gz::cGZWinGen {
 public:
     explicit cSC4WinGenTransparent(cIGZWinMgr* mgr) : gz::cGZWinGen(mgr) {}   // @ 0x1004640a6

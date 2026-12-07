@@ -17,6 +17,8 @@
 #include "app/NativeAppServices.h"
 #include "gz/cGZDBSerialRecordAsIGZFile.h"
 #include "gz/CommandServer.h"
+#include "gz/LogOutputBackEnd.h"
+#include "gz/LogService.h"
 #include "gz/GZFramework.h"
 #include "lua/SCLuaInstance.h"
 #include "rz/COMDirectors.h"
@@ -213,6 +215,9 @@ bool RunBoot(bool verbose, bool keepAlive, gd::cIGZGDriver* driver, const std::f
     // The framework command server (0xeb903a32): the keyboard shortcuts and the cheat code dialog run commands through it,
     // and its dispatcher sends each one as a message on message server 2 to the windows that listen for it.
     app->SetServiceFactory("cGZCommandServer", []() -> cIGZUnknown* { return static_cast<cIGZCommandServer*>(new cGZCommandServer()); });
+    // The log service (0x9b69c4e): its back ends write to the framework's standard output or to the -GZLog file.
+    nGZLog::InstallFrameworkLogServiceHost();
+    app->SetServiceFactory("nGZLog::cService", []() -> cIGZUnknown* { return static_cast<cIGZSystemService*>(new nGZLog::cService()); });
     cRZCmdLine line("sc4");
     framework->SetCommandLine(line);
 
@@ -226,6 +231,15 @@ bool RunBoot(bool verbose, bool keepAlive, gd::cIGZGDriver* driver, const std::f
     native::InstallImageCodecs();
     if (beforeInit) beforeInit(*framework, *app);
     Step("PreFrameWorkInit", app->PreFrameWorkInit());
+    // The framework's PreAppInit starts the services by priority; the log service (8999999) comes first.
+    {
+        void* found = nullptr;
+        if (framework->GetSystemService(nGZLog::kServiceID_cService, nGZLog::kGZIID_cIService, &found) && found) {
+            auto* log = static_cast<nGZLog::cIService*>(found);
+            if (auto* service = dynamic_cast<nGZLog::cService*>(log)) service->Init();
+            log->Release();
+        }
+    }
     AudioPreAppInit(*framework);   // the framework's PreAppInit for the sound services, when the audio director was added
     // The framework's PreAppInit starts the services of priority -1999999 and up. The native boot runs the application's
     // steps itself, so it starts the command server (priority -1000000: its message dispatcher and string generator) here.

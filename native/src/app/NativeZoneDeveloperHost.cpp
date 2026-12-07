@@ -6,6 +6,7 @@
 // The lots get a native ILotHost here as well (zone type, date, altitude). Still neutral (each a to-do): the building development simulator (GROWTH-1: no growth developers, so DetermineLotSize falls
 // back to 2x2 lots and no building is ever proposed), the lot configuration manager queries, and the terrain view's highlight textures (the drag preview stays the native
 // overlay's).
+#include "sc4/WinSmallViews.h"
 #include "sc4/DemandSimulator.h"
 #include "app/NativeCheats.h"
 #include "app/NativeCity.h"
@@ -383,7 +384,7 @@ struct ZoneDeveloperHost final : IZoneDeveloperHost {
         static cRZRandom random(0x5c4u);
         return range ? random.RandomUint32Uniform(range) : 0;
     }
-    void GameDelay(int, bool) override {}
+    void GameDelay(int milliseconds, bool timed) override { SC4GameDelay(milliseconds, timed); }
     void WriteLot(cIGZOStream& stream, cSC4Lot* lot) override { SC4WriteGZSerializable(stream, LotSerializable(lot)); }
     cSC4Lot* ReadLot(cIGZIStream&) override { return nullptr; }   // the load path reads lots through the serializable factory
     void LotRead(cSC4Lot* lot, cIGZUnknown* serializable) override { RememberLotSerializable(lot, serializable); }

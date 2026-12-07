@@ -1,6 +1,6 @@
 # Functions of the GOG Windows build that are not ported
 
-These 67 functions exist in the GOG Windows build (SimCity 4 Deluxe 1.1.641) but have no counterpart in Open City
+These 77 functions exist in the GOG Windows build (SimCity 4 Deluxe 1.1.641) but have no counterpart in Open City
 Builder. The reason is not that they were hard to port: nothing in the shipped game ever runs them, so porting them
 would add code that never executes. The evidence for each family is below. If a later find shows one of them is
 reachable (a plugin, a setting, a code path missed here), this file says where it is and what it would take.
@@ -136,3 +136,100 @@ To bring it back: port `_SNDSTRM` and the streamed unpackers from these addresse
 | `0x00873300` | streamed PCM unpacker |
 | `0x008733f0` | streamed PCM unpacker set-up |
 | `0x00873520` | stream channel of a voice |
+
+## 5. Saving a riot (2 functions)
+
+What they are: the Write and Read of a riot (`cSC4DisasterInstanceRiot`, class `0x4a38206d`): version 2, the phase, the
+riot's timer and next update second, then each leader's automaton, strength, level, highest level and road tile.
+
+Why not ported: no code hands a riot to the save writer. The riot's leaders are created without a listener (`AddLeader`
+`0x0057dd00` passes 0 to the pedestrian manager's `CreateAutomaton` and sets state 8 with no controller), so an automaton's
+saved callbacks never include the riot. The riot manager and the disaster layer have no Write. None of the 834 city saves
+in the test bed has a record of type `0x4a38206d`; 16 of them have lot records (`0xc9bd5d4a`), the control. A city saved
+during a riot reloads without it in both builds.
+
+To bring it back: give `cSC4DisasterInstanceRiot` the serializable interface (`0xe4fda3d4`, class id `0x4a38206d`) and port
+these two from the addresses below; the GZCOM creator is already registered.
+
+| GOG Windows address | What it is |
+|---|---|
+| `0x0057d810` | cSC4DisasterInstanceRiot Write |
+| `0x0057e870` | cSC4DisasterInstanceRiot Read |
+
+## 6. The prop placement properties resource (3 functions)
+
+What they are: the resource factory `cSC4PropPlacementPropertiesFactory` (class `0xa83479ea`) for resources of type
+`0xa83479d3`: Create makes a 0xb8-byte properties object, Read and Write stream its 6 bytes, 16 floats and 0x50 raw bytes.
+
+Why not ported: the factory is registered with the resource manager at start-up (`cSC4App::PreFrameWorkInit`,
+`0x00452360`; Open City Builder's `sc4/AppResources.cpp` registers the same pair), but no code ever asks for a resource of
+type `0xa83479d3`: the id appears only in that registration and in Create. None of the 22 data files of the game and none
+of the 834 test-bed saves holds one. Open City Builder's factory creator reports itself as unwired, so a plug-in that
+ships the type would show up in the log.
+
+To bring it back: port the factory from these addresses and give `cSC4PropOccupant` its placement properties
+(`GetPropPlacementProperties` / `SetPropPlacementProperties` answer nothing today).
+
+| GOG Windows address | What it is |
+|---|---|
+| `0x005ede90` | cSC4PropPlacementPropertiesFactory Create (class `0xa83479d3`) |
+| `0x005edef0` | cSC4PropPlacementPropertiesFactory Read |
+| `0x005edf90` | cSC4PropPlacementPropertiesFactory Write |
+
+## 7. The string specification occupant filter (2 functions)
+
+What they are: `cSC4StringSpecificationOccupantFilter` (class `0x0bceb6c2`): its constructor parses a text
+specification into three lists (occupant types, IsOfType values, a third id list) and IsOccupantIncluded requires a
+match on every list that is not empty.
+
+Why not ported: nothing creates the class. Its class id appears only in its own GetGZCLSID (`0x005eb8f0`); only its GZCOM
+creator could make it, and no code or data asks for that class. Open City Builder's creator reports itself as unwired.
+
+To bring it back: port the class from these addresses and its creator (`0x005ebbd0`).
+
+| GOG Windows address | What it is |
+|---|---|
+| `0x005eba70` | the specification parser called by the constructor |
+| `0x005e9f20` | IsOccupantIncluded |
+
+## 8. Saving the complex view filter (2 functions)
+
+What they are: the Write and Read of `cSC4ComplexViewOccupantFilter` (class `0xca0e3852`), the filter a data view gives the
+3D view.
+
+Why not ported: the filter is made only by `cSC4WinMapView::SetDataView` (`0x007a49b0`, constructor `0x0079fe60`) and lives
+with the map view, which saves nothing. The class id appears only in its GetGZCLSID (`0x0079fea0`). Open City Builder builds
+the filter the same way and keeps it in memory only (`sc4/ComplexViewOccupantFilter.h`).
+
+To bring it back: port these two and give the class its serializable interface.
+
+| GOG Windows address | What it is |
+|---|---|
+| `0x0079f9a0` | cSC4ComplexViewOccupantFilter Write |
+| `0x007a2150` | cSC4ComplexViewOccupantFilter Read |
+
+## 9. The developer tools' file dialog (1 function)
+
+What it is: the message handler of a file-browser dialog subclass: OK (`0xbaa55d58`), Cancel (`0xbaa55d59`) and the close
+message `0x7abe7204`. Two windows build it: the Save As dialog of the lot configuration editor and network lot editor
+(`0x00485390`, `0x0049aa60`) and the Open dialog of the Lua script console (`0x008b0a90`, from `0x008b2960`).
+
+Why not ported: both are developer tools. The lot configuration editor's remaining parts (its Save As among them) and the
+Lua script console belong to phase 11 (developer tools), decided 2026-11-30 and earlier (s101). They come with that phase.
+
+| GOG Windows address | What it is |
+|---|---|
+| `0x0047aa50` | the file-browser dialog handler of the editors' Save As and the script console's Open |
+
+## 10. The -GZShutdownLog switch (part of a ported function)
+
+What it is: a block of `cSC4App::PreFrameWorkInit` (`0x00452ffe`..`0x0045316e`), not a function of its own.
+`-GZShutdownLog:<file>[,<prefix>]` deletes the file and sets the environment variables `RZSTD_OUTPUT_FILE_PATH` (the file;
+a relative path gets a directory put in front) and `RZSTD_OUTPUT_PREFIX` (the prefix, `StdOut: ` when none is given).
+
+Why not ported: nothing in the GOG Windows executable reads either variable (each string is referenced only by this
+block), so the switch's only effect is deleting the named file. Which directory a relative path gets could not be read
+with certainty from the stack layout. The `-GZLog:` switch in the block before it is ported (`SC4OpenLogFile`).
+
+To bring it back: port the block in `cSC4App::PreFrameWorkInit` after the `-GZLog:` handling.
+

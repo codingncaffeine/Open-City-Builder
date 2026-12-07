@@ -59,6 +59,8 @@
 #include "app/NativeKeyboard.h"
 #include "rz/cRZKeyboard.h"
 #include "gz/CommandServer.h"
+#include "gz/LogService.h"
+#include "sc4/WinSmallViews.h"
 #include "gz/WinUtils.h"
 #include "app/NativeNetworkManager.h"
 #include "app/NativeNetworkTool.h"
@@ -1953,6 +1955,38 @@ int RunScenario(const std::string& path) {
             int x = 0, y = 0; words >> x >> y;
             gMgr->GZWinMsgPost_Mouse(kGZMsgMouseMove, x, y, 0);
             Frame();
+        } else if (command == "gamedelay") {   // gamedelay MS [paints]: SC4GameDelay (the modal delay window) for MS milliseconds or MS paints, then the time it took
+            int amount = 0;
+            std::string kind;
+            words >> amount >> kind;
+            const auto start = std::chrono::steady_clock::now();
+            sc4::SC4GameDelay(amount, kind != "paints");
+            const long long took = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
+            std::printf("gamedelay: %d %s took %lld ms\n", amount, kind == "paints" ? "paints" : "ms", took);
+        } else if (command == "logservice") {   // logservice [GROUP TEXT]: the log service's back ends, each with its level for GROUP (or "none"), then TEXT sent to GROUP at level 1
+            std::string group, text;
+            words >> group;
+            std::getline(words, text);
+            if (!text.empty() && text[0] == ' ') text.erase(0, 1);
+            void* found = nullptr;
+            cIGZFrameWork* framework = RZGetFramework();
+            if (!framework || !framework->GetSystemService(nGZLog::kServiceID_cService, nGZLog::kGZIID_cIService, &found) || !found) {
+                std::printf("logservice: none\n");
+            } else {
+                auto* log = static_cast<nGZLog::cIService*>(found);
+                const std::map<std::string, int>* names = log->OutputBackEndList();
+                std::printf("logservice: %zu back ends\n", names ? names->size() : std::size_t(0));
+                if (names)
+                    for (const auto& entry : *names) {
+                        nGZLog::ILogOutputBackEndHost* backend = nullptr;
+                        if (!log->GetOutputBackEnd(entry.first.c_str(), &backend) || !backend) continue;
+                        std::printf("logservice: back end [%s] level %s %d, others %d\n", backend->Name(), group.empty() ? "none" : group.c_str(),
+                                    backend->GetOutputLevel(group.empty() ? nullptr : group.c_str()), backend->GetOutputLevel("NoSuchGroup"));
+                        backend->Release();
+                    }
+                if (!group.empty() && !text.empty()) log->OutputLevel(group.c_str(), 1, "%s\n", text.c_str());
+                log->Release();
+            }
         } else if (command == "prefsfile") {   // prefsfile: the application's preferences file and its modification time (seconds.nanoseconds), or "missing"
             cSC4App* app = native::BootApplication();
             cRZString path;

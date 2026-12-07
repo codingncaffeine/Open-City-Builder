@@ -3,6 +3,9 @@
 #include "fake_winmgr.h"
 #include "sc4/WinSmallViews.h"
 
+namespace { FakeMgr* g_wm = nullptr; }
+namespace RZ { cIGZWinMgr* WM() { return g_wm; } }   // SC4GameDelay's window manager
+
 static int failures = 0;
 #define CHECK(c) do { if (!(c)) { std::printf("FAIL line %d: %s\n", __LINE__, #c); ++failures; } } while (0)
 using namespace sc4;
@@ -21,6 +24,13 @@ struct Renderer final : IRegion3DRenderer {
 }
 
 int main() {
+    {   // SC4GameDelay runs the delay window modally through the window manager
+        Mgr m;
+        g_wm = &m;
+        SC4GameDelay(50, true);
+        CHECK(m.popups == 1);
+        g_wm = nullptr;
+    }
     {   // paint-count delay
         Mgr m;
         auto* d = new cSC4WinGameDelay(3, cSC4WinGameDelay::kDelayPaints, &m);

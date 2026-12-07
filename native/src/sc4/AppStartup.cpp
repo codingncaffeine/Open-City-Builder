@@ -5,6 +5,9 @@
 #include "gz/cIGZSystemService.h"
 #include "rz/COMDirectors.h"
 #include "rz/cRZOStream.h"
+#include "gz/LogService.h"
+#include "rz/RZStringUtils.h"
+#include "rz/cRZOFStream.h"
 #include "gz/RZServices.h"
 #include "rz/cRZFile.h"
 #include "rz/cRZVersion.h"
@@ -166,6 +169,52 @@ void cSC4App::FindAndPossiblyFixIniFiles() {
 }
 
 
+// ---- the log file -------------------------------------------------------------------------------------------
+
+bool SC4OpenLogFile(const cIGZString& path, const std::string& groups, bool buffered, bool append) {
+    cIGZFrameWork* framework = RZGetFramework();
+    nGZLog::cIService* service = nullptr;
+    if (!framework || !framework->GetSystemService(nGZLog::kServiceID_cService, nGZLog::kGZIID_cIService,
+                                                   reinterpret_cast<void**>(&service)) || !service)
+        return false;
+    bool opened = false;
+    if (!append) cRZFile::Remove(path);
+    cRZAutoRefCount<cRZOFStream> stream(new cRZOFStream(path, true, false, !buffered, append));
+    if (!stream->GetError()) {
+        nGZLog::ILogOutputBackEndHost* backend = nullptr;
+        if (service->AddOutputStream(groups.c_str(), stream.get(), false, &backend) && backend) {
+            cRZString entries[16];
+            unsigned count = 16;
+            RZParseDelimitedText(groups.data(), static_cast<unsigned>(groups.size()), ',', entries, count);
+            const cRZString all("all");
+            backend->SetOutputLevel(nullptr, 0);
+            for (unsigned i = 0; i < count; ++i) {
+                cRZString& entry = entries[i];
+                entry.Trim();
+                if (entry.Strlen() == 0) continue;
+                int level = 0x7fffffff;
+                if (std::isdigit(static_cast<unsigned char>(entry.ToChar()[0]))) {
+                    level = static_cast<int>(std::atol(entry.ToChar()));
+                    while (entry.Strlen() != 0 && std::isdigit(static_cast<unsigned char>(entry.ToChar()[0]))) entry.Erase(0, 1);
+                    entry.Trim();
+                }
+                const std::uint32_t length = entry.Strlen();
+                if (length > 2 && entry.ToChar()[0] == '"' && entry.ToChar()[length - 1] == '"') {
+                    entry.Erase(0, 1);
+                    entry.Resize(entry.Strlen() - 1);
+                }
+                if (entry.Strlen() == 0) continue;
+                if (entry.IsEqualToStringPointer(&all, false)) backend->SetOutputLevel(nullptr, level);
+                else backend->SetOutputLevel(entry.ToChar(), level);
+            }
+            opened = true;
+        }
+        if (backend) backend->Release();
+    }
+    service->Release();
+    return opened;
+}
+
 // ---- PreFrameWorkInit ---------------------------------------------------------------------------------------
 
 namespace {
@@ -276,7 +325,31 @@ bool cSC4App::PreFrameWorkInit() {
     }
 
     AddCodePlugins(cRZString());
-    if (startupHooks_.configureLogging) startupHooks_.configureLogging(commandLine);
+
+    // -GZLog:<file>[,<group>...][,buffered][,append]: a log file (SC4OpenLogFile). A trailing "append" keeps the file's text,
+    // then a trailing "buffered" is dropped (the file is always opened buffered); the groups between are joined with ", ".
+    {
+        cRZString switchValue;
+        if (commandLine.IsSwitchPresent(cRZString("GZLog"), switchValue, true)) {
+            cRZString tokens[16];
+            unsigned count = 16;
+            RZParseDelimitedText(switchValue.ToChar(), switchValue.Strlen(), ',', tokens, count);
+            if (count != 0) {
+                bool append = false;
+                if (tokens[count - 1].IsEqualToStringRef(cRZString("append"), true)) {
+                    --count;
+                    append = true;
+                }
+                if (count != 0 && tokens[count - 1].IsEqualToStringRef(cRZString("buffered"), true)) --count;
+                std::string groups;
+                for (unsigned i = 1; i < count; ++i) {
+                    if (i > 1) groups += ", ";
+                    groups += tokens[i].ToChar();
+                }
+                SC4OpenLogFile(tokens[0], groups, true, append);
+            }
+        }
+    }
     FindAndRegisterAllAvailableLanguages();
     DoPreferencesChanged(true);
     return true;

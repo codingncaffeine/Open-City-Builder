@@ -1,5 +1,7 @@
 #include "sc4/WinSmallViews.h"
 
+#include "gz/RZServices.h"
+
 namespace sc4 {
 
 // ------------------------------------------------------------------------------------------------ game delay
@@ -23,6 +25,16 @@ bool cSC4WinGameDelay::GZPaint() {
     }
     mgr_->EndDialog(kWinGameDelayEndCode, this, 0);
     return true;
+}
+
+void SC4GameDelay(int delay, bool timed) {
+    cIGZWinMgr* manager = RZ::WM();
+    auto* window = new cSC4WinGameDelay(static_cast<std::uint32_t>(delay), timed ? cSC4WinGameDelay::kDelayMilliseconds
+                                                                                  : cSC4WinGameDelay::kDelayPaints, manager);
+    window->AddRef();
+    if (manager) manager->RunPopup(window);   // DoModalWin, vslot 0xa4
+    window->Shutdown();
+    window->Release();
 }
 
 // ------------------------------------------------------------------------------------------ gen transparent
