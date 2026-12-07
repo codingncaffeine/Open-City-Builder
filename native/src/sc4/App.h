@@ -97,9 +97,8 @@ struct AppStartupHooks {
     std::function<void(const char* className, cIGZUnknown* object)> initializeManager;
     // the matching Shutdown calls of Shutdown(): (class name, object); the application releases the objects it owns
     std::function<void(const char* className, cIGZUnknown* object)> shutdownManager;
-    // PostFrameWorkInit: the scripted-UI command systems ("win", "tool", "misc": cGZWin/Tool/MiscCommandSystemSupport,
-    // initialised through initializeManager) and the network command generator (-NetCommandGenerator:on)
-    std::function<cIGZUnknown*(const char* kind)> createCommandSupport;
+    // PostFrameWorkInit: the network command generator (-NetCommandGenerator:on); the command layer itself
+    // (sc4/CommandSystemSupport.h) is made by PostFrameWorkInit
     std::function<cIGZUnknown*()> createNetCommandGenerator;
     // RZ::GS() vslot 0x60: true lowers the framework's debug level from 2 to 1
     std::function<bool()> graphicsWantsQuietLog;

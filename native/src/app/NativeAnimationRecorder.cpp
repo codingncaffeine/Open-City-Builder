@@ -192,6 +192,18 @@ cIGZWin* NativeCreateWinAnimationRecorder() {
     return recorder;
 }
 
+// The TakeSnapshot command's capture (GOG Windows 0x005f9560): the driver's color-buffer extension copies the window's
+// pixels (x, y, width, height) into a fresh buffer and the image factory writes it to `path` with quality 100.
+bool NativeTakeWindowSnapshot(const cIGZString& path, std::uint32_t x, std::uint32_t y, std::uint32_t width, std::uint32_t height) {
+    cIGZBuffer* buffer = g_host.CreateBuffer();
+    bool saved = false;
+    if (buffer->Init(width, height, cGZBufferColorType{kBufferColorARGB8888, 32}) &&
+        g_colorBuffer.CopyColorBuffer(int(x), int(y), int(width), int(height), buffer))
+        saved = g_host.SaveImage(path, buffer, 100);
+    buffer->Release();
+    return saved;
+}
+
 void NativeRecorderSetAnimationOutputDirectory(cIGZWin* recorder, const cIGZString& directory, bool create) {
     if (auto* window = dynamic_cast<cSC4WinAnimationRecorder*>(recorder)) window->SetAnimationOutputDirectory(directory, create);
 }

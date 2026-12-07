@@ -1,0 +1,263 @@
+// The scripted command layer (sc4/CommandSystemSupport.h): argument joining, the cell-region union, the string
+// specification occupant filter, and the misc / tool / window commands answered through fake hosts.
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+#include "fake_occupant.h"
+#include "gz/CommandParameterSet.h"
+#include "rz/cRZMessage2Standard.h"
+#include "rz/cRZVariant.h"
+#include "sc4/CommandSystemSupport.h"
+#include "sc4/StringSpecificationOccupantFilter.h"
+
+// The log switch's opener lives with the application start-up (sc4/AppStartup.cpp); CreateGZLog only calls it.
+bool SC4OpenLogFile(const cIGZString&, const std::string&, bool, bool) { return false; }
+
+static int failures = 0;
+#define CHECK(c) do { if (!(c)) { std::printf("FAIL line %d: %s\n", __LINE__, #c); ++failures; } } while (0)
+
+using namespace sc4;
+
+namespace {
+
+// One command message as the dispatcher builds it: the type is the command id, data 1 / 2 the input / output sets.
+struct Command {
+    cGZCommandParameterSet in, out;
+    cRZMessage2Standard message;
+    explicit Command(std::uint32_t id) {
+        in.AddRef();
+        out.AddRef();
+        message.AddRef();
+        message.SetType(id);
+        message.SetVoid1(&in);
+        message.SetVoid2(&out);
+    }
+    Command& Text(std::uint32_t id, const char* text) { in.SetParameter(id, cRZVariant(cRZString(text))); return *this; }
+    Command& Number(std::uint32_t id, std::int32_t value) { cRZVariant v; v.SetValSint32(value); in.SetParameter(id, v); return *this; }
+    Command& Flag(std::uint32_t id, bool value) { cRZVariant v; v.SetValBool(value); in.SetParameter(id, v); return *this; }
+    std::int32_t Status() {
+        cIGZVariant* status = out.GetParameter(kGZStatusParameterID);
+        return status ? status->GetValSint32() : 0;
+    }
+    std::string OutText(std::uint32_t id) {
+        cRZString text;
+        if (cIGZVariant* v = out.GetParameter(id)) v->GetValString(text);
+        return text.ToChar();
+    }
+};
+
+struct MiscHostFake final : ICommandSystemSupportHost {
+    bool buttons = false, modal = false, hasCity = true;
+    std::uint32_t locks = 0;
+    int delays = 0, lastDelay = 0;
+    bool lastTimed = false;
+    bool AnyMouseButtonDown() override { return buttons; }
+    bool GetProcessMemInfo(ProcessMemInfo& out) override { out = {11, 22, 33, 44, 55}; return true; }
+    void GetDesktopDirectory(cIGZString& out) override { out.AssignFromCString("/home/test/Desktop/"); }
+    bool ReadRegistry(const cIGZString&, cIGZString&) override { return false; }
+    bool WriteRegistry(const cIGZString&, const cIGZString&) override { return false; }
+    bool ViewExternalWebBrowser(const cIGZString&, bool) override { return false; }
+    bool TakeSnapshot(const cIGZString&, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t) override { return true; }
+    bool AppWindowFrames(float& rate, std::uint32_t& count) override { rate = 30.0f; count = 1234; return true; }
+    bool WindowManagerIsModal() override { return modal; }
+    bool CityUILockCount(std::uint32_t& count) override { count = locks; return hasCity; }
+    bool DoDefaultCheatCodeProcessing(const cIGZString&, std::uint32_t&) override { return false; }
+    void GameDelay(int delay, bool timed) override { ++delays; lastDelay = delay; lastTimed = timed; }
+};
+
+struct ToolHostFake final : IToolCommandSupportHost {
+    SC4CellRegion<int> region;
+    int privilege = -1, zoneType = -1;
+    std::uint32_t flags = 0;
+    float target[3] = {100.0f, 25.0f, 333.0f}, moved[3] = {0, 0, 0};
+    bool CityOpen() override { return true; }
+    bool LotConfigurationExists(std::uint32_t) override { return false; }
+    bool PlaceLot(std::uint32_t, const float*, int, bool) override { return false; }
+    bool HasDemolition() override { return true; }
+    bool DemolishRegion(const SC4CellRegion<int>& cells, int p, std::uint32_t f, std::int64_t& cost) override {
+        region = cells; privilege = p; flags = f; cost = 77; return true;
+    }
+    bool HasZoneManager() override { return true; }
+    bool PlaceZone(SC4CellRegion<int>& cells, int type, bool, std::int64_t& cost) override { region = cells; zoneType = type; cost = 5; return true; }
+    bool PlaceNetworkOccupants(std::uint32_t, int, int, int, int) override { return true; }
+    void WithNetworkUITool(std::uint32_t, void (*)(void*), void*) override {}
+    bool GetViewTarget(float out[3]) override { std::memcpy(out, target, sizeof target); return true; }
+    bool SetViewTarget(const float p[3]) override { std::memcpy(moved, p, sizeof moved); return true; }
+    bool HasTerrain() override { return true; }
+    float TerrainAltitude(float, float) override { return 270.0f; }
+    bool HasViewUtilities() override { return true; }
+    void ProjectPointToViewport(float*) override {}
+};
+
+}  // namespace
+
+int main() {
+    // argument line: separated by spaces, an argument with a space or tab quoted unless it already is
+    {
+        std::vector<cRZString> args{cRZString("one"), cRZString("two words"), cRZString("\"kept quoted\""), cRZString("tab\there")};
+        cRZString line;
+        JoinCommandArguments(args, line);
+        CHECK(std::string(line.ToChar()) == "one \"two words\" \"kept quoted\" \"tab\there\"");
+    }
+    // SC4CellRegion<long>::AddRect: the union, the old cells kept, the new rectangle set
+    {
+        SC4CellRegion<int> region = SC4CellRegion<int>::Make(SC4Rect<int>{2, 2, 3, 3}, true);
+        AddRectToCellRegion(region, SC4Rect<int>{5, 1, 6, 2}, true);
+        CHECK(region.bounds.x0 == 2 && region.bounds.z0 == 1 && region.bounds.x1 == 6 && region.bounds.z1 == 3);
+        CHECK(region.Test(2, 2) && region.Test(3, 3) && region.Test(5, 1) && region.Test(6, 2));
+        CHECK(!region.Test(4, 2) && !region.Test(2, 1) && !region.Test(6, 3));
+    }
+    // the string specification: boxes, type words, groups, view levels
+    {
+        std::vector<cRZString> terms{cRZString("Rect:10 20 30 40 "), cRZString("Building"), cRZString("flora"),
+                                     cRZString("0x1234abcd"), cRZString("SubwayLevel")};
+        cSC4StringSpecificationOccupantFilter filter(terms);
+        CHECK(filter.BoxMinimum()[0] == 10.0f && filter.BoxMinimum()[2] == 20.0f && filter.BoxMaximum()[0] == 30.0f &&
+              filter.BoxMaximum()[2] == 40.0f && filter.BoxMaximum()[1] > 1e30f && filter.BoxMinimum()[1] < -1e30f);
+        CHECK(filter.Types().size() == 2 && filter.Types()[0] == 0x278128a0 && filter.Types()[1] == 0x74758926);
+        CHECK(filter.Groups().size() == 1 && filter.Groups()[0] == 0x1234abcd);
+        CHECK(filter.ViewLevels().size() == 1 && filter.ViewLevels()[0] == 2);
+        // each number is taken up to the next space (cRZString::SplitToken): without a space after it the last one reads 0
+        std::vector<cRZString> unterminated{cRZString("Position:5 9")};
+        cSC4StringSpecificationOccupantFilter position(unterminated);
+        CHECK(position.BoxMinimum()[0] == 5.0f && position.BoxMinimum()[2] == 0.0f);
+        std::vector<cRZString> cells{cRZString("CellRect:1 2 33 -17 "), cRZString("Prop")};
+        cSC4StringSpecificationOccupantFilter cellFilter(cells);
+        // the original divides by 16 (signed, toward zero)
+        CHECK(cellFilter.BoxMinimum()[0] == 0.0f && cellFilter.BoxMaximum()[0] == 2.0f && cellFilter.BoxMaximum()[2] == -1.0f);
+        FakeOccupant prop;
+        prop.type = 0xa823821e;
+        FakeOccupant building;
+        building.type = 0x278128a0;
+        CHECK(cellFilter.IsOccupantIncluded(&prop) && !cellFilter.IsOccupantIncluded(&building));
+        std::vector<cRZString> groups{cRZString("0x55")};
+        cSC4StringSpecificationOccupantFilter groupFilter(groups);
+        building.group = 0x55;
+        CHECK(groupFilter.IsOccupantIncluded(&building) && !groupFilter.IsOccupantIncluded(&prop));
+        cSC4StringSpecificationOccupantFilter empty;
+        CHECK(empty.IsOccupantIncluded(&prop) && empty.Types().empty() && empty.BoxMaximum()[0] < -1e30f);
+    }
+    // the misc commands
+    MiscHostFake misc;
+    SetCommandSystemSupportHost(&misc);
+    auto* support = new cGZMiscCommandSystemSupport();
+    support->AddRef();
+    {
+        for (int i = 0; i < 50; ++i) {   // GetRandomInteger lo..hi inclusive
+            Command c(0x8bb14dd6);
+            c.Number(0, 3).Number(1, 5);
+            support->DoMessage(&c.message);
+            const std::int32_t value = c.out.GetParameter(0)->GetValSint32();
+            CHECK(value >= 3 && value <= 5);
+        }
+        Command date(0x4c149310);
+        date.Text(0, "time");
+        support->DoMessage(&date.message);
+        const std::string time = date.OutText(0);
+        CHECK(time.size() >= 7 && time.find('/') == std::string::npos && time.find(':') != std::string::npos);
+        Command both(0x4c149310);
+        support->DoMessage(&both.message);
+        CHECK(both.OutText(0).find('/') != std::string::npos && both.OutText(0).find(' ') != std::string::npos);
+        Command desktop(0xcbb14bdc);
+        desktop.Text(0, "Desktop");
+        support->DoMessage(&desktop.message);
+        CHECK(desktop.OutText(0) == "/home/test/Desktop/" && desktop.Status() == 0);
+        Command unknown(0xcbb14bdc);
+        unknown.Text(0, "Nowhere");
+        support->DoMessage(&unknown.message);
+        CHECK(unknown.Status() == 1);
+        Command mem(0xcc363667);
+        mem.Text(0, "RAM_max");   // lowered first
+        support->DoMessage(&mem.message);
+        CHECK(mem.out.GetParameter(0)->GetValUint32() == 22);
+        Command frames(0x2bac2385);
+        support->DoMessage(&frames.message);
+        CHECK(frames.out.GetParameter(0)->GetValUint32() == 1234);
+        Command delay(0xcbb17c11);
+        delay.Text(0, "frames");
+        cRZVariant n(std::uint32_t(7));
+        delay.in.SetParameter(1, n);
+        support->DoMessage(&delay.message);
+        CHECK(misc.delays == 1 && misc.lastDelay == 7 && !misc.lastTimed);
+        Command safe(0x0bce8aa5);
+        support->DoMessage(&safe.message);
+        CHECK(safe.out.GetParameter(0)->GetValBool());
+        misc.locks = 1;
+        Command locked(0x0bce8aa5);
+        support->DoMessage(&locked.message);
+        CHECK(!locked.out.GetParameter(0)->GetValBool());
+        Command registry(0x4bb17c4d);
+        registry.Text(0, "HKEY_CURRENT_USER\\Software\\x");
+        support->DoMessage(&registry.message);
+        CHECK(registry.Status() == 2);
+    }
+    // WaitForMessage2: waiting (1), the message arrives, the next call answers 0 and the entry goes
+    {
+        auto wait = [&](std::uint32_t command) {
+            Command c(command);
+            cRZVariant type(std::uint32_t(0x12345678));
+            c.in.SetParameter(0, type);
+            c.Text(1, "script");
+            support->DoMessage(&c.message);
+            return c.Status();
+        };
+        CHECK(wait(0xcbac32f4) == 1);
+        CHECK(wait(0xcbac32f4) == 1);
+        cRZMessage2Standard arrived;
+        arrived.AddRef();
+        arrived.SetType(0x12345678);
+        support->DoMessage(&arrived);
+        CHECK(wait(0xcbac32f4) == 0);
+        CHECK(wait(0xcbac32f4) == 1);   // waiting again
+        CHECK(wait(0xebac3957) == 0);   // cancelled
+        CHECK(wait(0xebac3957) == 0);   // nothing to cancel
+    }
+    support->Release();
+    // the tool commands
+    ToolHostFake tool;
+    SetToolCommandSupportHost(&tool);
+    auto* tools = new cGZToolCommandSystemSupport();
+    tools->AddRef();
+    {
+        Command demolish(0x2bb48d41);
+        demolish.Number(0, 1).Number(1, 1).Number(2, 2).Number(3, 2);
+        demolish.Number(4, 5).Number(5, 5).Number(6, 6).Number(7, 7);   // a second rectangle (x1 > x0, z1 > z0)
+        demolish.Number(8, 9).Number(9, 9).Number(10, 9).Number(11, 9);   // stops here: not larger
+        demolish.Text(12, "Explode");
+        tools->DoMessage(&demolish.message);
+        CHECK(demolish.Status() == 0 && tool.privilege == 1 && tool.flags == 2);
+        CHECK(tool.region.bounds.x0 == 1 && tool.region.bounds.x1 == 6 && tool.region.bounds.z1 == 7);
+        CHECK(tool.region.Test(1, 1) && tool.region.Test(6, 7) && !tool.region.Test(4, 4) && !tool.region.Test(9, 9));
+        CHECK(demolish.out.GetParameter(0)->GetValSint64() == 77);
+        Command zone(0xebb48d31);
+        zone.Number(0, 3).Number(1, 0).Number(2, 0).Number(3, 1).Number(4, 1).Text(5, "Sim");
+        tools->DoMessage(&zone.message);
+        CHECK(zone.Status() == 0 && tool.zoneType == 3 && tool.region.Test(1, 1));
+        Command intersection(0x2badf573);
+        intersection.Number(0, 1);
+        tools->DoMessage(&intersection.message);
+        CHECK(intersection.Status() == 2);   // the original never places one
+        Command target(0x0bb9853c);
+        target.Text(0, "cell");
+        tools->DoMessage(&target.message);
+        CHECK(target.out.GetParameter(0)->GetValSint32() == 6 && target.out.GetParameter(1)->GetValSint32() == 20);
+        Command set(0x8bb756a4);
+        set.Text(0, "cell").Number(1, 4).Number(2, 2);
+        tools->DoMessage(&set.message);
+        CHECK(set.Status() == 0 && tool.moved[0] == 72.0f && tool.moved[1] == 270.0f && tool.moved[2] == 40.0f);
+    }
+    tools->Release();
+    // the window commands without a window manager: nothing found
+    {
+        auto* windows = new cGZWinCommandSystemSupport();
+        windows->AddRef();
+        Command present(0xaba12ce8);
+        present.Number(0, 0x1234);
+        windows->DoMessage(&present.message);
+        CHECK(present.Status() == 2);
+        windows->Release();
+    }
+    std::printf("%s (%d failures)\n", failures ? "FAILED" : "ok", failures);
+    return failures ? 1 : 0;
+}

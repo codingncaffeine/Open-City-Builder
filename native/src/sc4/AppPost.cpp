@@ -12,6 +12,7 @@
 #include "rz/cRZDirectory.h"
 #include "rz/cRZFile.h"
 #include "sc4/App.h"
+#include "sc4/CommandSystemSupport.h"
 
 namespace {
 constexpr const char* kNetSwitch = "NetCommandGenerator";
@@ -47,17 +48,17 @@ bool cSC4App::FindTestScript(cRZString& path) {
 
 bool cSC4App::PostFrameWorkInit() {
     cIGZFrameWork* framework = framework_ ? framework_ : RZGetFramework();
-    auto support = [&](cIGZUnknown*& slot, const char* kind, const char* className) {
+    // the scripted command layer (GOG Windows 0x0045325c..0x00453350): each object made once, referenced, then Init
+    auto support = [&](cIGZUnknown*& slot, sc4::cGZCommandSystemSupport* (*make)()) {
         if (slot) return;
-        if (startupHooks_.createCommandSupport) slot = startupHooks_.createCommandSupport(kind);
-        if (slot) {
-            slot->AddRef();
-            if (startupHooks_.initializeManager) startupHooks_.initializeManager(className, slot);
-        }
+        sc4::cGZCommandSystemSupport* object = make();
+        object->AddRef();
+        slot = object;
+        object->Init();
     };
-    support(winCommandSupport_, "win", "cGZWinCommandSystemSupport");
-    support(toolCommandSupport_, "tool", "cGZToolCommandSystemSupport");
-    support(miscCommandSupport_, "misc", "cGZMiscCommandSystemSupport");
+    support(winCommandSupport_, []() -> sc4::cGZCommandSystemSupport* { return new sc4::cGZWinCommandSystemSupport(); });
+    support(toolCommandSupport_, []() -> sc4::cGZCommandSystemSupport* { return new sc4::cGZToolCommandSystemSupport(); });
+    support(miscCommandSupport_, []() -> sc4::cGZCommandSystemSupport* { return new sc4::cGZMiscCommandSystemSupport(); });
 
     // -NetCommandGenerator:on|enabled
     bool netGenerator = false;

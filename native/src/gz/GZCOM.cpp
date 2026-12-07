@@ -255,7 +255,7 @@ __attribute__((weak)) void* GZCOM_CreatecSC4NetworkOccupantFilter() { SC4_UNWIRE
 // weak fallback: GZCOMCreators*.cpp provide the real constructor-backed creator when linked
 __attribute__((weak)) void* GZCOM_CreatecSC4ViewLevelOccupantFilter() { SC4_UNWIRED("GZCOM_CreatecSC4ViewLevelOccupantFilter"); return nullptr; }
 // original allocates 0x78 bytes; the class is not recovered yet
-void* GZCOM_CreatecSC4StringSpecificationOccupantFilter() { SC4_UNWIRED("GZCOM_CreatecSC4StringSpecificationOccupantFilter"); return nullptr; }
+__attribute__((weak)) void* GZCOM_CreatecSC4StringSpecificationOccupantFilter() { SC4_UNWIRED("GZCOM_CreatecSC4StringSpecificationOccupantFilter"); return nullptr; }
 // weak fallback: GZCOMCreators*.cpp provide the real constructor-backed creator when linked
 __attribute__((weak)) void* GZCOM_CreatecSC4LandfillOccupant() { SC4_UNWIRED("GZCOM_CreatecSC4LandfillOccupant"); return nullptr; }
 // weak fallback: gzcom_creators/cSC4LotBaseTextureOccupant.cpp provides the real constructor-backed creator when linked

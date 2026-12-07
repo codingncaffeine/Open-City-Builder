@@ -13,6 +13,7 @@
 #include "rz/cRZFile.h"
 #include "rz/cRZIniFile.h"
 #include "sc4/App.h"
+#include "sc4/CommandSystemSupport.h"
 
 namespace {
 void ReleaseAndClear(cIGZUnknown*& object) {
@@ -29,9 +30,14 @@ bool cSC4App::PreFrameWorkShutdown() {
     CloseCity();
     ShutdownWinCtrlMgr();
     SavePreferences();
-    for (cIGZUnknown** support : {&field788_, &winCommandSupport_, &toolCommandSupport_, &miscCommandSupport_}) {
+    if (field788_) {
+        if (startupHooks_.shutdownManager) startupHooks_.shutdownManager("cRZNetCommandGenerator", field788_);
+        ReleaseAndClear(field788_);
+    }
+    // the command layer (GOG Windows 0x0044995d..0x004499c9): Shutdown (slot 0x1c), then the reference goes
+    for (cIGZUnknown** support : {&winCommandSupport_, &toolCommandSupport_, &miscCommandSupport_}) {
         if (!*support) continue;
-        if (startupHooks_.shutdownManager) startupHooks_.shutdownManager(support == &field788_ ? "cRZNetCommandGenerator" : "CommandSystemSupport", *support);
+        static_cast<sc4::cGZCommandSystemSupport*>(*support)->Shutdown();
         ReleaseAndClear(*support);
     }
     return true;

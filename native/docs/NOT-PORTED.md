@@ -1,6 +1,6 @@
 # Functions of the GOG Windows build that are not ported
 
-These 77 functions exist in the GOG Windows build (SimCity 4 Deluxe 1.1.641) but have no counterpart in Open City
+These 78 functions exist in the GOG Windows build (SimCity 4 Deluxe 1.1.641) but have no counterpart in Open City
 Builder. The reason is not that they were hard to port: nothing in the shipped game ever runs them, so porting them
 would add code that never executes. The evidence for each family is below. If a later find shows one of them is
 reachable (a plugin, a setting, a code path missed here), this file says where it is and what it would take.
@@ -176,21 +176,26 @@ To bring it back: port the factory from these addresses and give `cSC4PropOccupa
 | `0x005edef0` | cSC4PropPlacementPropertiesFactory Read |
 | `0x005edf90` | cSC4PropPlacementPropertiesFactory Write |
 
-## 7. The string specification occupant filter (2 functions)
+## 7. The scripted window commands' input events (3 functions)
 
-What they are: `cSC4StringSpecificationOccupantFilter` (class `0x0bceb6c2`): its constructor parses a text
-specification into three lists (occupant types, IsOfType values, a third id list) and IsOccupantIncluded requires a
-match on every list that is not empty.
+What they are: the key and mouse-button names of `GZWinGenerateInputEvent` (`0x005c66b0`, a table from names such as
+"enter" or "left" to key codes) and the two allocators of the synthetic key and mouse messages it builds (`0x005c3f30`,
+`0x005c3f60`).
 
-Why not ported: nothing creates the class. Its class id appears only in its own GetGZCLSID (`0x005eb8f0`); only its GZCOM
-creator could make it, and no code or data asks for that class. Open City Builder's creator reports itself as unwired.
+Why not ported: every event they help build is handed to an input queue held at `+0x24` of `cGZWinCommandSystemSupport`,
+and nothing in the GOG Windows build ever sets that field: the constructor (`0x005c4db0`) writes zero and no other code
+writes it. The shipped game therefore calls through a null pointer when a script sends a key, button, character or
+wheel event. Open City Builder ports the command and its cursor move (which does not use the queue) and drops the other
+events. Until 2026-12-07 this section held `cSC4StringSpecificationOccupantFilter`, wrongly listed as never created: the
+`GetOccupantCount` command creates it, and it is ported now (phase 6m).
 
-To bring it back: port the class from these addresses and its creator (`0x005ebbd0`).
+To bring it back: give the window commands an input queue (the window manager's message input) and port the name table.
 
 | GOG Windows address | What it is |
 |---|---|
-| `0x005eba70` | the specification parser called by the constructor |
-| `0x005e9f20` | IsOccupantIncluded |
+| `0x005c66b0` | the key and mouse-button names of GZWinGenerateInputEvent |
+| `0x005c3f30` | the synthetic mouse message allocator |
+| `0x005c3f60` | the synthetic key message allocator |
 
 ## 8. Saving the complex view filter (2 functions)
 

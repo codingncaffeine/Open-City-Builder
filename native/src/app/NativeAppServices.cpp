@@ -82,7 +82,10 @@ public:
 
 }  // namespace
 
+void InstallCommandSupportHosts();   // app/NativeCommandSupport.cpp
+
 void InstallAppServices(cSC4App& app) {
+    InstallCommandSupportHosts();   // the scripted command layer's hosts (app/NativeCommandSupport.cpp)
     InstallGamePauseServices();
     // cSC4App::FullGamePause (i386 0x00005d20): SC4GamePause(pause, true, true, true, true); the options dialog (i386 0x002bec4a)
     // runs under cSC4AutoGamePause(false, false, true, true).

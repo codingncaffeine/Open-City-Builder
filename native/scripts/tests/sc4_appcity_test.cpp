@@ -129,20 +129,11 @@ int main() {
     state.SetType(0xcbb5bb45); app->DoMessage(&state); CHECK(app->GetAppState() == 1);
     state.SetType(0x26d31ec2); app->DoMessage(&state); CHECK(app->GetAppState() == 0);
 
-    // post-framework set-up: the three command systems are created once and initialised
-    struct Support final : cIGZUnknown {
-        bool QueryInterface(std::uint32_t, void**) override { return false; }
-        std::uint32_t AddRef() override { return ++refs; }
-        std::uint32_t Release() override { return --refs; }
-        int refs = 0;
-    };
-    Support supports[3];
-    int created = 0;
+    // post-framework set-up: the command layer (sc4/CommandSystemSupport.h) is made by PostFrameWorkInit itself, once
     std::vector<std::string> initialised;
-    app->StartupHooks().createCommandSupport = [&](const char*) -> cIGZUnknown* { return &supports[created++]; };
     app->StartupHooks().initializeManager = [&](const char* name, cIGZUnknown*) { initialised.push_back(name); };
-    CHECK(app->PostFrameWorkInit() && created == 3 && initialised.size() == 3 && initialised[0] == "cGZWinCommandSystemSupport");
-    CHECK(app->PostFrameWorkInit() && created == 3);
+    CHECK(app->PostFrameWorkInit() && initialised.empty());
+    CHECK(app->PostFrameWorkInit());
     {
         std::ofstream("/tmp/appcity_script.lua") << "x";
         cRZString existing("/tmp/appcity_script.lua"), missing("/tmp/does_not_exist.lua");

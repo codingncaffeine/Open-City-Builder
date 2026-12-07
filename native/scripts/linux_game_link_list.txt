@@ -999,3 +999,8 @@ src/sndsys/SndPlay.cpp
 src/sndsys/SndMix.cpp
 src/sndsys/SndDirect.cpp
 src/sndsys/SndEngineHost.cpp
+src/sc4/MiscCommandSystemSupport.cpp
+src/sc4/ToolCommandSystemSupport.cpp
+src/sc4/WinCommandSystemSupport.cpp
+src/sc4/StringSpecificationOccupantFilter.cpp
+src/app/NativeCommandSupport.cpp
