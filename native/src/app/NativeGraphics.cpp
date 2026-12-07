@@ -125,12 +125,15 @@ bool Buffer::Fill(std::uint32_t color, const cRZRect& rect) {
 
 // A plain copy (the source's colour key honoured). With detail on either side both rectangles go to pixels; when the
 // sizes then differ (a game-size picture into a detailed buffer) the context stretches it the way it draws every picture.
+// The source is a window buffer of this class or a game picture (WinBufferOfGZBuffer: the grids' icons), never assumed.
 bool Buffer::Blt(IWinBuffer* source, const cRZRect& sourceRect, const cRZRect& destRect) {
-    auto* src = static_cast<Buffer*>(source);
-    cGZBuffer* from = src->buffer_;
-    if (onScreen_) return asBuffer_->Blt(from, src->ToPixels(sourceRect), destRect, nullptr);
-    if (!detailed_ && !src->detailed_) return buffer_->Blt(from, sourceRect, destRect, nullptr);
-    const cRZRect fromPixels = src->ToPixels(sourceRect);
+    auto* src = dynamic_cast<Buffer*>(source);
+    cIGZBuffer* from = src ? static_cast<cIGZBuffer*>(src->buffer_) : (source ? source->AsGZBuffer() : nullptr);
+    if (!from) return false;
+    const bool sourceDetailed = src && src->detailed_;
+    const cRZRect fromPixels = sourceDetailed ? src->ToPixels(sourceRect) : sourceRect;
+    if (onScreen_) return asBuffer_->Blt(from, fromPixels, destRect, nullptr);
+    if (!detailed_ && !sourceDetailed) return buffer_->Blt(from, sourceRect, destRect, nullptr);
     const cRZRect sized{destRect.left, destRect.top, destRect.left + (sourceRect.right - sourceRect.left),
                         destRect.top + (sourceRect.bottom - sourceRect.top)};   // cGZBuffer::Blt copies the source's size
     const cRZRect toPixels = ToPixels(sized);
