@@ -3,6 +3,7 @@
 // renderer (the regional terrain view and the map's tiled canvas), and the adapters between the three descriptions of a city the recovered classes use
 // (the screen's IRegionalCity, the view's IRegionCityView and the record cSC4RegionalCity).
 #pragma once
+#include "platform/Hook.h"
 #include <functional>
 #include <string>
 
@@ -24,8 +25,8 @@ struct RegionScreenServices {
     Graphics* graphics = nullptr;
     gd::cIGZGDriver* driver = nullptr;   // the region renderer's driver (the graphic system's)
     cIGZWin* (*createWindowFromScript)(const cGZPersistResourceKey&, cIGZWin*, std::uint32_t) = nullptr;
-    std::function<cGZBuffer*(std::uint32_t group, std::uint32_t instance)> loadBitmap;
-    std::function<bool(const std::string& path, cRZAutoRefCount<cISC4RegionalCity>* holder)> loadCity;   // loads a city file and enters it
+    platform::Hook<"RegionScreenServices::loadBitmap", cGZBuffer*(std::uint32_t group, std::uint32_t instance)> loadBitmap;
+    platform::Hook<"RegionScreenServices::loadCity", bool(const std::string& path, cRZAutoRefCount<cISC4RegionalCity>* holder)> loadCity;   // loads a city file and enters it
 
 };
 

@@ -13,6 +13,7 @@
 // translucency, colour cursor), the restart notice page shows first and its own Accept finishes. Default Settings loads
 // the application's automatic choice (GetAutoVideoPreferences). Cancel leaves the preferences alone.
 #pragma once
+#include "platform/Hook.h"
 #include <cstdint>
 #include <functional>
 
@@ -22,16 +23,16 @@
 namespace sc4 {
 
 struct VideoPreferencesServices {
-    std::function<cIGZWinMgr*()> windowManager;
-    std::function<std::uint8_t*()> preferences;                 // SL::spPreferences (the 0x1734-byte blob)
-    std::function<void()> savePreferences;                      // cISC4App::SavePreferences
-    std::function<void(std::uint8_t* block)> applyVideo;        // cISC4App::ApplyVideoPreferences(blob + 0xf0c)
-    std::function<void(std::uint8_t* block)> automaticVideo;    // cISC4App::GetAutoVideoPreferences(blob + 0xf0c)
-    std::function<void(std::uint32_t type)> postMessage;        // SL::spMS2->MessagePost
-    std::function<void(bool begin)> gamePause;
+    platform::Hook<"VideoPreferencesServices::windowManager", cIGZWinMgr*()> windowManager;
+    platform::Hook<"VideoPreferencesServices::preferences", std::uint8_t*()> preferences;                 // SL::spPreferences (the 0x1734-byte blob)
+    platform::Hook<"VideoPreferencesServices::savePreferences", void()> savePreferences;                      // cISC4App::SavePreferences
+    platform::Hook<"VideoPreferencesServices::applyVideo", void(std::uint8_t* block)> applyVideo;        // cISC4App::ApplyVideoPreferences(blob + 0xf0c)
+    platform::Hook<"VideoPreferencesServices::automaticVideo", void(std::uint8_t* block)> automaticVideo;    // cISC4App::GetAutoVideoPreferences(blob + 0xf0c)
+    platform::Hook<"VideoPreferencesServices::postMessage", void(std::uint32_t type)> postMessage;        // SL::spMS2->MessagePost
+    platform::Hook<"VideoPreferencesServices::gamePause", void(bool begin)> gamePause;
     // The resolution buttons: choice 0..3 (false when there is none) and the resolution running now (preselected).
-    std::function<bool(int index, int& width, int& height)> resolution;
-    std::function<int()> currentHeight;
+    platform::Hook<"VideoPreferencesServices::resolution", bool(int index, int& width, int& height)> resolution;
+    platform::Hook<"VideoPreferencesServices::currentHeight", int()> currentHeight;
 };
 VideoPreferencesServices& GetVideoPreferencesServices();
 

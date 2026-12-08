@@ -582,7 +582,7 @@ struct StubView3DWin final : IView3DWinHost {
     // new cSC4PanelUIWinProc (AddGUI @ 0x1007892fc): the options bar's save / region / quit / snapshot buttons become view commands
     gz::cIGZWinProc* CreatePanelUIWinProc() override {
         PanelServices& services = GetPanelServices();
-        if (!services.hasView3D) {
+        if (!services.hasView3D.isSet()) {
             services.hasView3D = [] { return CityView3DWin() != nullptr; };
             services.executeCommand = [this](std::uint32_t command) { ExecuteCommand(command); };
         }
@@ -934,7 +934,7 @@ void RunGameOptionsDialog(std::function<std::uint8_t*()> preferences) {
     if (!ActiveWinMgr() || !ActiveWinMgr()->modalDialogs) return;
     sc4::GamePreferencesServices& services = sc4::GetGamePreferencesServices();
     services.preferences = std::move(preferences);
-    if (!services.windowManager) {
+    if (!services.windowManager.isSet()) {
         services.windowManager = [] { return static_cast<cIGZWinMgr*>(ActiveWinMgr()); };
         services.cityLoaded = [] { return LoadedCity() != nullptr; };
         services.appPresent = [] { return BootApplication() != nullptr; };
@@ -978,7 +978,7 @@ void RunAudioOptionsDialog(std::function<std::uint8_t*()> preferences) {
     if (!ActiveWinMgr() || !ActiveWinMgr()->modalDialogs || cSC4AudioPreferencesWinProc::Displayed()) return;
     sc4::AudioPreferencesServices& services = sc4::GetAudioPreferencesServices();
     services.preferences = std::move(preferences);
-    if (!services.windowManager) {
+    if (!services.windowManager.isSet()) {
         services.windowManager = [] { return static_cast<cIGZWinMgr*>(ActiveWinMgr()); };
         services.savePreferences = [] { if (cSC4App* app = BootApplication()) app->SavePreferences(); };
         services.dataDirectory = [] { return platform::GameDataDir(); };
@@ -999,7 +999,7 @@ void RunGraphicOptionsDialog(std::function<std::uint8_t*()> preferences) {
     if (!ActiveWinMgr() || !ActiveWinMgr()->modalDialogs || cSC4VideoPreferencesWinProc::Displayed()) return;
     sc4::VideoPreferencesServices& services = sc4::GetVideoPreferencesServices();
     services.preferences = std::move(preferences);
-    if (!services.windowManager) {
+    if (!services.windowManager.isSet()) {
         services.windowManager = [] { return static_cast<cIGZWinMgr*>(ActiveWinMgr()); };
         services.savePreferences = [] { if (cSC4App* app = BootApplication()) app->SavePreferences(); };
         services.applyVideo = [](std::uint8_t* block) {

@@ -21,6 +21,7 @@
 // Not modelled: the Mac build's iTunes mode and custom tunes (the check box is shown disabled: there is no custom tunes
 // folder natively yet).
 #pragma once
+#include "platform/Hook.h"
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -31,11 +32,11 @@
 namespace sc4 {
 
 struct AudioPreferencesServices {
-    std::function<cIGZWinMgr*()> windowManager;
-    std::function<std::uint8_t*()> preferences;                 // SL::spPreferences (the 0x1734-byte blob)
-    std::function<void()> savePreferences;                      // SL::spSC4 vslot 0x44
-    std::function<void(bool begin)> gamePause;
-    std::function<std::string()> dataDirectory;                 // "<GameData>/"
+    platform::Hook<"AudioPreferencesServices::windowManager", cIGZWinMgr*()> windowManager;
+    platform::Hook<"AudioPreferencesServices::preferences", std::uint8_t*()> preferences;                 // SL::spPreferences (the 0x1734-byte blob)
+    platform::Hook<"AudioPreferencesServices::savePreferences", void()> savePreferences;                      // SL::spSC4 vslot 0x44
+    platform::Hook<"AudioPreferencesServices::gamePause", void(bool begin)> gamePause;
+    platform::Hook<"AudioPreferencesServices::dataDirectory", std::string()> dataDirectory;                 // "<GameData>/"
 };
 AudioPreferencesServices& GetAudioPreferencesServices();
 

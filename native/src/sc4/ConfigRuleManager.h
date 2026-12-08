@@ -14,6 +14,7 @@
 // lines (the automatic setting, GetOptionGroupAutoSetting) both go through them.
 // The machine information (GatherInformation) is the platform's: ConfigRuleServices::gatherInformation fills it.
 #pragma once
+#include "platform/Hook.h"
 #include <bitset>
 #include <cstdint>
 #include <functional>
@@ -80,10 +81,10 @@ struct cSC4OptionGroup {
 };
 
 struct ConfigRuleServices {
-    std::function<void(ConfigInformation& info, cSC4RenderProperties* properties)> gatherInformation;
-    std::function<std::string()> dataDirectory;       // SL::DataDirectory, with its trailing separator
-    std::function<std::string()> userDataDirectory;   // SL::UserDataDirectory, with its trailing separator
-    std::function<bool()> firstTime;                  // the preference byte +0xf0c (video auto-configure): "prefsFirstTime"
+    platform::Hook<"ConfigRuleServices::gatherInformation", void(ConfigInformation& info, cSC4RenderProperties* properties)> gatherInformation;
+    platform::Hook<"ConfigRuleServices::dataDirectory", std::string()> dataDirectory;       // SL::DataDirectory, with its trailing separator
+    platform::Hook<"ConfigRuleServices::userDataDirectory", std::string()> userDataDirectory;   // SL::UserDataDirectory, with its trailing separator
+    platform::Hook<"ConfigRuleServices::firstTime", bool()> firstTime;                  // the preference byte +0xf0c (video auto-configure): "prefsFirstTime"
 };
 ConfigRuleServices& GetConfigRuleServices();
 

@@ -32,6 +32,7 @@
 // Not recovered / behind seams: the framework registry (DirectoryFilesServices::registry), file system and language
 // manager services; the timer's SDL thread is cRZCallbackTimer.
 #pragma once
+#include "platform/Hook.h"
 #include <cstdint>
 #include <functional>
 #include <list>
@@ -143,9 +144,9 @@ protected:
 struct DirectoryFilesServices {
     cIGZRegistryCategories* registry = nullptr;
     // cIGZFileSystem::DataDirectory() (service 0x2073215d), used for "%DataDirectory%"; unset = no file system service.
-    std::function<const char*()> dataDirectory;
+    platform::Hook<"DirectoryFilesServices::dataDirectory", const char*()> dataDirectory;
     // cIGZLanguageManager::GetLanguageDirectoryName(out, 0) (service 0x441e5070), used for "%Language%"; unset = none.
-    std::function<void(cRZString& out)> languageDirectory;
+    platform::Hook<"DirectoryFilesServices::languageDirectory", void(cRZString& out)> languageDirectory;
 };
 void SetDirectoryFilesServices(const DirectoryFilesServices& services);
 const DirectoryFilesServices& GetDirectoryFilesServices();

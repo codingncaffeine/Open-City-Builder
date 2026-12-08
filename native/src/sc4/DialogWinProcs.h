@@ -10,6 +10,7 @@
 //  * cSC4CreditsWinProc: the credits dialog (script instance 0xca551016, window id 0x0a592004). The HTML text view it
 //    fills (cGZWinHTML) is set up through ICreditsView.
 #pragma once
+#include "platform/Hook.h"
 #include <cstdint>
 #include <functional>
 
@@ -38,9 +39,9 @@ bool SC4CreateWindowFromScript(const cGZPersistResourceKey& key, cIGZWin* parent
 
 // Things the dialogs need around them.
 struct DialogServices {
-    std::function<cSLWinLocationSaver*()> locationSaver;       // SL::spWinLocationSaver
-    std::function<void(bool)> busyCursor;                      // cRZAutoCursor(0xf) around attaching the procedure
-    std::function<void(const cIGZString& in, cIGZString& out)> detokenize;   // the string detokenizer (%token% -> text)
+    platform::Hook<"DialogServices::locationSaver", cSLWinLocationSaver*()> locationSaver;       // SL::spWinLocationSaver
+    platform::Hook<"DialogServices::busyCursor", void(bool)> busyCursor;                      // cRZAutoCursor(0xf) around attaching the procedure
+    platform::Hook<"DialogServices::detokenize", void(const cIGZString& in, cIGZString& out)> detokenize;   // the string detokenizer (%token% -> text)
 };
 DialogServices& GetDialogServices();
 

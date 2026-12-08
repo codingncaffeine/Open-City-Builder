@@ -9,6 +9,7 @@
 // Transition types: 0 default (fade), 1 immediate, 2 cancel without bookkeeping.
 // Quirks kept: SetFloatParams accepts type 0x13 but the original sized its table for 0x13 entries (this one holds 0x14).
 #pragma once
+#include "platform/Hook.h"
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -37,9 +38,9 @@ public:
 
 // The 3D view (SC4ViewUtilities::GetZoomAndRotation) and the occupant's first model.
 struct VisualEffectServices {
-    std::function<void(int& zoom, std::uint32_t& rotation)> zoomAndRotation;
+    platform::Hook<"VisualEffectServices::zoomAndRotation", void(int& zoom, std::uint32_t& rotation)> zoomAndRotation;
     // The first model instance of an occupant's placeable object and its transform; false when it has none.
-    std::function<bool(cISC4Occupant* occupant, void*& model, cS3DTransform& transform)> firstModel;
+    platform::Hook<"VisualEffectServices::firstModel", bool(cISC4Occupant* occupant, void*& model, cS3DTransform& transform)> firstModel;
 };
 VisualEffectServices& GetVisualEffectServices();
 

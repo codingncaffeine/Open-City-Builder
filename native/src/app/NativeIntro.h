@@ -1,5 +1,6 @@
 // The start-up intro screen (copyright clip, Maxis logo, main intro movie, splash) on the native application: NativeIntro.cpp.
 #pragma once
+#include "platform/Hook.h"
 #include <functional>
 
 class cIGZWin;
@@ -9,7 +10,10 @@ namespace native {
 
 // What the intro screen reaches through SL::spWinSC4App and the graphic system.
 struct IntroServices {
-    std::function<void()> destroyCurrentScreen, createRegionScreen, createSplashScreen, clearScreenToBlack;
+    platform::Hook<"IntroServices::destroyCurrentScreen", void()> destroyCurrentScreen;
+    platform::Hook<"IntroServices::createRegionScreen", void()> createRegionScreen;
+    platform::Hook<"IntroServices::createSplashScreen", void()> createSplashScreen;
+    platform::Hook<"IntroServices::clearScreenToBlack", void()> clearScreenToBlack;
 };
 void SetIntroServices(const IntroServices& services);
 

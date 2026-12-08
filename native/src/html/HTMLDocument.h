@@ -14,6 +14,7 @@
 // Services the original reaches through the framework are passed in HtmlServices; images are requested through the
 // web system and delivered to the elements (cHTMLIMG, the body background) when the download finishes.
 #pragma once
+#include "platform/Hook.h"
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -233,9 +234,9 @@ struct HtmlServices {
     IHtmlFontSystem* fonts = nullptr;
     IHtmlImageDecoder* images = nullptr;
     // makes the bullet pictures; null falls back to no bullet
-    std::function<IHtmlBitmap*(int size, Color background, Color foreground, bool disc)> createBullet;
-    std::function<std::string(const std::string& href, const std::string& base)> resolveUrl;     // cRZURL::ChangeURL
-    std::function<std::string()> makeTempPath;                                                    // cRZFile::MakeTempPathName
+    platform::Hook<"HtmlServices::createBullet", IHtmlBitmap*(int size, Color background, Color foreground, bool disc)> createBullet;
+    platform::Hook<"HtmlServices::resolveUrl", std::string(const std::string& href, const std::string& base)> resolveUrl;     // cRZURL::ChangeURL
+    platform::Hook<"HtmlServices::makeTempPath", std::string()> makeTempPath;                                                    // cRZFile::MakeTempPathName
 };
 
 // A finished download as the message handler sees it.

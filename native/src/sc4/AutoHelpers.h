@@ -8,6 +8,7 @@
 //  * AutoLoadStream / AutoSaveStream: open the record {type, group, instance} of a segment as a stream (saving also
 //    writes the u16 version, loading reads it); stay closed when the open or the version I/O fails.
 #pragma once
+#include "platform/Hook.h"
 #include <cstdint>
 #include <functional>
 
@@ -20,11 +21,11 @@ namespace sc4 {
 // What SC4GamePause pauses (i386 0x000248cc): the graphic system's draw, the animation ticks, the simulator and the city's
 // 24-hour clock. Each is found as the original finds it (a system service, or the app's city) and is skipped when absent.
 struct GamePauseServices {
-    std::function<void(bool pause)> graphics;       // service 0xc416025c: PauseDraw (i386 vslot 0x48) / UnpauseDraw (0x4c)
-    std::function<void(bool pause)> animation;      // service 0x86ad10ec: PauseAnimationSystem(pause) (i386 0x30)
-    std::function<void(bool pause)> simulator;      // service 0x46956659: HiddenPause (i386 0x28) / HiddenResume (0x34)
-    std::function<void(bool pause)> clock;          // cISC4App GetCity (0x94) -> Get24HourClock (0x158) -> HiddenPause(pause) (0x68)
-    std::function<void()> flushInput;               // RZ::WM() vslot 0x4c FlushInputMessageQueue (the canvas's; empty on the Mac build)
+    platform::Hook<"GamePauseServices::graphics", void(bool pause)> graphics;       // service 0xc416025c: PauseDraw (i386 vslot 0x48) / UnpauseDraw (0x4c)
+    platform::Hook<"GamePauseServices::animation", void(bool pause)> animation;      // service 0x86ad10ec: PauseAnimationSystem(pause) (i386 0x30)
+    platform::Hook<"GamePauseServices::simulator", void(bool pause)> simulator;      // service 0x46956659: HiddenPause (i386 0x28) / HiddenResume (0x34)
+    platform::Hook<"GamePauseServices::clock", void(bool pause)> clock;          // cISC4App GetCity (0x94) -> Get24HourClock (0x158) -> HiddenPause(pause) (0x68)
+    platform::Hook<"GamePauseServices::flushInput", void()> flushInput;               // RZ::WM() vslot 0x4c FlushInputMessageQueue (the canvas's; empty on the Mac build)
 };
 GamePauseServices& GetGamePauseServices();
 // SC4GamePause(pause, graphics, animation, simulator, clock)  @ 0x10003903e

@@ -5,6 +5,7 @@
 // down; the close button 0x42b7c356 ends it. Shutdown stores the window position and clears preference byte 0x4ee.
 // The seconds counter is (julian day - epoch day) * 86400 + the time of day.
 #pragma once
+#include "platform/Hook.h"
 #include <cstdint>
 #include <ctime>
 #include <functional>
@@ -19,11 +20,11 @@
 namespace sc4 {
 
 struct TimeDisplayServices {
-    std::function<cIGZWin*()> appWindow;                                    // SL::spWinSC4AppWin
-    std::function<cSLWinLocationSaver*()> locationSaver;
-    std::function<std::uint8_t*()> preferences;                             // SL::spPreferences
-    std::function<std::string(std::uint32_t hour, std::uint32_t minute)> formatTime;   // language manager (service 0x441e5070)
-    std::function<std::time_t()> now;                                       // time(): defaults to the system clock
+    platform::Hook<"TimeDisplayServices::appWindow", cIGZWin*()> appWindow;                                    // SL::spWinSC4AppWin
+    platform::Hook<"TimeDisplayServices::locationSaver", cSLWinLocationSaver*()> locationSaver;
+    platform::Hook<"TimeDisplayServices::preferences", std::uint8_t*()> preferences;                             // SL::spPreferences
+    platform::Hook<"TimeDisplayServices::formatTime", std::string(std::uint32_t hour, std::uint32_t minute)> formatTime;   // language manager (service 0x441e5070)
+    platform::Hook<"TimeDisplayServices::now", std::time_t()> now;                                       // time(): defaults to the system clock
 };
 TimeDisplayServices& GetTimeDisplayServices();
 

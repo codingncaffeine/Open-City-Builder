@@ -9,6 +9,7 @@
 //  * String records are {0x2026960b, group, instance} serial records holding one string.
 //  * City serial numbers: the seconds since 1 Jan 2000 (local time) shifted left by four, plus a random nibble.
 #pragma once
+#include "platform/Hook.h"
 #include <cstdint>
 #include <functional>
 
@@ -21,8 +22,8 @@
 namespace sc4 {
 
 struct SaveGameServices {
-    std::function<cIGZPersistDBSegment*()> createCitySegment;     // new cSC4DBSegment (AddRef'd)
-    std::function<cISC4RegionalCity*()> createRegionalCity;       // new cSC4RegionalCity (AddRef'd) when COM has none
+    platform::Hook<"SaveGameServices::createCitySegment", cIGZPersistDBSegment*()> createCitySegment;     // new cSC4DBSegment (AddRef'd)
+    platform::Hook<"SaveGameServices::createRegionalCity", cISC4RegionalCity*()> createRegionalCity;       // new cSC4RegionalCity (AddRef'd) when COM has none
 };
 SaveGameServices& GetSaveGameServices();
 

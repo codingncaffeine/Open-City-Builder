@@ -10,6 +10,7 @@
 // +0x50 effect handle. cSC4FireOccupant: +0x68 top flames, +0x6c side flames, +0x70 counter, +0x74 stage, +0x78 max
 // stage, +0x7c hosed, +0x80 extinguish, +0x88 target, +0x90 flames, +0xa8 flames come from model points, +0xac family.
 #pragma once
+#include "platform/Hook.h"
 #include <cstdint>
 #include <functional>
 #include <vector>
@@ -51,11 +52,11 @@ struct FirePoint {
 static_assert(sizeof(FirePoint) == 0x14);
 
 struct FireServices {
-    std::function<IFlameEffect*(const char* name)> createEffect;                          // effects manager; one reference
-    std::function<int()> viewZoom;                                                        // 3D view zoom level (1 = closest)
-    std::function<bool(unsigned count, cISC4Occupant* target, std::vector<FirePoint>& out)> pointsOnModel;
-    std::function<void(cISC4Occupant* target)> buildingOnFire;                            // the "fire_occupant" notice
-    std::function<void(cISC4Occupant* target)> fireEnded;
+    platform::Hook<"FireServices::createEffect", IFlameEffect*(const char* name)> createEffect;                          // effects manager; one reference
+    platform::Hook<"FireServices::viewZoom", int()> viewZoom;                                                        // 3D view zoom level (1 = closest)
+    platform::Hook<"FireServices::pointsOnModel", bool(unsigned count, cISC4Occupant* target, std::vector<FirePoint>& out)> pointsOnModel;
+    platform::Hook<"FireServices::buildingOnFire", void(cISC4Occupant* target)> buildingOnFire;                            // the "fire_occupant" notice
+    platform::Hook<"FireServices::fireEnded", void(cISC4Occupant* target)> fireEnded;
 };
 FireServices& GetFireServices();
 

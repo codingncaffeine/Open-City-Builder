@@ -5,6 +5,7 @@
 //  * cSC4RegionSignpostAnimatorWinProc (6 functions, 0x10075a442): bobs the signpost child 0x4a630000 up and down with
 //    |sin| over a 1500 ms cycle on every tick message (message 0xa2bf8acd).
 #pragma once
+#include "platform/Hook.h"
 #include <cstdint>
 #include <functional>
 
@@ -13,9 +14,9 @@
 namespace sc4 {
 
 struct PanelServices {
-    std::function<bool()> hasView3D;                              // SL::spView3D
-    std::function<void(std::uint32_t command)> executeCommand;    // command server ExecuteCommand(id, null, null)
-    std::function<std::uint32_t()> nowMs;                         // cRZTime::GetMillisecondSystemTime
+    platform::Hook<"PanelServices::hasView3D", bool()> hasView3D;                              // SL::spView3D
+    platform::Hook<"PanelServices::executeCommand", void(std::uint32_t command)> executeCommand;    // command server ExecuteCommand(id, null, null)
+    platform::Hook<"PanelServices::nowMs", std::uint32_t()> nowMs;                         // cRZTime::GetMillisecondSystemTime
 };
 PanelServices& GetPanelServices();
 

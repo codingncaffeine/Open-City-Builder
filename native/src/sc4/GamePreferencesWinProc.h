@@ -6,6 +6,7 @@
 // credits dialog. The button 0xea5e99d9 is disabled while a city is loaded (it reports to the dialog otherwise).
 // Quirk kept: ShowDialog answers false after building the dialog and true when it was already showing.
 #pragma once
+#include "platform/Hook.h"
 #include <cstdint>
 #include <functional>
 
@@ -16,17 +17,17 @@
 namespace sc4 {
 
 struct GamePreferencesServices {
-    std::function<cIGZWinMgr*()> windowManager;
-    std::function<std::uint8_t*()> preferences;                 // SL::spPreferences (the 0x1734-byte blob)
-    std::function<bool()> cityLoaded;                           // SL::spCity != 0
-    std::function<bool()> appPresent;                           // SL::spSC4 != 0
-    std::function<void(std::uint32_t type)> postMessage;        // SL::spMS2->MessagePost
-    std::function<void()> savePreferences;                      // SL::spSC4 vslot 0x88
-    std::function<void(std::uint32_t type)> sendAppMessage;     // SC4SendMessage2(type, 0, 0, 0, 0, null)
-    std::function<cSLWinLocationSaver*()> locationSaver;
-    std::function<void()> showCredits;                          // builds, shows and runs cSC4CreditsWinProc
-    std::function<void()> showMods;                             // native: the Mods window (app/NativeMods.cpp)
-    std::function<void(bool begin)> gamePause;                  // cSC4AutoGamePause(false, false, true, true)
+    platform::Hook<"GamePreferencesServices::windowManager", cIGZWinMgr*()> windowManager;
+    platform::Hook<"GamePreferencesServices::preferences", std::uint8_t*()> preferences;                 // SL::spPreferences (the 0x1734-byte blob)
+    platform::Hook<"GamePreferencesServices::cityLoaded", bool()> cityLoaded;                           // SL::spCity != 0
+    platform::Hook<"GamePreferencesServices::appPresent", bool()> appPresent;                           // SL::spSC4 != 0
+    platform::Hook<"GamePreferencesServices::postMessage", void(std::uint32_t type)> postMessage;        // SL::spMS2->MessagePost
+    platform::Hook<"GamePreferencesServices::savePreferences", void()> savePreferences;                      // SL::spSC4 vslot 0x88
+    platform::Hook<"GamePreferencesServices::sendAppMessage", void(std::uint32_t type)> sendAppMessage;     // SC4SendMessage2(type, 0, 0, 0, 0, null)
+    platform::Hook<"GamePreferencesServices::locationSaver", cSLWinLocationSaver*()> locationSaver;
+    platform::Hook<"GamePreferencesServices::showCredits", void()> showCredits;                          // builds, shows and runs cSC4CreditsWinProc
+    platform::Hook<"GamePreferencesServices::showMods", void()> showMods;                             // native: the Mods window (app/NativeMods.cpp)
+    platform::Hook<"GamePreferencesServices::gamePause", void(bool begin)> gamePause;                  // cSC4AutoGamePause(false, false, true, true)
 };
 GamePreferencesServices& GetGamePreferencesServices();
 
