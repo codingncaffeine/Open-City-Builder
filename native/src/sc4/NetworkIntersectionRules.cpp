@@ -370,6 +370,7 @@ void ReadIntersectionSection(const cRZString& section, const cRZString&, void* c
     }
     if (!section.BeginsWith("HighwayIntersectionInfo_", 0x18)) return;
     const std::uint32_t id = ConvertToUint32(section.ToChar() + 0x18);
+    if (std::getenv("SC4_DEBUG") && data->rules->count(id)) std::fprintf(stderr, "intersection rules: %08x read again\n", id);
     cIntRule& rule = (*data->rules)[id];
     data->rule = &rule;
     rule.id = id;
@@ -488,6 +489,13 @@ void ReadHighwayIntersectionRules(cRZIniFile& ini, IntersectionRuleMap& rules) {
 // checks). Afterwards everything is shifted by minus the centre (a missing centre stays -1, so the cells shift by +1), and
 // every occupied cell gets its tile code (row * 16 + column + 1) in the tile grid and its tile in the tile map.
 void cIntRule::ParseCellsFromASCIIArt(const std::list<std::string>& lines) {
+    // The layout replaces the rule's cells. A section may take another rule with CopyFrom and then give its own CellLayout
+    // (the Network Addon Mod's rules do; the shipped ones never combine the two): the GOG Windows build (0x00609fc0)
+    // resets only the bounds and appends, so the copied cells, at the other rule's offsets, land outside the new tile grid
+    // and are written before its start (heap damage that build survives by chance; here it aborted the city load).
+    occupiedCells.clear();
+    newCells.clear();
+    checkCells.clear();
     minX = 1000;
     minZ = 1000;
     maxX = -1000;
