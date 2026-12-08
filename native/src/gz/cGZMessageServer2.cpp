@@ -16,7 +16,14 @@ IMessageServerFramework* GetMessageServerFramework() { return g_framework; }
 cGZMessageServer2::~cGZMessageServer2() {
     std::lock_guard<std::recursive_mutex> guard(notificationLock_);
     walking_ = 0;
-    table_.clear();      // releases every listener reference
+    // Releases every listener reference. The table is moved out first: a listener whose last reference goes here can shut down
+    // and remove its own notifications, which must find an empty table, not the one being destroyed. Same for delayed_.
+    std::unordered_map<std::uint32_t, TargetList> table;
+    table.swap(table_);
+    std::list<DelayedAddOrRemove> delayed;
+    delayed.swap(delayed_);
+    table.clear();
+    delayed.clear();
 }
 
 bool cGZMessageServer2::QueryInterface(std::uint32_t iid, void** out) {

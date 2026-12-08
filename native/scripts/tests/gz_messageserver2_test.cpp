@@ -22,6 +22,24 @@ struct Target final : cIGZMessageTarget2 {
     }
 };
 
+// A listener that, on its last reference, removes its own notifications from the server (as cSC4NetworkTool::Shutdown from its
+// destructor): the server's destructor releases it while emptying its table.
+struct SelfRemovingTarget final : cIGZMessageTarget2 {
+    cGZMessageServer2* server = nullptr;
+    int refs = 1, removals = 0;
+    bool QueryInterface(std::uint32_t, void**) override { return false; }
+    std::uint32_t AddRef() override { return ++refs; }
+    std::uint32_t Release() override {
+        if (--refs == 0) {
+            for (std::uint32_t type : {20u, 21u}) removals += server->RemoveNotification(this, type) ? 1 : 0;
+            delete this;
+            return 0;
+        }
+        return refs;
+    }
+    bool DoMessage(cIGZMessage2*) override { return true; }
+};
+
 struct Framework final : IMessageServerFramework {
     int added = 0, removed = 0;
     void AddTickClient(cIGZSystemService*) override { ++added; }
@@ -117,6 +135,22 @@ int main() {
     ten->Release();
     eleven->Release();
     for (int i = 0; i < 3; ++i) server->Release();   // the two QueryInterface calls above took a reference each
+    {   // a listener whose last reference goes in the server's destructor removes its notifications from an empty table
+        auto* dying = new cGZMessageServer2();
+        dying->AddRef();
+        auto* tool = new SelfRemovingTarget();
+        tool->server = dying;
+        CHECK(dying->AddNotification(tool, 20) && dying->AddNotification(tool, 21) && tool->refs == 3);
+        tool->Release();   // only the server's references are left
+        struct Watch final : cIGZMessageTarget2 {   // outlives the server; counts nothing, keeps a second list alive
+            bool QueryInterface(std::uint32_t, void**) override { return false; }
+            std::uint32_t AddRef() override { return 2; }
+            std::uint32_t Release() override { return 1; }
+            bool DoMessage(cIGZMessage2*) override { return true; }
+        } watch;
+        CHECK(dying->AddNotification(&watch, 20));
+        dying->Release();   // under ASan the old destructor read the table it was freeing
+    }
     SetMessageServerFramework(nullptr);
     std::printf(failures ? "FAILED\n" : "OK\n");
     return failures != 0;
