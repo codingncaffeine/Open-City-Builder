@@ -267,6 +267,8 @@ public:
     virtual IGrowthDeveloperRef* CreateGrowthDeveloper() = 0;               // new cSC4GrowthDeveloper (reference-initialised)
     // a developer the city file's record holds (a cSC4GrowthDeveloper the load made); null when the object is not one
     virtual IGrowthDeveloperRef* AdoptGrowthDeveloper(cIGZUnknown*) { return nullptr; }
+    // Shutdown (Windows 0x0069a210) lets every developer of the map go: the developer's Shutdown (vslot 0x10), then its Release.
+    virtual void ReleaseGrowthDeveloper(IGrowthDeveloperRef*) {}
     virtual float SurfaceHeightForFootprint(const float rect[4]) = 0;       // the lot developer (i386 +0x88) vslot 0x44(rect, 0, 1)
     virtual void CellToPosition(int x, int z, float& px, float& pz) = 0;    // city (this+0x30) vslot 0x308
     virtual void PositionToCell(float x, float z, int& cx, int& cz) = 0;    // city vslot 0x2f8

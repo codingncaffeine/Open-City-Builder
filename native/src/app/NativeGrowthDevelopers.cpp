@@ -37,6 +37,13 @@ void* AdoptGrowthDeveloper(cIGZUnknown* object) {
     return developer;
 }
 
+void ReleaseGrowthDeveloper(void* developer) {
+    if (!developer) return;
+    auto* growth = static_cast<sc4::cSC4GrowthDeveloper*>(developer);
+    growth->Shutdown();
+    growth->Release();
+}
+
 std::uint32_t GrowthDeveloperSubType(void* developer) {
     return developer ? static_cast<std::uint32_t>(static_cast<sc4::cSC4GrowthDeveloper*>(developer)->GetSubType()) : 0;
 }

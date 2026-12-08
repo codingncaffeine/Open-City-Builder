@@ -516,6 +516,10 @@ bool cSC4BuildingDevelopmentSimulator::Shutdown() {
     }
     for (cIGZUnknown* occupant : civicOccupants_) if (occupant) occupant->Release();
     civicOccupants_.clear();
+    // Windows 0x0069a210: every developer of the map is shut down and released, then the map is emptied.
+    for (auto& entry : developers_)
+        if (entry.second && placement_) placement_->ReleaseGrowthDeveloper(entry.second);
+    developers_.clear();
     SetBuildingMap(nullptr);   // i386 0x000f844e releases +0x48
     stage_ = 0;
     idleCursorValid_ = false;

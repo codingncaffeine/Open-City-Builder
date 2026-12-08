@@ -15,6 +15,7 @@ namespace native {
 
 void* NewGrowthDeveloper();                                          // new cSC4GrowthDeveloper, one reference
 void* AdoptGrowthDeveloper(cIGZUnknown* object);                     // a loaded cSC4GrowthDeveloper, one more reference; null if not one
+void ReleaseGrowthDeveloper(void* developer);                        // Shutdown (vslot 0x10), then one Release
 // The current city's developers (the building development simulator's map, NativeBuildingDevelopment.cpp)
 std::vector<void*> CityGrowthDeveloperHandles();
 bool GrowthDeveloperInit(void* developer, sc4::cISCPropertyHolder* exemplar);   // vslot 0x18

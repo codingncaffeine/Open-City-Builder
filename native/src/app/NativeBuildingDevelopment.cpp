@@ -128,6 +128,9 @@ class GrowthDeveloperRef final : public IGrowthDeveloperRef {
 public:
     GrowthDeveloperRef() : developer_(NewGrowthDeveloper()) {}
     explicit GrowthDeveloperRef(void* adopted) : developer_(adopted) {}
+    ~GrowthDeveloperRef() override { native::ReleaseGrowthDeveloper(developer_); }   // the wrapper's one reference
+    GrowthDeveloperRef(const GrowthDeveloperRef&) = delete;
+    GrowthDeveloperRef& operator=(const GrowthDeveloperRef&) = delete;
     void Init(cISCPropertyHolder* properties) override { GrowthDeveloperInit(developer_, properties); }
     void StartMapUpdate() override { GrowthDeveloperStartMapUpdate(developer_); }
     bool IsMapUpdateFinished() const override { return GrowthDeveloperMapUpdateFinished(developer_); }
@@ -280,6 +283,7 @@ public:
         void* developer = native::AdoptGrowthDeveloper(object);
         return developer ? new GrowthDeveloperRef(developer) : nullptr;
     }
+    void ReleaseGrowthDeveloper(IGrowthDeveloperRef* developer) override { delete static_cast<GrowthDeveloperRef*>(developer); }   // every one this host made is one
     // AddNewBuildingOccupant (i386 0x000fc94e): the lot developer (+0x88) vslot 0x44 GetLowestOrHighestAreaAltitude(rect, highest, with water) over the
     // building's bounds as they are (the original passes the footprint before it is placed at the position).
     float SurfaceHeightForFootprint(const float rect[4]) override {
