@@ -2,6 +2,7 @@
 #include "sc4/AppResources.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -62,7 +63,10 @@ std::vector<std::string> DatFilesIn(const std::string& directory) {
     if (!std::filesystem::is_directory(directory, error)) return names;
     for (const auto& entry : std::filesystem::directory_iterator(directory, error)) {
         std::string name = entry.path().filename().string();
-        if (entry.is_regular_file() && name.size() > 4 && name.compare(name.size() - 4, 4, ".dat") == 0) names.push_back(name);
+        // the *.dat glob matches the extension in any case, as on the original's file system (English/SimCityLocale.DAT)
+        std::string extension = name.size() > 4 ? name.substr(name.size() - 4) : std::string();
+        for (char& c : extension) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        if (entry.is_regular_file() && extension == ".dat") names.push_back(name);
     }
     std::sort(names.begin(), names.end());
     return names;
@@ -79,10 +83,13 @@ std::vector<std::string> AllFilesBelow(const std::string& directory) {
     return paths;
 }
 
+// lower-cased: extensions compare in any case, as on the original's file system
 std::string Extension(const std::string& path) {
     std::string::size_type dot = path.rfind('.');
     std::string::size_type slash = path.rfind('/');
-    return dot == std::string::npos || (slash != std::string::npos && dot < slash) ? std::string() : path.substr(dot);
+    std::string extension = dot == std::string::npos || (slash != std::string::npos && dot < slash) ? std::string() : path.substr(dot);
+    for (char& c : extension) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return extension;
 }
 }  // namespace
 
