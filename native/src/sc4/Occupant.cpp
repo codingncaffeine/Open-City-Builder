@@ -1,4 +1,5 @@
 #include "sc4/Occupant.h"
+#include "platform/LiveCount.h"
 
 #include <algorithm>
 #include <cmath>
@@ -23,6 +24,8 @@ void Send(cRZMessage2Standard& message, bool synchronous) {
 void SetPlaceableObjectFactory(PlaceableObjectFactory factory) { g_placeableFactory = std::move(factory); }
 
 cSC4Occupant::~cSC4Occupant() {
+    OCB_LIVE_DEC("cSC4Occupant");
+    OCB_LIVE_UNTRACK("cSC4Occupant", this);
     if (placeable_) placeable_->Release();
 }
 

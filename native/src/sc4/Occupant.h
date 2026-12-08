@@ -8,6 +8,7 @@
 // from a save, high nibble highlight), +0x53 flags (bit 2 visible; saved & 0xdd), +0x58 3D placeable.
 #pragma once
 #include <cstdint>
+#include "platform/LiveCount.h"
 #include <functional>
 #include <set>
 #include <vector>
@@ -113,7 +114,7 @@ public:
 
 class cSC4Occupant : public cISC4Occupant, public cIGZSerializable, public cSCExemplarPropertyHolder {
 public:
-    cSC4Occupant() = default;
+    cSC4Occupant() { OCB_LIVE_INC("cSC4Occupant"); OCB_LIVE_TRACK("cSC4Occupant", this); }   // counted for the leak check (tools/leak/trips.sh)
     ~cSC4Occupant() override;
 
     bool QueryInterface(std::uint32_t iid, void** out) override;

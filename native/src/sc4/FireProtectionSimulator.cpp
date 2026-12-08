@@ -1,4 +1,5 @@
 #include "sc4/FireProtectionSimulator.h"
+#include "platform/LiveCount.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -17,10 +18,11 @@ inline IFireOccupant* Fire(IProtectionStation* station) { return static_cast<IFi
 }  // namespace
 
 cSC4FireProtectionSimulator::cSC4FireProtectionSimulator(IFireHost* host) : host_(host), protection_(this, 2, 50) {
+    OCB_LIVE_INC("cSC4FireProtectionSimulator");
     ReadSimulatorTunableValues(nullptr);
 }
 
-cSC4FireProtectionSimulator::~cSC4FireProtectionSimulator() = default;
+cSC4FireProtectionSimulator::~cSC4FireProtectionSimulator() { OCB_LIVE_DEC("cSC4FireProtectionSimulator"); }
 
 // ---- identity -------------------------------------------------------------------------------------------
 

@@ -1,4 +1,5 @@
 #include "s3d/ModelInstance.h"
+#include "platform/LiveCount.h"
 
 namespace s3d {
 
@@ -50,9 +51,10 @@ void cS3DModelInstanceBasic::GetTransform(cS3DTransform& out) {   // @ 0x1000d94
 
 // ------------------------------------------------------------------------------------------------ cS3DModelInstance
 
-cS3DModelInstance::cS3DModelInstance() = default;   // @ 0x1000d8966 (the field defaults carry the original's initial values)
+cS3DModelInstance::cS3DModelInstance() { OCB_LIVE_INC("cS3DModelInstance"); }   // @ 0x1000d8966 (the field defaults carry the original's initial values)
 
 cS3DModelInstance::~cS3DModelInstance() {   // @ 0x1000d8b10
+    OCB_LIVE_DEC("cS3DModelInstance");
     if (resModel_) {
         cIS3DResModel* model = resModel_;
         resModel_ = nullptr;

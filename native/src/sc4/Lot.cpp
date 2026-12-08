@@ -1,4 +1,5 @@
 #include "platform/DetTrace.h"
+#include "platform/LiveCount.h"
 #include "sc4/Lot.h"
 
 #include <algorithm>
@@ -79,6 +80,7 @@ bool cSC4TripData::Read(cIGZIStream& stream) {
 // ---------------------------------------------------------------------------------------- construction
 
 cSC4Lot::cSC4Lot(int x0, int z0, int sizeX, int sizeZ, int facing) {
+    OCB_LIVE_INC("cSC4Lot");
     const std::uint8_t x1 = static_cast<std::uint8_t>(x0 - 1 + sizeX);
     const std::uint8_t z1 = static_cast<std::uint8_t>(z0 - 1 + sizeZ);
     rect_[0] = static_cast<std::uint8_t>(x0);
@@ -104,6 +106,7 @@ cSC4Lot::cSC4Lot(int x0, int z0, int sizeX, int sizeZ, int facing) {
 // trips, unit or travel designate (used for message snapshots).
 cSC4Lot::cSC4Lot(const cSC4Lot& o)
     : properties_(o.properties_) {
+    OCB_LIVE_INC("cSC4Lot");
     std::copy(o.rect_, o.rect_ + 4, rect_);
     altitude_ = o.altitude_;
     slope_ = o.slope_;
@@ -130,6 +133,7 @@ cSC4Lot::cSC4Lot(const cSC4Lot& o)
 }
 
 cSC4Lot::~cSC4Lot() {
+    OCB_LIVE_DEC("cSC4Lot");
     if (unit_) unit_->Release();
     if (travelDesignate_) travelDesignate_->Release();
     if (configuration_) configuration_->Release();

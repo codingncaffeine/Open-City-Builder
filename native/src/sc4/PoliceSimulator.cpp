@@ -1,4 +1,5 @@
 #include <vector>
+#include "platform/LiveCount.h"
 #include "platform/Unwired.h"
 #include "sc4/PoliceSimulator.h"
 
@@ -23,10 +24,11 @@ typename List::iterator FindIn(List& list, T* value) { return std::find(list.beg
 }  // namespace
 
 cSC4PoliceSimulator::cSC4PoliceSimulator(IPoliceHost* host) : host_(host), protection_(this, 2, 40) {
+    OCB_LIVE_INC("cSC4PoliceSimulator");
     ReadSimulatorTunableValues(nullptr);
 }
 
-cSC4PoliceSimulator::~cSC4PoliceSimulator() = default;
+cSC4PoliceSimulator::~cSC4PoliceSimulator() { OCB_LIVE_DEC("cSC4PoliceSimulator"); }
 
 // ---- identity -------------------------------------------------------------------------------------------
 

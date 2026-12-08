@@ -6,6 +6,7 @@
 // all of them are recovered. The comments name the original vtable slot of every external call.
 
 #include "sc4/GrowthDeveloper.h"
+#include "platform/LiveCount.h"
 
 #include <algorithm>
 #include <bit>
@@ -175,6 +176,7 @@ bool GrowthDeveloperCompareRandomize(const GrowthItem& a, const GrowthItem& b) {
 //==================================================================================================
 
 cSC4GrowthDeveloper::cSC4GrowthDeveloper() {
+    OCB_LIVE_INC("cSC4GrowthDeveloper");
     // +0x18 initialised byte, +0x1c reference count and every service pointer at +0x20..+0x73 are zero;
     // +0x74 is the tract size and +0x108..+0x110 three thresholds (all 0x50). The two style flags at
     // +0x131/+0x132 default to 3, +0x133 to 6 and +0x130 (power) to 0; +0x150 is 1.
@@ -183,6 +185,7 @@ cSC4GrowthDeveloper::cSC4GrowthDeveloper() {
 }
 
 cSC4GrowthDeveloper::~cSC4GrowthDeveloper() {
+    OCB_LIVE_DEC("cSC4GrowthDeveloper");
     // The original frees the vector storages, clears the occupant list, destroys both maps and the style
     // curve vector, and deletes the four pollution curve pointer slots - all of which the members do here.
     // It does *not* free the response curves themselves (only Shutdown does) nor the map-update cursor, so

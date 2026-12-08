@@ -1,4 +1,5 @@
 #include "sc4/CommonIIDs.h"
+#include "platform/LiveCount.h"
 #include "sc4/cSC4City.h"
 
 #include <cstdio>
@@ -180,6 +181,7 @@ const CityComponentInfo& GetCityComponentInfo(CityComponent component) {
 
 // =============================================================================================
 cSC4City::cSC4City(ICityHost* host) : host_(host) {
+    OCB_LIVE_INC("cSC4City");
     serialNumber_ = host_->CreateCitySerialNumber();
     host_->GetCurrentLanguageAndCountry(originalLanguage_, originalCountry_);
     lastLanguage_ = originalLanguage_;
@@ -188,6 +190,7 @@ cSC4City::cSC4City(ICityHost* host) : host_(host) {
 }
 
 cSC4City::~cSC4City() {
+    OCB_LIVE_DEC("cSC4City");
     Shutdown();
     host_->OnCityDestroyed(this);
 }

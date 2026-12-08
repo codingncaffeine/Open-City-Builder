@@ -6,7 +6,7 @@
 # second trip on no count may grow. Prints one row per trip and a verdict; exit 0 = no count grew, 1 = a leak, 2 = the
 # run failed. The memory column is shown for reading only (the allocator keeps freed pages, so it is no verdict).
 # SITES=NAME (a counted class, e.g. cGZBuffer): at the end the creation stacks of the NAME objects still alive are printed
-# (tools/leak/sites.py), the most common first.
+# (tools/leak/sites.py), the most common first; SITES_TOP=N rows (default 12).
 set -u
 R="$(cd "$(dirname "$0")/../.." && pwd)"
 S="$R/scratch"
@@ -19,7 +19,7 @@ HOMEDIR="$OUT/home"; rm -rf "$HOMEDIR"; mkdir -p "$HOMEDIR"
     for i in $(seq 1 "$TRIPS"); do
         printf 'open-city %s\nwait-city 120000\nwait 2000\nlive city%d\nregionview\nwait 1000\nwait-region 60000\nwait 3000\nlive region%d\n' "$CITY" "$i" "$i"
     done
-    [ -n "${SITES:-}" ] && printf 'livesites 12\n'
+    [ -n "${SITES:-}" ] && printf 'livesites %s\n' "${SITES_TOP:-12}"
     printf 'quit\n'
 } > "$S/s19/out/$NAME.txt"
 LOG="$OUT/$NAME.log"
@@ -32,28 +32,4 @@ if [ "$rc" != 0 ] || [ "$rows" != $((TRIPS + 1)) ]; then
     exit 2
 fi
 [ -n "${SITES:-}" ] && python3 -I "$R/tools/leak/sites.py" "$R/native/build/$BIN" "$LOG"
-python3 -I - "$LOG" "$TRIPS" <<'EOF'
-import sys
-log, trips = sys.argv[1], int(sys.argv[2])
-rows = []
-for line in open(log):
-    if line.startswith('live: region'):
-        fields = line.split()
-        rows.append((fields[1], dict(f.split('=', 1) for f in fields[2:])))
-names = sorted({k for _, r in rows for k in r if k != 'rss_mb'})
-print('%-8s %8s ' % ('after', 'rss_mb') + ' '.join('%12s' % n[:12] for n in names))
-for label, r in rows:
-    print('%-8s %8s ' % (label, r.get('rss_mb', '?')) + ' '.join('%12s' % r.get(n, '0') for n in names))
-# from the first trip's return on (trip 1 may load caches that stay), nothing may grow
-base, last = rows[1][1], rows[-1][1]
-leaks = []
-for n in names:
-    grew = int(last.get(n, 0)) - int(base.get(n, 0))
-    if grew > 0: leaks.append('%s +%d over %d trips' % (n, grew, trips - 1))
-rss = (int(last['rss_mb']) - int(base['rss_mb'])) / max(1, trips - 1)
-print('memory: %+.0f MB per trip after the first' % rss)
-if leaks:
-    print('LEAK: ' + '; '.join(leaks))
-    sys.exit(1)
-print('no leak: every count is back where it was after the first trip')
-EOF
+python3 -I "$R/tools/leak/judge.py" "$LOG" "$TRIPS"

@@ -12,6 +12,7 @@
 // +0xd8 trips, +0xf0 random percent.
 #pragma once
 #include <cstdint>
+#include "platform/LiveCount.h"
 #include <list>
 #include <map>
 #include <vector>
@@ -123,7 +124,7 @@ cSC4Lot* ReadLotReference(cIGZIStream& stream);
 
 class cSC4Lot {
 public:
-    cSC4Lot() = default;
+    cSC4Lot() { OCB_LIVE_INC("cSC4Lot"); }   // counted for the leak check (tools/leak/trips.sh)
     // @ 0x100183988: the original returns its cISC4TrafficSource view (this+0x38); the port has no separate view object,
     // so the lot itself stands for it (the traffic simulator's host takes it as an opaque source).
     void* AsTrafficSource() { return this; }
