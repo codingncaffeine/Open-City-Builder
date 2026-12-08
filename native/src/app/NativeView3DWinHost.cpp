@@ -585,9 +585,6 @@ struct StubView3DWin final : IView3DWinHost {
         if (!services.hasView3D) {
             services.hasView3D = [] { return CityView3DWin() != nullptr; };
             services.executeCommand = [this](std::uint32_t command) { ExecuteCommand(command); };
-            services.nowMs = [] {
-                return platform::ClockMilliseconds();
-            };
         }
         auto* proc = new cSC4PanelUIWinProc();
         proc->AddRef();

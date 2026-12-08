@@ -10,6 +10,7 @@ int main() {
     std::uint32_t last = 0;
     bool view = true;
     PanelServices& s = GetPanelServices();
+    CHECK(s.nowMs);                                                 // the clock exists before any screen's host runs
     s.hasView3D = [&] { return view; };
     s.executeCommand = [&](std::uint32_t c) { last = c; };
     cSC4PanelUIWinProc panel;

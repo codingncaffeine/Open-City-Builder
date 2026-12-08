@@ -1,11 +1,22 @@
 #include "sc4/SmallWinProcs.h"
 
+#include <cstdio>
+#include <cstdlib>
+
 #include <cmath>
+
+#include "platform/SimClock.h"
 
 namespace sc4 {
 
+// nowMs is cRZTime::GetMillisecondSystemTime, which the original calls directly: it is set here, not by a screen's host,
+// so the region screen's signpost animator has a clock before any city view exists.
 PanelServices& GetPanelServices() {
-    static PanelServices services;
+    static PanelServices services = [] {
+        PanelServices s;
+        s.nowMs = [] { return platform::ClockMilliseconds(); };
+        return s;
+    }();
     return services;
 }
 
@@ -65,6 +76,9 @@ bool cSC4RegionSignpostAnimatorWinProc::DoWinProcMessage(cIGZWin* window, cGZMes
                 const double phase = std::sin((static_cast<double>((now - startMs_) % 1500u) / 1500.0) * 6.28318);
                 const int range = signpost_->GetParentWin()->GetH() - signpost_->GetH();
                 signpost_->GZWinMoveTo(0, static_cast<int>(static_cast<double>(range) * (1.0 - std::fabs(phase))));
+                if (std::getenv("SC4_SIGNPOSTDEBUG"))
+                    std::fprintf(stderr, "signpost: tick at %u ms, range %d, y %d\n", now, range,
+                                 static_cast<int>(static_cast<double>(range) * (1.0 - std::fabs(phase))));
             }
             return false;
         case gz::kWinProcShutdown: {
