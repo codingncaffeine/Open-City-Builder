@@ -50,7 +50,13 @@ public:
     ~Buffer();
     bool QueryInterface(std::uint32_t, void**) override { return false; }
     std::uint32_t AddRef() override { return ++refs_; }
-    std::uint32_t Release() override { return --refs_; }
+    // A private buffer goes with its last reference (it never did: every window's private buffer stayed for the rest of
+    // the session, ~900 per city visit). The screen buffer belongs to Graphics (primary_) and is never deleted here.
+    std::uint32_t Release() override {
+        if (--refs_ > 0 || onScreen_) return static_cast<std::uint32_t>(refs_ < 0 ? 0 : refs_);
+        delete this;
+        return 0;
+    }
 
     const cRZRect* GetBounds() const override { return detailed_ ? &logical_ : buffer_->GetBufferArea(); }
     std::uint32_t MakeNativeColor(std::uint8_t r, std::uint8_t g, std::uint8_t b) override { return buffer_->ConvertRGBValueToNative(r, g, b); }
