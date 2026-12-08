@@ -28,13 +28,13 @@ namespace native {
 namespace {
 
 // ---- the mods ------------------------------------------------------------------------------------------------------
-// One property of one exemplar, set to the values the mod's plugin file gives it (type and key type as in that file:
-// 0x300 = uint32, 0x800 = sint64; key 0x80 = a list).
+// One property of one exemplar set to the given values (value type as the game stores it: 0x300 uint32, 0x700 sint32,
+// 0x800 sint64, 0x900 float, 0xb00 bool; `list` = a list property).
 struct PropertyPatch {
     std::uint32_t group, instance, property;
     std::uint16_t valueType;
     bool list;
-    std::vector<std::int64_t> values;
+    std::vector<double> values;
 };
 struct BuiltinMod {
     const char* key;       // in mods.conf
@@ -67,6 +67,38 @@ const std::vector<BuiltinMod>& Mods() {
          {{0x07bddf1c, 0x03110000, kJobPairs, 0x300, true, {8208, 2, 8224, 5, 8240, 1, 6160, 2, 6176, 5, 6192, 1}},
           {0xc8dbccba, 0x1f3f0000, kJobPairs, 0x300, true, {8208, 22, 8224, 18, 8240, 8, 6160, 22, 6176, 18, 6192, 8}},
           {0xc8dbccba, 0x1f440000, kJobPairs, 0x300, true, {8208, 11, 8224, 12, 8240, 9, 6160, 11, 6176, 12, 6192, 9}}}},
+        {"spaceport", "Space Port Fix",
+         "The Space Port supports the high-tech industry demand it promises (Space Port Fix).",
+         {{0x8a3858d8, 0x03840000, 0x27812840, 0x300, true, {19456, 150000}}}},
+        {"crime", "Crime Doesn't Pay",
+         "Police stations stop more of the crime in their reach, so a well-policed city stays safe as it grows (Crime "
+         "Doesn't Pay).",
+         {{0xe7e2c2db, 0xc8e8f6c5, 0x8a0cbaab, 0x900, true, {0.0, 0.0, 100.0, 0.5, 200.0, 0.75, 255.0, 1.0}}}},
+        {"area51", "Area 5.1 and Air Force Base Together",
+         "Area 5.1 and the Air Force Base can be built in the same city (Area 5.1 exclusion fix).",
+         {{0x8a3858d8, 0x03960000, 0xea2e078b, 0x300, false, {3806634496.0}}}},
+        {"nokickout", "No Kickout of Lower Wealth",
+         "Wealthier development no longer replaces lower-wealth buildings on its own; bulldoze a lot to let it upgrade "
+         "(No Kickout Lower Wealth by Cori).",
+         {{0xe7e2c2db, 0xe8da7677, 0x47e2c380, 0x300, true, {8192, 54576}},
+          {0xe7e2c2db, 0xe8da7677, 0x47e2c540, 0xb00, false, {0}},
+          {0xe7e2c2db, 0xe8da7677, 0x47e2c551, 0x700, false, {1}}}},
+        {"lessabandonment", "Less Abandonment",
+         "Middle and high-wealth buildings only grow where the area is desirable enough to keep them, so fewer of them are "
+         "abandoned later (Less Abandonment by Bones1).",
+         {{0x67cd5fa1, 0x00001020, 0x87cd6355, 0x700, false, {90}}, {0x67cd5fa1, 0x00001030, 0x87cd6355, 0x700, false, {120}},
+          {0x67cd5fa1, 0x00003120, 0x87cd6355, 0x700, false, {90}}, {0x67cd5fa1, 0x00003130, 0x87cd6355, 0x700, false, {120}},
+          {0x67cd5fa1, 0x00003320, 0x87cd6355, 0x700, false, {90}}, {0x67cd5fa1, 0x00003330, 0x87cd6355, 0x700, false, {120}},
+          {0x67cd5fa1, 0x00004400, 0x87cd6355, 0x700, false, {90}}}},
+        {"privateschool", "Private School Fix",
+         "Private schools hold 10,000 students and reach 896 m, so they stop crowding as the city grows (after RippleJet's "
+         "Private Schools mod). Bulldoze and rebuild an existing private school to use it.",
+         {{0x8a3858d8, 0x03180000, 0x8922041b, 0x300, false, {10000}}, {0x8a3858d8, 0x03180000, 0x4aa60ebc, 0x300, false, {10000}},
+          {0x8a3858d8, 0x03180000, 0x691b42b3, 0x900, false, {896}},
+          {0x8a3858d8, 0x03790000, 0x8922041b, 0x300, false, {10000}}, {0x8a3858d8, 0x03790000, 0x4aa60ebc, 0x300, false, {10000}},
+          {0x8a3858d8, 0x03790000, 0x691b42b3, 0x900, false, {896}},
+          {0x8a3858d8, 0x037a0000, 0x8922041b, 0x300, false, {10000}}, {0x8a3858d8, 0x037a0000, 0x4aa60ebc, 0x300, false, {10000}},
+          {0x8a3858d8, 0x037a0000, 0x691b42b3, 0x900, false, {896}}}},
     };
     return mods;
 }
@@ -147,10 +179,19 @@ std::vector<std::uint8_t> EncodeProperty(const PropertyPatch& patch) {
         out.resize(out.size() + 4);
         std::memcpy(&out[out.size() - 4], &n, 4);
     }
-    for (std::int64_t v : patch.values) {
+    for (double v : patch.values) {
         const std::size_t size = ValueSize(patch.valueType);
         out.resize(out.size() + size);
-        std::memcpy(&out[out.size() - size], &v, size);   // little-endian: the low bytes
+        std::uint8_t* at = &out[out.size() - size];
+        if (patch.valueType == 0x900) {
+            const float f = static_cast<float>(v);
+            std::memcpy(at, &f, 4);
+        } else if (patch.valueType == 0xb00) {
+            *at = v != 0.0 ? 1 : 0;
+        } else {
+            const auto i = static_cast<std::int64_t>(v);
+            std::memcpy(at, &i, size);   // little-endian: the low bytes
+        }
     }
     return out;
 }
@@ -383,7 +424,7 @@ bool BuildModsScript(const std::string& options, std::string& out) {
                     ++row;
                 }
                 std::string note = DropKey(SetKey(in[label], "caption", "\"" + Spaced("Changes take effect the next time the game starts.") + "\""), "captionres");
-                note = SetKey(SetKey(note, "area", Area(0, 150 + kRow, 360, 200 + kRow)), "wrapped", "yes");
+                note = SetKey(SetKey(note, "area", Area(0, 212, 360, 236)), "wrapped", "yes");   // under the rows (up to nine)
                 lines.push_back(note);
             }
             continue;
