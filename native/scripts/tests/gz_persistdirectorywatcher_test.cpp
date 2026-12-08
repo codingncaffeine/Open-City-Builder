@@ -158,6 +158,9 @@ int main() {
         CHECK(files->ParseFiles() && std::string(commands->Variable("two")) == "2");
         files->Shutdown();                                      // the watchers released (their threads stopped)
         Settle();
+        // A change event of the "two" write can still be queued when the watchers go (a file write can raise more than
+        // one) and be delivered by the tick above; only a write after the shutdown is under test here.
+        files->SetParseFilesModified(false);
         std::ofstream(folder + "/rules.txt", std::ios::app) << "set three 3\n";
         Settle();
         CHECK(!files->ParseFilesModified());                    // nobody watches any more
