@@ -46,8 +46,10 @@ constexpr std::uint32_t kClassObjectGroup = 0x299b2d1b;
 constexpr std::uint32_t kClassTableType = 0x499b23fe;
 constexpr std::uint32_t kVariantObjectTag = 0xa9bee9ac;                 // ReadVariant/WriteVariant
 constexpr std::uint32_t kSegmentProgressMessage = 0xc9e30725;
-constexpr std::uint32_t kWideIdVersion = 0x42;                          // >= this: 64-bit object ids (the Mac 64-bit build's
+constexpr std::uint32_t kWideIdVersion = 0x42;                          // this one only: 64-bit object ids (the Mac 64-bit build's
                                                                         // saves); the Windows build and the port write 32-bit
+                                                                        // (0x43, the port's wide-cell save, too)
+constexpr bool SaveVersionHasWideIds(std::uint32_t version) { return version == kWideIdVersion; }
 
 class cISC4DBSegment;
 

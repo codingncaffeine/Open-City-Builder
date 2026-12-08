@@ -484,7 +484,12 @@ bool cSC4City::Read(cIGZIStream& stream) {
     stream.GetFloat32(invCellWidthZ_);
     stream.GetSint32(cellCountX_);
     stream.GetSint32(cellCountZ_);
-    SetWideCells(cellCountX_ > 256 || cellCountZ_ > 256);   // port (phase 14): the records read after this one carry 16-bit cells
+    // port (phase 14): the file's save version set the cell width before the first record was read (AppCity LoadCity); a size
+    // that disagrees with it means every record so far was read with the wrong width, so the city is refused
+    if ((cellCountX_ > 256 || cellCountZ_ > 256) != WideCells()) {
+        std::fprintf(stderr, "city: %d x %d cells in a save whose version holds %s cells: refused\n", cellCountX_, cellCountZ_, WideCells() ? "16-bit" : "8-bit");
+        return false;
+    }
     if (std::getenv("SC4_DEBUG")) std::fprintf(stderr, "city: read version %u established %d difficulty %u save-disable count %u cells %d x %d\n", version, int(established_), difficulty_, saveDisableCount_, cellCountX_, cellCountZ_);
     if (!established_) host_->LoadDefaultCityName(cityName_);
 

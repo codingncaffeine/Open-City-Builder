@@ -29,6 +29,7 @@
 
 #include "sc4/App.h"
 #include "sc4/AutoHelpers.h"
+#include "sc4/CellKey.h"
 #include "sc4/DBSegment.h"
 #include "sc4/SaveGame.h"
 #include "sc4/ServiceLocator.h"
@@ -356,6 +357,9 @@ bool cSC4App::LoadCity(const cRZString& path, cRZAutoRefCount<cISC4RegionalCity>
         if (segment->Open(true, false)) {
             const std::uint32_t version = cityHooks_.readLoadSaveVersion ? cityHooks_.readLoadSaveVersion(segment) : 0;
             if (version >= sc4::kLoadSaveVersionOldest && version <= sc4::kLoadSaveVersionNewest) {   // SaveGame.h
+                // port (phase 14): every record of the file is read with the cell width its version names, from the first
+                // class object on (the city's own record, which holds the size, comes later)
+                sc4::SetWideCells(version == sc4::kLoadSaveVersionWideCells);
                 cRZAutoRefCount<cRZString> pathCopy(new cRZString(path.ToChar()));
                 {
                     cRZAutoRefCount<cRZMessage2Standard> loading(new cRZMessage2Standard());

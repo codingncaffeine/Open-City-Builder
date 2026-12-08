@@ -427,7 +427,7 @@ bool cSC4COMSerializer::ReadGZSerializable(cIGZIStream& stream, cIGZSerializable
     cIGZVariant* userData = stream.GetUserData();
     // 64-bit ids only for a Mac 64-bit save. The Windows build always reads 32 bits (the Mac build dereferenced a missing
     // version); a stream without one reads the format the port writes, 32-bit.
-    const bool wide = userData && userData->AsUint32() >= kWideIdVersion;
+    const bool wide = userData && SaveVersionHasWideIds(userData->AsUint32());
     if (!wide) {
         std::uint32_t narrow = 0;
         stream.GetUint32(narrow);
@@ -556,7 +556,7 @@ bool cSC4COMSerializer::LoadClassObjects(std::uint32_t version) {
                                 break;
                             }
                             std::uint64_t id = 0;
-                            if (version < kWideIdVersion) {
+                            if (!SaveVersionHasWideIds(version)) {
                                 std::uint32_t narrow = 0;
                                 stream->GetUint32(narrow);
                                 id = narrow;

@@ -7,6 +7,7 @@
 #include "gz/GZCOMDirector.h"
 #include "gz/cIGZSerializable.h"
 #include "sc4/AutoHelpers.h"
+#include "sc4/CellKey.h"
 
 #include "gz/cIGZPersistDBSerialRecord.h"
 #include "rz/PathUtils.h"
@@ -32,7 +33,7 @@ std::uint32_t SC4ReadAppLoadSaveVersion(cIGZPersistDBSegment* segment) {
 }
 
 bool SC4WriteAppLoadSaveVersion(cIGZPersistDBSegment* segment) {
-    std::uint32_t version = kLoadSaveVersionDefault;
+    std::uint32_t version = WideCells() ? kLoadSaveVersionWideCells : kLoadSaveVersionDefault;
     return segment->WriteRecord(kVersionKey, &version, 4);
 }
 
