@@ -512,9 +512,8 @@ bool cSC4Simulator::OnTick(std::uint32_t) {
 
 bool cSC4Simulator::AddAgent(cIGZMessageTarget2* agent, int interval, const cIGZString& name, std::uint32_t flags) {
     if (interval >= kSimIntervalCount || interval < 0) return true;
-    if (agent) agent->AddRef();
     AgentInfo info;
-    info.agent = agent;
+    info.agent = agent;   // one reference, held by the entry (an agent already in the set keeps its entry: this one is let go)
     info.name.assign(name.Data(), name.Strlen());
     info.flags = flags;
     info.enabled = ((2u - (cityEstablished_ ? 0u : 1u)) & flags) != 0;

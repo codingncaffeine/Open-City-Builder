@@ -25,6 +25,7 @@
 #include "gz/cGZDate.h"
 #include "gz/cIGZMessage2.h"
 #include "gz/cIGZSerializable.h"
+#include "rz/cRZAutoRefCount.h"
 #include "rz/cRZSystemService.h"
 #include "sc4/Occupant.h"
 
@@ -77,7 +78,9 @@ class cISC4Simulator : public cIGZUnknown {};
 class cSC4Simulator : public cISC4Simulator, public cIGZSerializable, public cRZSystemService, public cIGZMessageTarget2 {
 public:
     struct AgentInfo {
-        cIGZMessageTarget2* agent = nullptr;       // +0x20 of the tree node (the key)
+        // +0x20 of the tree node (the key). The entry holds a reference (Windows AddAgent 0x00704360 copies a cRZAutoRefCount
+        // into the node), so erasing it (RemoveAgent / RemoveAllAgents) lets the agent go.
+        cRZAutoRefCount<cIGZMessageTarget2> agent;
         bool enabled = true;                       // +0x28
         std::string name;                          // +0x30
         std::uint32_t flags = 0;                   // +0x58 (1 = runs before the city is established, 2 = after)
