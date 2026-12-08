@@ -745,6 +745,10 @@ bool cSC4TrafficSimulator::ReadSimulatorTunableValues(const cISCPropertyHolder* 
             t.inverse_e58[i] = std::fabs(v) > 1e-10f ? 1.0f / v : 1.0f;
         }
     }
+    if (std::getenv("SC4_TRAFFICDEBUG"))
+        std::fprintf(stderr, "traffic: tuning capacities %g %g %g %g %g %g %g %g %g %g %g %g %g\n", t.values_e24[0], t.values_e24[1],
+                     t.values_e24[2], t.values_e24[3], t.values_e24[4], t.values_e24[5], t.values_e24[6], t.values_e24[7],
+                     t.values_e24[8], t.values_e24[9], t.values_e24[10], t.values_e24[11], t.values_e24[12]);
     std::vector<bool> flags;
     const auto readFlags = [&](std::uint32_t id, auto& out) {
         if (!H::GetPropertyValue(exemplar, id, flags)) return;
