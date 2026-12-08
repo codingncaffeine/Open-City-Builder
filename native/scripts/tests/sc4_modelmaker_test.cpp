@@ -1485,6 +1485,21 @@ int main() {
         maker->Init();
         maker->DoPostCityInit();
         CHECK(maker->BackgroundLoader() == loader);   // background loading is on by default
+        {   // GOG Windows 0x0048f660: the view's ground rectangle in cells, the min corner and the focus rounded down, the max
+            // corner up; the loader widens it for the zoom (0x0048f899 passes the zoom, not a radius)
+            const float savedRect[4] = {host.groundRect[0], host.groundRect[1], host.groundRect[2], host.groundRect[3]};
+            const float savedFocus[2] = {host.focusX, host.focusZ};
+            host.groundRect[0] = 321.0f; host.groundRect[1] = 488.0f; host.groundRect[2] = 639.0f; host.groundRect[3] = 800.0f;
+            host.focusX = 495.0f; host.focusZ = 650.0f;
+            loader->expandCalls = 0;
+            maker->UpdateModelLoadRect();
+            CHECK(loader->expandCalls == 1);
+            CHECK(loader->pendingCells == host.viewZoom);
+            CHECK(maker->LoadRect().x0 == 20 - host.viewZoom && maker->LoadRect().z0 == 30 - host.viewZoom);
+            CHECK(maker->LoadRect().x1 == 40 + host.viewZoom && maker->LoadRect().z1 == 50 + host.viewZoom);
+            for (int i = 0; i < 4; ++i) host.groundRect[i] = savedRect[i];
+            host.focusX = savedFocus[0]; host.focusZ = savedFocus[1];
+        }
         auto* placeable = new FakePlaceable();
         auto* occupant = new FakeOccupant();
         occupant->type = sc4::kModelOccupantTypeProp;

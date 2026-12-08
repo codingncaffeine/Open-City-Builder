@@ -98,6 +98,15 @@ int RoundMagic(float value) {
     return static_cast<float>(high) == value ? high : low;
 }
 
+// ---- its "(int)(v + 0.5 + 12582912) - 12582912" partner: v rounded up (0x0048f660's max corners) ------------------
+int RoundUpMagic(float value) {
+    const float biased = value + 0.5f + 12582912.0f;
+    const int low = static_cast<int>(biased) - 12582912;
+    const int high = low - 1;
+    if (std::isnan(value) || std::isnan(biased)) return low;
+    return static_cast<float>(high) == value ? high : low;
+}
+
 // ---- model instance list helpers -------------------------------------------------------------------------------
 // One referenced instance list from an occupant's placeable object (the original's
 // cRZStackAllocator<cIS3DModelInstance*,10,1> + GetModelCount / GetModels).
@@ -821,10 +830,11 @@ void cSC4ModelMaker::UpdateModelLoadRect() {
     float focusZ = 0;
     float rect[4] = {};
     if (!g_host->ViewGroundRectangle(focusX, focusZ, rect)) return;
+    // Windows 0x0048f660: the min corner rounds down, the max corner up, the focus down
     loadRect_.x0 = RoundMagic(rect[0] * 0.0625f);
     loadRect_.z0 = RoundMagic(rect[1] * 0.0625f);
-    loadRect_.x1 = RoundMagic(rect[2] * 0.0625f);
-    loadRect_.z1 = RoundMagic(rect[3] * 0.0625f);
+    loadRect_.x1 = RoundUpMagic(rect[2] * 0.0625f);
+    loadRect_.z1 = RoundUpMagic(rect[3] * 0.0625f);
     focusX_ = RoundMagic(focusX * 0.0625f);
     focusZ_ = RoundMagic(focusZ * 0.0625f);
     // the original reads the zoom straight out of the view utilities (+0x14), not the cached +0x38
@@ -836,7 +846,7 @@ void cSC4ModelMaker::UpdateModelLoadRect() {
         loadRect_.x1 += radius;
         loadRect_.z1 += radius;
     } else {
-        backgroundLoader_->ExpandLoadRect(loadRect_, radius);
+        backgroundLoader_->ExpandLoadRect(loadRect_, viewZoom);   // Windows 0x0048f899 passes the zoom (+0xc), not a radius
     }
     if (loadRect_.x0 < 0) loadRect_.x0 = 0;
     if (loadRect_.z0 < 0) loadRect_.z0 = 0;

@@ -879,11 +879,17 @@ public:
         return world > 0.0f ? 1.0f / world : 1.0f;
     }
     // The whole city is the load rectangle: every model is built up front.
+    // Windows 0x0048f660 reads SL::spViewUtilities: the terrain under the view's centre (i386 +0x3dc / +0x3e4; the 2 * float
+    // 0x00b216f8 it adds is never written, so 0) and the visible terrain rectangle (+0x3ec..+0x3f8), both kept by the
+    // renderer's UpdateVisibleTerrainMetrics. The loader spirals out from that focus, so what the player looks at loads first.
     bool ViewGroundRectangle(float& focusX, float& focusZ, float rect[4]) override {
-        const float sizeX = static_cast<float>(TerrainSizeX()) * 16.0f, sizeZ = static_cast<float>(TerrainSizeZ()) * 16.0f;
-        focusX = sizeX * 0.5f;
-        focusZ = sizeZ * 0.5f;
-        rect[0] = 0; rect[1] = 0; rect[2] = sizeX; rect[3] = sizeZ;
+        const SC4ViewUtilities* view = g_render ? g_render->GetViewUtilities() : nullptr;
+        if (!view) return false;
+        const float* center = view->ViewportTerrainCenter();
+        focusX = center[0];
+        focusZ = center[2];
+        const float* visible = view->VisibleTerrainRect();
+        for (int i = 0; i < 4; ++i) rect[i] = visible[i];
         return true;
     }
     // AddModel i386 0x00248ce4: a model whose largest extent covers fewer viewport units than kRenderModelThreshold (float 9)

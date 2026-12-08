@@ -190,6 +190,7 @@ void cSC4ModelBackgroundLoader::StartLoadingForZoomAndRotation(int zoom, int rot
 
 // 0x0048cb40: the first load task gets the new rectangle and focus and starts its spiral again.
 void cSC4ModelBackgroundLoader::RefocusLoadToNewViewLocation(const SC4RectT<int>& rect, const SC4Point<int>& focus) {
+    platform::PerfNote("model loader: refocus to (%d,%d)", focus.x, focus.z);
     for (Task& task : tasks_) {
         if (task.kind != 0) continue;
         task.progress = 0.0f;
@@ -291,12 +292,28 @@ bool cSC4ModelBackgroundLoader::WorkOnTask(Task& task, float& budget) {
 
 // ---- the main thread (0x0048e170) ---------------------------------------------------------------------------------------------
 
+namespace { double gThreadMicros = 0, gModelMicros = 0; }   // debug (SC4_PERFLOG): time in the two halves of the load
+
 void cSC4ModelBackgroundLoader::ProcessBackgroundThreadToMainThreadCommunications() {
     if (!initialized_) return;
     // the port's load thread: one pass of its loop when its sleep is over and it is not suspended for want of tasks
     const std::uint64_t now = g_host ? g_host->NowMicroseconds() : 0;
+    if (platform::PerfLogOn() && !tasks_.empty()) {   // the load's state once a second while it runs
+        static std::uint64_t lastNote = 0;
+        if (now - lastNote >= 1000000u) {
+            lastNote = now;
+            const Task& task = tasks_.front();
+            platform::PerfNote("model loader: running, task kind %d state %d progress %.2f, %zu cells waiting, thread %d suspended %d, spiral turns %d, "
+                               "%zu commands queued, sim paused %d; last second: thread slices %.1f ms, model slices %.1f ms",
+                               task.kind, task.state, double(task.progress), pendingCells_.size(), threadState_, int(suspended_), spiral_.turns,
+                               commands_.size(), int(simulatorPaused_), gThreadMicros / 1000.0, gModelMicros / 1000.0);
+            gThreadMicros = gModelMicros = 0;
+        }
+    }
     if (threadState_ == 1 && nextSliceAt_ <= now) {
+        const std::uint64_t t0 = g_host ? g_host->NowMicroseconds() : 0;
         const std::uint32_t sleep = RunLoadThreadSlice();
+        if (g_host) gThreadMicros += double(g_host->NowMicroseconds() - t0);
         nextSliceAt_ = (g_host ? g_host->NowMicroseconds() : now) + sleep;
     }
     if (!commandsPending_) return;
@@ -305,7 +322,12 @@ void cSC4ModelBackgroundLoader::ProcessBackgroundThreadToMainThreadCommunication
         switch (commands_[i]) {
             case kCellsReady:
                 // the cells that could not be finished in this slice keep the commands for the next call
-                if (!pendingCells_.empty() && !MakeModelsForPendingCells()) return;
+                if (!pendingCells_.empty()) {
+                    const std::uint64_t t0 = g_host ? g_host->NowMicroseconds() : 0;
+                    const bool all = MakeModelsForPendingCells();
+                    if (g_host) gModelMicros += double(g_host->NowMicroseconds() - t0);
+                    if (!all) return;
+                }
                 break;
             case kZoomLevelLoaded:
                 if (owner_) owner_->LoadForZoomLevelCompleted(zoom_);
