@@ -286,6 +286,18 @@ std::string Hex(std::uint32_t v) {
     return text;
 }
 
+// Our captions in the shipped interface fonts: their style tables scale the advance by 0.99, which the font code answers by
+// drawing the space a pixel narrower than the face's own (Windows 0x008991a0), so a word break is barely wider than the
+// gap between letters. Two spaces per break give our labels a readable gap in the same font.
+std::string Spaced(const std::string& text) {
+    std::string out;
+    for (char c : text) {
+        out += c;
+        if (c == ' ') out += ' ';
+    }
+    return out;
+}
+
 int FindLine(const std::vector<std::string>& lines, const std::string& needle) {
     for (std::size_t i = 0; i < lines.size(); ++i)
         if (lines[i].find(needle) != std::string::npos) return static_cast<int>(i);
@@ -362,7 +374,7 @@ bool BuildModsScript(const std::string& options, std::string& out) {
                 int row = 0;
                 for (const BuiltinMod& mod : Mods()) {
                     const int top = 25 + 20 * row;
-                    std::string text = DropKey(SetKey(in[label], "caption", std::string("\"") + mod.name + "\""), "captionres");
+                    std::string text = DropKey(SetKey(in[label], "caption", "\"" + Spaced(mod.name) + "\""), "captionres");
                     lines.push_back(SetKey(text, "area", Area(0, top, 273, top + 20)));
                     std::string check = SetKey(in[box], "area", Area(279, top + 3, 295, top + 19));
                     check = SetKey(check, "id", Hex(kModsCheckBoxBase + static_cast<std::uint32_t>(row)));
@@ -370,7 +382,7 @@ bool BuildModsScript(const std::string& options, std::string& out) {
                     lines.push_back(check);
                     ++row;
                 }
-                std::string note = DropKey(SetKey(in[label], "caption", "\"Changes take effect the next time the game starts.\""), "captionres");
+                std::string note = DropKey(SetKey(in[label], "caption", "\"" + Spaced("Changes take effect the next time the game starts.") + "\""), "captionres");
                 note = SetKey(SetKey(note, "area", Area(0, 150 + kRow, 360, 200 + kRow)), "wrapped", "yes");
                 lines.push_back(note);
             }
