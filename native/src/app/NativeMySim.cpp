@@ -777,15 +777,14 @@ public:
     IMySimEffect* CreateGhostEffect() override { return NativeCreateMySimEffect("MySimGhost"); }
     bool DispatchIconRect(int track, int* rect) override { return NativeDispatchIconRect(static_cast<std::uint32_t>(track), rect); }
     // --- objects ---
-    IMySimDispatch* CreateDispatch(cSC4MySim* owner) override {   // cSC4MySimDispatch ctor (i386 0x0047...; owner = the sim)
-        auto* dispatch = new cSC4MySimDispatch(static_cast<IMySimDispatchOwner*>(owner));
-        dispatch->AddRef();
-        return dispatch;
+    // Both are operator new + ctor with no reference for the caller (0x1006acb3c / i386 0x0047ceb8): the sim's
+    // cRZAutoRefCount member takes the only one. An extra AddRef here kept every dispatch, and through its owner
+    // reference every MySim advisor and its advices, alive after the city closed.
+    IMySimDispatch* CreateDispatch(cSC4MySim* owner) override {
+        return new cSC4MySimDispatch(static_cast<IMySimDispatchOwner*>(owner));
     }
-    IMySimBalloonWinProc* CreateBalloonWinProc(cISC4MySim* owner) override {   // cSC4MySimBalloonWinProc (i386 0x0047ceb8)
-        auto* proc = new cSC4MySimBalloonWinProc(owner);
-        proc->AddRef();
-        return proc;
+    IMySimBalloonWinProc* CreateBalloonWinProc(cISC4MySim* owner) override {
+        return new cSC4MySimBalloonWinProc(owner);
     }
     // cSC4PylonOccupant (operator new + ctor) seen through IMySimPylon; one reference for the caller.
     IMySimPylon* CreatePylon() override {
