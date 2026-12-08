@@ -10,6 +10,7 @@
 // name instance/group, +0x50 budget group, +0x54 funding %, +0x58 maximum funding % (default 1), +0x60 total
 // spending, +0x68 fixed funding, +0x70 line item map, +0x88 locally funded set.
 #pragma once
+#include <algorithm>
 #include <cstdint>
 #include <map>
 #include <set>
@@ -221,7 +222,24 @@ private:
     std::int64_t totalSpending_ = 0;              // +0x60
     bool fixedFunding_ = false;                   // +0x68
     std::map<std::uint32_t, cSC4LineItem*> lineItems_;                          // +0x70
-    std::set<std::pair<cISCPropertyHolder*, std::uint32_t>> locallyFunded_;     // +0x88
+    // The original keeps a std::set ordered by pointer (+0x88), so its iteration and save order follow heap addresses.
+    // Kept here in insertion order (the simulation's order), which makes the save the same from run to run.
+    struct LocallyFundedSet {
+        using Entry = std::pair<cISCPropertyHolder*, std::uint32_t>;
+        std::vector<Entry> entries;
+        auto begin() { return entries.begin(); }
+        auto end() { return entries.end(); }
+        auto begin() const { return entries.begin(); }
+        auto end() const { return entries.end(); }
+        bool empty() const { return entries.empty(); }
+        std::size_t size() const { return entries.size(); }
+        void clear() { entries.clear(); }
+        std::vector<Entry>::iterator find(const Entry& e) { return std::find(entries.begin(), entries.end(), e); }
+        std::size_t count(const Entry& e) const { return std::find(entries.begin(), entries.end(), e) != entries.end(); }
+        void insert(const Entry& e) { if (!count(e)) entries.push_back(e); }
+        void erase(std::vector<Entry>::iterator it) { entries.erase(it); }
+    };
+    LocallyFundedSet locallyFunded_;                                              // +0x88
 };
 
 }  // namespace sc4

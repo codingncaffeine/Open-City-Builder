@@ -1,5 +1,7 @@
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <functional>
 #include <map>
 
 #include "rz/PortMemoryStreams.h"
@@ -146,6 +148,39 @@ int main() {
         pc->Release();
         d2->Shutdown();
         d2->Release();
+    }
+
+    // the locally funded objects keep the order they were added in, not address order (the save writes them in it):
+    // the first one added is the one at the higher address
+    {
+        auto* d3 = new cSC4DepartmentBudget();
+        d3->AddRef();
+        d3->SetDepartmentID(9);
+        CHECK(d3->Init());
+        d3->CreateLineItem(40, true);
+        auto* p1 = new cSCPropertyHolder();
+        auto* p2 = new cSCPropertyHolder();
+        p1->AddRef();
+        p2->AddRef();
+        cISCPropertyHolder* hi = std::max<cISCPropertyHolder*>(p1, p2, std::less<cISCPropertyHolder*>());
+        cISCPropertyHolder* lo = std::min<cISCPropertyHolder*>(p1, p2, std::less<cISCPropertyHolder*>());
+        BudgetItem io; io.departmentId = 9; io.lineItemId = 40; io.cost = 100; io.purpose = 3; io.localFunding = 1.0f;
+        host.items[std::make_pair(hi, 3u)] = io;
+        host.items[std::make_pair(lo, 3u)] = io;
+        d3->AddLocallyFundedObject(hi, 3);
+        d3->AddLocallyFundedObject(lo, 3);
+        std::vector<cISCPropertyHolder*> order;
+        d3->GetLocallyFundedItemsByPurpose(3, order);
+        CHECK(order.size() == 2 && order[0] == hi && order[1] == lo);
+        for (auto* f : order) f->Release();
+        d3->RemoveLocallyFundedObject(hi, 3);
+        d3->RemoveLocallyFundedObject(lo, 3);
+        host.items.erase(std::make_pair(hi, 3u));
+        host.items.erase(std::make_pair(lo, 3u));
+        d3->Shutdown();
+        d3->Release();
+        p1->Release();
+        p2->Release();
     }
 
     PortMemoryOStream out2;
