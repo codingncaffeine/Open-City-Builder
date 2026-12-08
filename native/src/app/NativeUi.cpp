@@ -28,6 +28,9 @@
 #include "gz/UIScriptService.h"
 #include "gz/SmallObjects.h"
 #include "gz/WinBMP.h"
+#include "gz/cIGZPersistDBSegment.h"
+#include "gz/cIGZPersistResourceManager.h"
+#include "sc4/ServiceLocator.h"
 #include "gz/WinBtn.h"
 #include "gz/WinFlatRect.h"
 #include "gz/WinFolders.h"
@@ -95,7 +98,27 @@ std::string FindDataFile(const std::string& relative) {
     return dir.string();
 }
 
+// A record's bytes (decompressed). Once the game's resource manager is up it answers, the way every resource of the
+// original is found: the segments in their registration order, so a plugin's record replaces the shipped one (and loose
+// plugin records are found at all). Before that (early start-up) the shipped packages are read directly.
 bool LoadResourceBytes(std::uint32_t type, std::uint32_t group, std::uint32_t instance, std::vector<std::uint8_t>& bytes) {
+    if (SL::spRM) {
+        const cGZPersistResourceKey key{type, group, instance};
+        cIGZPersistDBSegment* segment = nullptr;
+        if (!SL::spRM->FindDBSegment(key, &segment) || !segment) return false;
+        bool ok = false;
+        cIGZPersistDBRecord* record = nullptr;
+        if (segment->OpenRecord(key, &record, 1) && record) {
+            const std::uint32_t size = record->GetSize();
+            bytes.resize(size);
+            ok = size == 0 || record->GetFieldVoid(bytes.data(), size);
+            segment->CloseRecord(record);
+            record->Release();
+        }
+        segment->Release();
+        if (!ok) bytes.clear();
+        return ok;
+    }
     static std::vector<std::unique_ptr<dbpf::Package>> packages;
     static std::vector<std::string> names;
     // The current language's folder, as cSC4App::GetDataDirectory(out, 0) appends it; this can run before the start-up
