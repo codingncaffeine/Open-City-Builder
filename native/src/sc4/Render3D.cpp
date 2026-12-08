@@ -8,6 +8,7 @@
 #include "gz/GimexFactory.h"
 #include "sc4/TexUtil.h"
 #include "sc4/Render3D.h"
+#include "platform/HeliTrace.h"
 #include "platform/Unwired.h"
 
 #include <algorithm>
@@ -770,7 +771,7 @@ cSC43DRender::ViewObjectInfo* cSC43DRender::FindViewObjectInfo(cISC4ViewObject3D
 // ---------------------------------------------------------------------------------------------
 void cSC43DRender::DoFullViewUpdate(ViewUpdateReason reason) {
     // 0x1007625c0. The original also stores the reason in draw-context +0x20, a field nothing in the port reads yet.
-    (void)reason;
+    if (platform::HeliTraceOpen()) std::fprintf(stderr, "render: full view update, reason %d%s\n", int(reason), captureDirtyRectangles_ ? " (already full)" : "");
     if (captureDirtyRectangles_) return;
     captureDirtyRectangles_ = true;
     backingStoreValid_ = false;
@@ -807,6 +808,9 @@ void cSC43DRender::ClearDirtyRectangleQueue() {
 
 void cSC43DRender::AddDirtyRectangle(int kind, const cRZRect& rect, s3d::cIS3DModelInstance* model, int extra) {
     // 0x100769c44
+    if (platform::HeliTraceOpen())
+        std::fprintf(stderr, "render: dirty kind %d (%d,%d)-(%d,%d) model %p%s\n", kind, rect.left, rect.top, rect.right, rect.bottom,
+                     static_cast<void*>(model), captureDirtyRectangles_ ? " (full update pending: dropped)" : "");
     if (captureDirtyRectangles_) return;
     if (rect.right <= rect.left || rect.bottom <= rect.top) return;
     if (rect.left >= viewportWidth_ || rect.top >= viewportHeight_) return;
@@ -2884,6 +2888,10 @@ void cSC43DRender::Draw() {
         savedByRestore = true;
     }
     static const bool bsDebug = std::getenv("SC4_BSDEBUG") != nullptr;   // the backing store state per frame, when it changes
+    if (platform::HeliTraceOpen())   // every frame of the helicopter trace window
+        std::fprintf(stderr, "render: frame %u backing store enabled %d valid %d restored %d, %zu model changes, %zu dirty rectangles\n",
+                     changeCounter_, int(mbBackingStoreEnabled), int(backingStoreValid_), int(restored), modelChanges_.size(),
+                     dirtyRectangles_.size());
     if (bsDebug) {
         static int lastState = -1;
         const int state = int(mbBackingStoreEnabled) | int(backingStoreValid_) << 1 | int(restored) << 2;

@@ -1,5 +1,6 @@
 // cSC4Helicopter — see Helicopter.h for the recovered layout, quirks, seams and the PARTIAL list.
 #include "sc4/Helicopter.h"
+#include "platform/HeliTrace.h"
 
 #include <cfloat>
 #include <cmath>
@@ -102,6 +103,25 @@ bool IsFinite(float value) { return std::isfinite(value); }
 const cS3DTransform& AsTransform(const HeliTransform& transform) {
     static_assert(sizeof(HeliTransform) == sizeof(cS3DTransform), "transform layouts must match");
     return reinterpret_cast<const cS3DTransform&>(transform);
+}
+
+// Debug (SC4_HELIDEBUG): one line of the helicopter's state: where it is, how it moves, the transform its model is drawn
+// with (row lengths and scale: anything but 1 draws it stretched) and its opacity.
+void TraceHelicopter(const char* phase, const void* self, float milliseconds, const cS3DVector3& position,
+                     const HELI_DATA* physics, float opacity, int behavior) {
+    const HeliTransform* blade = physics && physics->rotors[1] ? &physics->rotors[1]->blade : nullptr;
+    float rows[3] = {0, 0, 0};
+    if (blade)
+        for (int r = 0; r < 3; ++r)
+            rows[r] = std::sqrt(blade->rotation[r][0] * blade->rotation[r][0] + blade->rotation[r][1] * blade->rotation[r][1] +
+                                blade->rotation[r][2] * blade->rotation[r][2]);
+    std::fprintf(stderr,
+                 "heli: %s %p dt %.1f ms behavior %d pos (%.1f, %.1f, %.1f) vel (%.3f, %.3f, %.3f) state %d rows %.3f %.3f %.3f "
+                 "scale %.3f translation (%.1f, %.1f, %.1f) opacity %.2f\n",
+                 phase, self, milliseconds, behavior, position.x, position.y, position.z, physics ? physics->velX : 0.0f,
+                 physics ? physics->velY : 0.0f, physics ? physics->velZ : 0.0f, physics ? physics->state : -1, rows[0], rows[1],
+                 rows[2], blade ? blade->scale : 0.0f, blade ? blade->translation[0] : 0.0f, blade ? blade->translation[1] : 0.0f,
+                 blade ? blade->translation[2] : 0.0f, opacity);
 }
 
 // AI_AimSpotlight / SetOrientation build a quaternion from the model facing (+Z) to a direction. This mirrors the
@@ -664,6 +684,14 @@ bool cSC4Helicopter::DoAnimationTick(std::uint32_t data, float milliseconds) {
     }
     UpdateGhostModel();
     (void)data;
+    if (platform::HeliTraceEnabled()) {
+        if (platform::g_heliTraceFrames > 0) {
+            --platform::g_heliTraceFrames;
+            TraceHelicopter("after-drive", this, milliseconds, position_, physics_, GetOpacity(), static_cast<int>(GetBehavior()));
+        } else if (IsPlayerDriving() && (++traceTick_ % 15) == 0) {
+            TraceHelicopter("driving", this, milliseconds, position_, physics_, GetOpacity(), static_cast<int>(GetBehavior()));
+        }
+    }
     return true;
 }
 
@@ -2143,6 +2171,10 @@ bool cSC4Helicopter::HandleExitState(const tAutomataState* state) {
         if (state->stateType == 0x35) {
             SetDispatchState(2);
         } else if (state->stateType == kStatePlayerDrive && physics_) {
+            if (platform::HeliTraceEnabled()) {   // the trace window: about 400 ticks, several seconds at any frame rate
+                platform::g_heliTraceFrames = 400;
+                TraceHelicopter("drive-ended", this, 0.0f, position_, physics_, GetOpacity(), static_cast<int>(GetBehavior()));
+            }
             LoadDriveParameters(physics_->type);
             const float mass = TypeField(*physics_->type, 0x60);
             physics_->inertia = mass;

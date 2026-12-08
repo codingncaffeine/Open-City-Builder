@@ -414,6 +414,7 @@ private:
     bool positionLoaded_ = false;                 // +0x30d
     cS3DVector3 spawnPosition_;                   // +0x310
     float spawnAltitude_ = 0.0f;                  // +0x31c
+    int traceTick_ = 0;                           // native: SC4_HELIDEBUG's tick count while driving
     IAirplaneEffect* effectSearchlight_ = nullptr;   // +0x320
     IAirplaneEffect* effectSpotlight_ = nullptr;     // +0x328
     cS3DVector3 spotTarget_;                      // +0x330
