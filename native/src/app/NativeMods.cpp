@@ -300,9 +300,13 @@ bool BuildModsScript(const std::string& options, const std::string& slider, cons
         const bool pageButton = l.find("id=0x0a57da65") != std::string::npos || l.find("id=0xea5e99d9") != std::string::npos;
         if (settingRow || settingBox || pageButton) {
             if (i == label) {   // the new rows go where the first setting row was
+                // packed by caption, so more categories fit on the row: the radio mark and its gap, then about 7 pixels a
+                // letter of the Graphs buttons' font, then a gap before the next button
+                int left = 0;
                 for (int c = 0; c < mods::kCategoryCount; ++c) {
-                    const int left = c * 99;
-                    std::string category = SetKey(SetKey(button, "id", Hex(kModsCategoryBase + static_cast<std::uint32_t>(c))), "area", Area(left, 4, left + 97, 22));
+                    const int width = 24 + 7 * static_cast<int>(std::strlen(mods::CategoryName(static_cast<mods::Category>(c))));
+                    std::string category = SetKey(SetKey(button, "id", Hex(kModsCategoryBase + static_cast<std::uint32_t>(c))), "area", Area(left, 4, left + width, 22));
+                    left += width + 8;
                     lines.push_back(DropKey(SetKey(category, "caption", "\"" + Spaced(mods::CategoryName(static_cast<mods::Category>(c))) + "\""), "captionres"));
                 }
                 for (std::size_t m = 0; m < BuiltinMods().size(); ++m) {
