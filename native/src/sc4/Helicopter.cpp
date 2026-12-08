@@ -2006,13 +2006,15 @@ bool cSC4Helicopter::TranslatePlayerDriveCommands(tAutomataStatePlayerDrive* sta
     }
     if (physics_->engineEnabled == 1 && physics_->enginePower >= 400.0f) {
         const float delta = milliseconds * 0.001f;
-        // Collective (steering6c, +0x6c).
+        // The commands as the key map gives them: 0 faster (W), 1 slower (S), 2 left (A), 3 right (D), 5 up (E), 6 down (C).
+        // GOG Windows 0x005399d0 reads them at +0x7c / +0x80 / +0x84 / +0x88 / +0x90 / +0x94 of the drive state: the turn
+        // tests left then right, the tilt faster then slower.
+        // Turn (steering6c, +0x6c; Windows +0x5c): left, then right.
         float collective = state->steering6c;
-        const float upInput = state->history[0];   // +0xa8
-        if (upInput >= 0.0f) {
+        if (state->history[2] >= 0.0f) {   // Windows +0x84
             const float rate = (collective <= 0.0f) ? playerPitchRate_ : playerSlowScale_ * playerPitchRate_;
             collective -= rate * delta;
-        } else if (state->history[3] >= 0.0f) {   // +0xb4
+        } else if (state->history[3] >= 0.0f) {   // Windows +0x88
             const float rate = (collective >= 0.0f) ? playerPitchRate_ : playerSlowScale_ * playerPitchRate_;
             collective += rate * delta;
         } else {
@@ -2021,15 +2023,19 @@ bool cSC4Helicopter::TranslatePlayerDriveCommands(tAutomataStatePlayerDrive* sta
             collective = (std::fabs(factor * collective) >= 1.0f) ? factor * collective : 0.0f;
         }
         state->steering6c = ClampSymmetric(collective, 100.0f);
-        // Pitch (value38, +0x38).
+        // Tilt (value38, +0x38; Windows +0x28): faster, then slower; while turning the speed is held near its band, with no
+        // key at all the tilt eases back to level.
         float pitch = state->value38;
-        const float forward = state->history[2];   // +0xb0
-        if (forward >= 0.0f) {
+        if (state->history[0] >= 0.0f) {   // Windows +0x7c
             const float rate = (pitch <= 0.0f) ? playerYawRate_ : playerSlowScale_ * playerYawRate_;
             pitch += rate * delta;
-        } else if (state->history[1] >= 0.0f) {   // +0xac
+        } else if (state->history[1] >= 0.0f) {   // Windows +0x80
             const float rate = (pitch >= 0.0f) ? playerYawRate_ : playerSlowScale_ * playerYawRate_;
             pitch -= rate * delta;
+        } else if (state->history[2] < 0.0f && state->history[3] < 0.0f) {   // Windows 0x00539dfc..0x00539e20 -> 0x00539ee6
+            float factor = 1.0f - delta;
+            if (factor < 0.0f) factor = 0.0f;
+            pitch = (std::fabs(factor * pitch) >= 5.0f) ? factor * pitch : 0.0f;
         } else {
             const cS3DVector3 velocity{physics_->velX * kModelScale, 0.0f, physics_->velZ * kModelScale};
             const float speed = std::sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
