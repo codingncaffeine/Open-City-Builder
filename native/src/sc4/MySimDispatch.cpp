@@ -1,5 +1,6 @@
 // cSC4MySimDispatch — see MySimDispatch.h for the recovered layout, the seam inventory and the quirks kept. Each
 // definition below names its original address.
+#include "sc4/CellKey.h"
 #include "sc4/MySimDispatch.h"
 
 #include <algorithm>
@@ -1037,8 +1038,7 @@ std::uint32_t cSC4MySimDispatch::updateState() {
             if (!route_.empty()) {
                 const RouteData tail = route_.back();
                 if (startRect[0] == startRect[2] && startRect[1] == startRect[3]) {
-                    RouteData corner{static_cast<std::uint8_t>(startRect[0] & 0xff),
-                                     static_cast<std::uint8_t>(startRect[1] & 0xff), tail.travelType};
+                    RouteData corner{CellCoord(startRect[0]), CellCoord(startRect[1]), tail.travelType};   // bytes in the original
                     route_.push_back(corner);
                 }
                 RouteData walk{tail.x, tail.z, 0xfe};
@@ -1679,8 +1679,8 @@ bool cSC4MySimDispatch::Write(cIGZOStream& stream) const {
 
     stream.SetUint32(static_cast<std::uint32_t>(route_.size()));
     for (const RouteData& data : route_) {
-        stream.SetUint8(data.x);
-        stream.SetUint8(data.z);
+        PutCellByte(stream, data.x);   // bytes in the original; 16 bits in a 512-cell city's save
+        PutCellByte(stream, data.z);
         stream.SetUint8(data.travelType);
     }
 
@@ -1783,8 +1783,8 @@ bool cSC4MySimDispatch::Read(cIGZIStream& stream) {
     for (std::uint32_t i = 0; i < value; ++i) {
         RouteData data;
         std::uint8_t byte = 0;
-        stream.GetUint8(byte); data.x = byte;
-        stream.GetUint8(byte); data.z = byte;
+        GetCellByte(stream, data.x);
+        GetCellByte(stream, data.z);
         stream.GetUint8(byte); data.travelType = byte;
         route_.push_back(data);
     }

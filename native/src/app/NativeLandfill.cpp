@@ -12,6 +12,7 @@
 #include "app/NativeEffects.h"
 #include "gz/cIGZIStream.h"
 #include "gz/cIGZOStream.h"
+#include "sc4/CellKey.h"
 #include "sc4/Budget.h"
 #include "sc4/BudgetSimulator.h"
 #include "sc4/DBSegment.h"
@@ -405,8 +406,8 @@ public:
         if (!o) return;
         LotBaseTextureSpecification spec;
         spec.textureId = 0x1005;
-        spec.cellX = static_cast<std::uint8_t>(x);
-        spec.cellZ = static_cast<std::uint8_t>(z);
+        spec.cellX = sc4::CellCoord(x);   // a byte in the original
+        spec.cellZ = sc4::CellCoord(z);
         spec.rotation = 0;
         spec.flip = 0;
         spec.red = spec.green = spec.blue = 0xff;

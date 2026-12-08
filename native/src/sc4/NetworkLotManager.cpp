@@ -126,7 +126,7 @@ bool cSC4NetworkLotManager::Init() {
         ((static_cast<std::uint32_t>(maxCellX_) | static_cast<std::uint32_t>(maxCellZ_)) >> 30) & 2u);
     LoadAllConfigurations();
 
-    std::vector<std::uint16_t> missing;
+    std::vector<std::uint32_t> missing;
     for (auto& entry : networkLots_) {
         cSC4NetworkLot* lot = entry.second;
         cSC4NetworkLotConfiguration* found = nullptr;
@@ -145,7 +145,7 @@ bool cSC4NetworkLotManager::Init() {
         }
         if (lot->GetConfiguration() != found) lot->SetConfiguration(found);   // AddRef new, release old
     }
-    for (std::uint16_t key : missing) {   // (the original erases them without the release)
+    for (std::uint32_t key : missing) {   // (the original erases them without the release)
         auto it = networkLots_.find(key);
         if (it == networkLots_.end()) continue;
         it->second->Release();
@@ -196,7 +196,7 @@ bool cSC4NetworkLotManager::Write(cIGZOStream& stream) const {
     stream.SetUint32(static_cast<std::uint32_t>(networkLots_.size()));
     for (const auto& entry : networkLots_) {
         cSC4NetworkLot* lot = entry.second;
-        stream.SetUint16(entry.first);
+        PutCellKey16(stream, entry.first);   // the original's 16-bit key; 32 bits in a 512-cell city's save
         Host().WriteGZSerializable(stream, lot->GetNetworkOccupant());
         // The binary dereferences the lot's configuration object here without a null check; a lot that
         // came from Read has no object yet (Init reattaches it), so the port falls back to the stored id.
@@ -206,7 +206,7 @@ bool cSC4NetworkLotManager::Write(cIGZOStream& stream) const {
     }
     stream.SetUint32(static_cast<std::uint32_t>(potholes_.size()));
     for (const auto& entry : potholes_) {
-        stream.SetUint16(entry.first);
+        PutCellKey16(stream, entry.first);
         Host().WriteGZSerializable(stream, entry.second);
     }
     return !stream.GetError();
@@ -221,8 +221,8 @@ bool cSC4NetworkLotManager::Read(cIGZIStream& stream) {
     std::uint32_t count = 0;
     stream.GetUint32(count);
     for (std::uint32_t i = 0; i < count; ++i) {
-        std::uint16_t key = 0;
-        stream.GetUint16(key);
+        std::uint32_t key = 0;
+        GetCellKey16(stream, key);
         auto* lot = new cSC4NetworkLot();
         lot->AddRef();   // the original's inlined constructor leaves the count at 1
         void* occupant = nullptr;
@@ -239,8 +239,8 @@ bool cSC4NetworkLotManager::Read(cIGZIStream& stream) {
     }
     stream.GetUint32(count);
     for (std::uint32_t i = 0; i < count; ++i) {
-        std::uint16_t key = 0;
-        stream.GetUint16(key);
+        std::uint32_t key = 0;
+        GetCellKey16(stream, key);
         void* effect = nullptr;
         Host().ReadGZSerializable(stream, kGZIID_cISC4PropOccupantVisualEffect, &effect);
         auto* visual = static_cast<INetworkLotVisualEffect*>(effect);
@@ -436,7 +436,7 @@ bool cSC4NetworkLotManager::IterateAllNetworkLots(
     bool (*callback)(std::uint32_t, std::uint32_t, cSC4NetworkLot*, void*), void* context) {
     if (!callback) return true;
     for (const auto& entry : networkLots_) {
-        if (!callback(entry.first >> 8, entry.first & 0xffu, entry.second, context)) return false;
+        if (!callback(CellKeyX(entry.first), CellKeyZ(entry.first), entry.second, context)) return false;
     }
     return true;
 }
@@ -586,7 +586,7 @@ void cSC4NetworkLotManager::DoNetworkOccupantRemoved(INetworkLotNetworkOccupant*
     Host().RemoveStreetPropsFromTile(cellX, cellZ);
     const std::int32_t rect[4] = {cellX, cellZ, cellX, cellZ};
     Host().DemolishFloraInCellArea(rect, 0);
-    const std::uint16_t key = NetworkLotCellKey(cellX, cellZ);
+    const std::uint32_t key = NetworkLotCellKey(cellX, cellZ);
     auto it = networkLots_.find(key);
     if (it != networkLots_.end()) {
         it->second->Release();
@@ -626,17 +626,17 @@ void cSC4NetworkLotManager::CreateLotObjects(cSC4NetworkLot* lot) {
 // @ 0x100407106. Refreshes every marked cell (the set is consumed).
 void cSC4NetworkLotManager::ProcessUpdateList() {
     while (!updateCells_.empty()) {
-        const std::uint16_t key = *updateCells_.begin();
-        UpdateRoadsInCell(key >> 8, key & 0xffu);
+        const std::uint32_t key = *updateCells_.begin();
+        UpdateRoadsInCell(CellKeyX(key), CellKeyZ(key));
         updateCells_.erase(key);
     }
 }
 
-void cSC4NetworkLotManager::InsertUpdateCell(std::uint16_t key) { updateCells_.insert(key); }
+void cSC4NetworkLotManager::InsertUpdateCell(std::uint32_t key) { updateCells_.insert(key); }
 
 // @ 0x100407166. Creates or removes the pothole visual effect of a cell.
 void cSC4NetworkLotManager::DoRoadDamageChange(int x, int z, bool damaged) {
-    const std::uint16_t key = NetworkLotCellKey(x, z);
+    const std::uint32_t key = NetworkLotCellKey(x, z);
     if (damaged) {
         if (potholes_.find(key) != potholes_.end()) return;
         INetworkLotVisualEffect* effect = Host().CreateVisualEffect();
@@ -707,7 +707,7 @@ void cSC4NetworkLotManager::UpdateRoadStyle(int x, int z, INetworkLotNetworkOccu
 void cSC4NetworkLotManager::UpdateLot(INetworkLotNetworkOccupant* occupant, int x, int z,
                                       std::uint32_t zoneType, std::uint32_t wealth) {
     if (!occupant) return;
-    const std::uint16_t key = NetworkLotCellKey(x, z);
+    const std::uint32_t key = NetworkLotCellKey(x, z);
     auto it = networkLots_.find(key);
     if (it == networkLots_.end()) {
         if (occupant->IsUsable()) DoNetworkOccupantInserted(occupant, zoneType, wealth);
@@ -842,7 +842,8 @@ void cSC4NetworkLotManager::GetPositionForLotConfigurationObject(cSC4NetworkLot*
 // @ 0x100407df4. The network tools' redevelop entry point: clear the cell's street props and flora and
 // rebuild the lot's objects.
 void cSC4NetworkLotManager::RedevelopLot(std::uint32_t x, std::uint32_t z, cSC4NetworkLot* lot) {
-    Host().RemoveStreetPropsFromTile(static_cast<int>(x & 0xffu), static_cast<int>(z & 0xffu));
+    // the original masks the cell to bytes; a 512-cell city's cell goes whole
+    Host().RemoveStreetPropsFromTile(WideCells() ? static_cast<int>(x) : static_cast<int>(x & 0xffu), WideCells() ? static_cast<int>(z) : static_cast<int>(z & 0xffu));
     const std::int32_t rect[4] = {static_cast<std::int32_t>(x), static_cast<std::int32_t>(z),
                                   static_cast<std::int32_t>(x), static_cast<std::int32_t>(z)};
     Host().DemolishFloraInCellArea(rect, 0);
@@ -963,17 +964,17 @@ void cSC4NetworkLotManager::UpdateAvenueStyle(int x, int z) {
     const bool rootIsIntersection = root->IsIntersection();
     const int cellsX = Host().CityCellCountX();
     const int cellsZ = Host().CityCellCountZ();
-    std::unordered_set<std::uint16_t> queue;
-    std::unordered_set<std::uint16_t> avenue;
-    std::unordered_set<std::uint16_t> blocked;
+    std::unordered_set<std::uint32_t, CellKeyHash> queue;
+    std::unordered_set<std::uint32_t, CellKeyHash> avenue;
+    std::unordered_set<std::uint32_t, CellKeyHash> blocked;
     std::vector<int> zoneTally(16, 0);
     std::vector<int> wealthTally(4, 0);
     queue.insert(NetworkLotCellKey(x, z));
     while (!queue.empty()) {
-        const std::uint16_t key = *queue.begin();
+        const std::uint32_t key = *queue.begin();
         queue.erase(queue.begin());
-        const int cellX = key >> 8;
-        const int cellZ = key & 0xffu;
+        const int cellX = CellKeyX(key);
+        const int cellZ = CellKeyZ(key);
         INetworkLotNetworkOccupant* occupant =
             Host().FindNetworkOccupant(cellX, cellZ, kNetworkLotAvenueFlag, true);
         if (!occupant || occupant->IsIntersection() != rootIsIntersection) {
@@ -989,7 +990,7 @@ void cSC4NetworkLotManager::UpdateAvenueStyle(int x, int z) {
                 const int nz = kNetworkLotDeltaZ[i] + cellZ;
                 const int nx = kNetworkLotDeltaX[i] + cellX;
                 if (nz <= cellsZ && nx <= cellsX && nx >= 0 && nz >= 0) {
-                    const std::uint16_t neighbour = NetworkLotCellKey(nx, nz);
+                    const std::uint32_t neighbour = NetworkLotCellKey(nx, nz);
                     if (blocked.count(neighbour) == 0 && avenue.count(neighbour) == 0) {
                         queue.insert(neighbour);
                     }
@@ -1016,9 +1017,9 @@ void cSC4NetworkLotManager::UpdateAvenueStyle(int x, int z) {
     const std::uint32_t underTexture = kNetworkLotUnderTextureId[bestZone * 4 + bestWealth];
     const unsigned variationRow = static_cast<unsigned>(bestWealth > 0 ? bestWealth - 1 : 0);
     const std::uint8_t variation = kNetworkLotVariation[bestZone * 3 + variationRow];
-    for (std::uint16_t key : avenue) {
-        const int cellX = key >> 8;
-        const int cellZ = key & 0xffu;
+    for (std::uint32_t key : avenue) {
+        const int cellX = CellKeyX(key);
+        const int cellZ = CellKeyZ(key);
         INetworkLotNetworkOccupant* occupant =
             Host().FindNetworkOccupant(cellX, cellZ, kNetworkLotAvenueFlag, true);
         if (occupant && occupant->IsUsable()) {

@@ -83,21 +83,21 @@ struct NetworkLotManagerTestAccess {
     static std::int32_t MaxCellX(const cSC4NetworkLotManager& m) { return m.maxCellX_; }
     static std::int32_t MaxCellZ(const cSC4NetworkLotManager& m) { return m.maxCellZ_; }
     static std::size_t Potholes(const cSC4NetworkLotManager& m) { return m.potholes_.size(); }
-    static INetworkLotVisualEffect* Pothole(const cSC4NetworkLotManager& m, std::uint16_t key) {
+    static INetworkLotVisualEffect* Pothole(const cSC4NetworkLotManager& m, std::uint32_t key) {
         auto it = m.potholes_.find(key);
         return it == m.potholes_.end() ? nullptr : it->second;
     }
     static std::size_t UpdateCells(const cSC4NetworkLotManager& m) { return m.updateCells_.size(); }
-    static bool HasUpdateCell(const cSC4NetworkLotManager& m, std::uint16_t key) {
+    static bool HasUpdateCell(const cSC4NetworkLotManager& m, std::uint32_t key) {
         return m.updateCells_.count(key) != 0;
     }
-    static cSC4NetworkLot* Lot(const cSC4NetworkLotManager& m, std::uint16_t key) {
+    static cSC4NetworkLot* Lot(const cSC4NetworkLotManager& m, std::uint32_t key) {
         auto it = m.networkLots_.find(key);
         return it == m.networkLots_.end() ? nullptr : it->second;
     }
     // Shutdown releases lots and configurations only once the manager is initialized; tests that never call Init arm it here.
     static void MarkInited(cSC4NetworkLotManager& m) { m.inited_ = true; }
-    static void AddUpdateCell(cSC4NetworkLotManager& m, std::uint16_t key) { m.updateCells_.insert(key); }
+    static void AddUpdateCell(cSC4NetworkLotManager& m, std::uint32_t key) { m.updateCells_.insert(key); }
 };
 }  // namespace sc4
 
@@ -681,10 +681,10 @@ int main() {
         PortMemoryOStream stream;
         stream.SetUint16(2);
         stream.SetUint32(2);
-        stream.SetUint16(NetworkLotCellKey(1, 1));
+        stream.SetUint16((1 << 8) | 1);   // the file's 16-bit key
         stream.SetUint32(0x1111);
         stream.SetUint32(0x1234);
-        stream.SetUint16(NetworkLotCellKey(2, 2));
+        stream.SetUint16((2 << 8) | 2);
         stream.SetUint32(0x2222);
         stream.SetUint32(0x9999);
         stream.SetUint32(0);
@@ -933,10 +933,10 @@ int main() {
         PortMemoryOStream stream;
         stream.SetUint16(2);
         stream.SetUint32(2);
-        stream.SetUint16(NetworkLotCellKey(3, 4));
+        stream.SetUint16((3 << 8) | 4);   // the file's 16-bit key
         stream.SetUint32(0);
         stream.SetUint32(0x7001);
-        stream.SetUint16(NetworkLotCellKey(5, 6));
+        stream.SetUint16((5 << 8) | 6);
         stream.SetUint32(0);
         stream.SetUint32(0x7001);
         stream.SetUint32(0);
@@ -1004,8 +1004,8 @@ int main() {
         CHECK(bytes.size() == 2 + 4 + 2 + 4 + 4 + 4);
         CHECK(bytes[0] == 2 && bytes[1] == 0);
         CHECK(bytes[2] == 1 && bytes[3] == 0 && bytes[4] == 0 && bytes[5] == 0);
-        CHECK(bytes[6] == static_cast<unsigned char>(NetworkLotCellKey(2, 3) & 0xff));
-        CHECK(bytes[7] == static_cast<unsigned char>(NetworkLotCellKey(2, 3) >> 8));
+        CHECK(bytes[6] == static_cast<unsigned char>(((2 << 8) | 3) & 0xff));   // the file's 16-bit key
+        CHECK(bytes[7] == static_cast<unsigned char>(((2 << 8) | 3) >> 8));
         CHECK(bytes[8] == 0x01 && bytes[9] == 0xef && bytes[10] == 0xcd && bytes[11] == 0xab);
 
         auto* reader = new cSC4NetworkLotManager();

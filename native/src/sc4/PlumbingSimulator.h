@@ -244,7 +244,7 @@ public:
     cSC4ResponseCurve pipeFundingCurve;     // +0x1b4 (0xca7138c4)
 
 private:
-    using QueuePoint = std::pair<std::uint8_t, std::uint8_t>;   // x, z
+    using QueuePoint = std::pair<std::uint16_t, std::uint16_t>;   // x, z (bytes in the original; 16 bits for 512-cell cities)
     std::uint8_t& CellFlag(int x, int z) { return cellFlags_[std::size_t(z) * std::size_t(cellsX_) + std::size_t(x)]; }
     bool InGrid(int x, int z) const { return published_ && published_->TractIsInBounds(x, z); }
     bool Visited(int x, int z) const;

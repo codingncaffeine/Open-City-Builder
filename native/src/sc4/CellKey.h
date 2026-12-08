@@ -11,6 +11,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 namespace sc4 {
 
@@ -64,6 +65,32 @@ template <class Stream> void GetCellKey16(Stream& stream, std::uint32_t& key) {
 
 inline std::uint32_t OriginalCellKey(int x, int z) {
     return WideCells() ? CellKey(x, z) : CellKeyFromNarrow(std::uint16_t((x << 8) | z));
+}
+
+// A cell coordinate the original keeps in a byte: truncated to 8 bits as there for a city up to 256 cells, whole for a larger one.
+inline std::uint16_t CellCoord(int value) { return WideCells() ? std::uint16_t(value) : std::uint16_t(std::uint8_t(value)); }
+
+// A compressed route's absolute cell (its header and its jumps): x, z as one byte each in the original; in a 512-cell city two
+// bytes each, low byte first. Read with the cursor; past the end reads 0, as the original's readers do.
+inline void PutRouteCell(std::vector<std::uint8_t>& out, int x, int z) {
+    if (!WideCells()) {
+        out.push_back(std::uint8_t(x));
+        out.push_back(std::uint8_t(z));
+        return;
+    }
+    for (int v : {x, z}) {
+        out.push_back(std::uint8_t(v));
+        out.push_back(std::uint8_t(v >> 8));
+    }
+}
+inline int GetRouteCellValue(const std::vector<std::uint8_t>& data, std::size_t& cursor) {
+    int value = cursor < data.size() ? data[cursor] : 0;
+    ++cursor;
+    if (WideCells()) {
+        value |= (cursor < data.size() ? data[cursor] : 0) << 8;
+        ++cursor;
+    }
+    return value;
 }
 
 // The largest city side the port opens (512 with the mod; the original's is 256).

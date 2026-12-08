@@ -1,3 +1,4 @@
+#include "sc4/CellKey.h"
 #include "sc4/LotDeveloper.h"
 #include "sc4/LimitTimer.h"
 
@@ -982,8 +983,8 @@ void cSC4LotDeveloper::SetEmptyLotBaseTexture(cSC4Lot* lot) {
                 else if (facing == 1) sides[1] = 2;
             }
             LotBaseTextureSpecification spec;
-            spec.cellX = static_cast<std::uint8_t>(x);
-            spec.cellZ = static_cast<std::uint8_t>(z);
+            spec.cellX = CellCoord(x);   // a byte in the original
+            spec.cellZ = CellCoord(z);
             bool flip = false;
             GetBoundaryLotTexture(sides, spec.textureId, spec.rotation, flip);         // this vslot 0x150
             spec.flip = flip ? 1 : 0;

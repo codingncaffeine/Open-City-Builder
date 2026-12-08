@@ -84,6 +84,7 @@
 // host seam implementations listed by docs/SEAMS.md.
 #pragma once
 #include <cstddef>
+#include "sc4/CellKey.h"
 #include "sc4/CommonIIDs.h"
 #include <cstdint>
 #include <set>
@@ -458,10 +459,11 @@ public:
     friend struct NetworkLotManagerTestAccess;
 
 private:
-    void InsertUpdateCell(std::uint16_t key);
+    void InsertUpdateCell(std::uint32_t key);
 
     // Declared in the original's order so every offset below is the binary's (the test asserts them).
-    std::unordered_map<std::uint16_t, cSC4NetworkLot*> networkLots_;    // +0x18
+    // keyed by NetworkLotCellKey (the original's 16-bit x << 8 | z; CellKey form, hashed as the original's)
+    std::unordered_map<std::uint32_t, cSC4NetworkLot*, CellKeyHash> networkLots_;    // +0x18
     std::unordered_map<std::uint32_t, std::vector<cSC4NetworkLotConfiguration*>> configurations_;  // +0x40
     cSC4NetworkLotConfiguration* nextPieceConfiguration_ = nullptr;     // +0x68
     std::uint8_t dimensionFlag_ = 0;                   // +0x70
@@ -472,16 +474,17 @@ private:
     std::int32_t reserved84_ = kInt32Min;              // +0x84
     std::int32_t maxCellX_ = 0x7fffffff;               // +0x88
     std::int32_t maxCellZ_ = 0x7fffffff;               // +0x8c
-    std::unordered_map<std::uint16_t, INetworkLotVisualEffect*> potholes_;   // +0x90
+    std::unordered_map<std::uint32_t, INetworkLotVisualEffect*, CellKeyHash> potholes_;   // +0x90
     std::uint32_t refCount_ = 0;                       // +0xb8
     bool inited_ = false;                              // +0xbc
-    std::unordered_set<std::uint16_t> updateCells_;    // +0xc0
+    std::unordered_set<std::uint32_t, CellKeyHash> updateCells_;    // +0xc0
 };
 
-// The cell key the registry and the pothole map use: x << 8 | z (the x in the high byte).
-constexpr std::uint16_t NetworkLotCellKey(int x, int z) {
-    return static_cast<std::uint16_t>((static_cast<std::uint32_t>(x) << 8) |
-                                      (static_cast<std::uint32_t>(z) & 0xffu));
+// The cell key the registry and the pothole map use: the original's 16-bit x << 8 | (z & 0xff) (the x in the high byte) for a
+// city up to 256 cells, as a CellKey (CellKeyX / CellKeyZ read it back); CellKey(x, z) in a 512-cell city.
+inline std::uint32_t NetworkLotCellKey(int x, int z) {
+    if (WideCells()) return CellKey(x, z);
+    return CellKeyFromNarrow(static_cast<std::uint16_t>((static_cast<std::uint32_t>(x) << 8) | (static_cast<std::uint32_t>(z) & 0xffu)));
 }
 
 }  // namespace sc4

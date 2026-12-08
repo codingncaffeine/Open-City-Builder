@@ -61,12 +61,12 @@ struct RouteRecord {
 
 bool ReadRoute(const std::vector<std::uint8_t>& route, std::vector<RouteRecord>& out) {
     out.clear();
-    if (route.size() < 3) return false;
+    if (route.size() < 1 + 2 * (WideCells() ? 2u : 1u)) return false;
     struct Step { int x, z, type; bool unit; int dir; bool flag; };
     std::vector<Step> steps;
-    int x = route[1], z = route[2];
+    std::size_t i = 1;
+    int x = GetRouteCellValue(route, i), z = GetRouteCellValue(route, i);   // bytes in the original (CellKey.h)
     steps.push_back({x, z, route[0] & 0x3f, false, -1, false});
-    std::size_t i = 3;
     while (i < route.size()) {
         const std::uint8_t token = route[i];
         if (token & 0x40) {
@@ -82,11 +82,12 @@ bool ReadRoute(const std::vector<std::uint8_t>& route, std::vector<RouteRecord>&
             }
             i += 2 + bytes;
         } else {
-            if (i + 2 >= route.size()) break;
-            x = route[i + 1];
-            z = route[i + 2];
+            if (i + 2 * (WideCells() ? 2 : 1) >= route.size()) break;
+            std::size_t at = i + 1;
+            x = GetRouteCellValue(route, at);
+            z = GetRouteCellValue(route, at);
             steps.push_back({x, z, token & 0x3f, false, -1, (token & 0x80) != 0});
-            i += 3;
+            i = at;
         }
     }
     out.resize(steps.size());

@@ -1,3 +1,4 @@
+#include "sc4/CellKey.h"
 #include "sc4/PlumbingSimulator.h"
 #include "platform/Unwired.h"
 
@@ -351,7 +352,7 @@ void cSC4PlumbingSimulator::Seed(int x, int z, std::int64_t supply) {
     pipeQueue_.clear();
     serviceQueue_.clear();
     if (!visited_.empty()) Bit1_Clear(visited_.data(), visitedSize_);
-    const QueuePoint seed{std::uint8_t(x), std::uint8_t(z)};
+    const QueuePoint seed{CellCoord(x), CellCoord(z)};
     pipeQueue_.push_back(seed);
     serviceQueue_.push_back(seed);
     Visit(x, z);
@@ -376,7 +377,7 @@ void cSC4PlumbingSimulator::FloodPipes() {
         const auto follow = [&](int nx, int nz) {
             if (!(CellFlag(nx, nz) & kFlagPipe) || Visited(nx, nz)) return;
             Visit(nx, nz);
-            const QueuePoint next{std::uint8_t(nx), std::uint8_t(nz)};
+            const QueuePoint next{CellCoord(nx), CellCoord(nz)};
             pipeQueue_.push_back(next);
             serviceQueue_.push_back(next);
         };
@@ -431,7 +432,7 @@ void cSC4PlumbingSimulator::ServeNetwork() {
             const auto spread = [&](int nx, int nz) {
                 if (Visited(nx, nz)) return;
                 Visit(nx, nz);
-                serviceQueue_.push_back(QueuePoint{std::uint8_t(nx), std::uint8_t(nz)});
+                serviceQueue_.push_back(QueuePoint{CellCoord(nx), CellCoord(nz)});
             };
             const bool west = x != 0, east = x < cellsX_ - 1, north = z != 0, south = z < cellsZ_ - 1;
             if (west) spread(x - 1, z);

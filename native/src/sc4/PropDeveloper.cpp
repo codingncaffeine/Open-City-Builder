@@ -1,4 +1,5 @@
 #include "platform/SimClock.h"
+#include "sc4/CellKey.h"
 #include "sc4/PropDeveloper.h"
 #include "sc4/SimStreamOps.h"
 
@@ -1021,8 +1022,8 @@ void cSC4PropDeveloper::UpdateTract(int tractX, int tractZ) {
                     if (keep) {
                         occupant->AddRef();   // the pending list owns a reference
                         PropSlot slot;
-                        slot.x = static_cast<std::uint8_t>(cellX);
-                        slot.z = static_cast<std::uint8_t>(cellZ);
+                        slot.x = CellCoord(cellX);
+                        slot.z = CellCoord(cellZ);
                         slot.objects = const_cast<std::vector<cSC4LotConfigurationObject>*>(objects);
                         slot.objectIndex = static_cast<std::uint32_t>(index);
                         slot.occupant = occupant;
@@ -1044,8 +1045,8 @@ void cSC4PropDeveloper::UpdateTract(int tractX, int tractZ) {
             for (std::size_t i = 0; i < objectCount; ++i) {
                 if (!unfilled[i]) continue;
                 PropSlot slot;
-                slot.x = static_cast<std::uint8_t>(cellX);
-                slot.z = static_cast<std::uint8_t>(cellZ);
+                slot.x = CellCoord(cellX);
+                slot.z = CellCoord(cellZ);
                 slot.objects = const_cast<std::vector<cSC4LotConfigurationObject>*>(objects);
                 slot.objectIndex = static_cast<std::uint32_t>(i);
                 slot.occupant = nullptr;

@@ -4,6 +4,7 @@
 //
 // The driving state record (state 0x10) is the shared tAutomataStatePlayerDrive; the port keeps its traffic run-time
 // pointers on the automaton, because cSC4Watercraft adds its own fields to the same record (see the header note).
+#include "sc4/CellKey.h"
 #include "sc4/TrafficAutomaton.h"
 
 #include "sc4/AutomataTrace.h"
@@ -1533,8 +1534,8 @@ bool cSC4TrafficAutomaton::Write(cIGZOStream& stream) const {
     stream.SetUint32(pathIndex_);
     stream.SetUint32(static_cast<std::uint32_t>(route_.size()));
     for (const RouteData& entry : route_) {
-        stream.SetUint8(entry.x);
-        stream.SetUint8(entry.z);
+        PutCellByte(stream, entry.x);   // bytes in the original; 16 bits in a 512-cell city's save
+        PutCellByte(stream, entry.z);
         stream.SetUint8(entry.travelType);
     }
     return true;
@@ -1575,8 +1576,8 @@ bool cSC4TrafficAutomaton::Read(cIGZIStream& stream) {
     stream.GetUint32(count);
     for (std::uint32_t i = 0; i < count; ++i) {
         RouteData entry;
-        stream.GetUint8(entry.x);
-        stream.GetUint8(entry.z);
+        GetCellByte(stream, entry.x);
+        GetCellByte(stream, entry.z);
         stream.GetUint8(entry.travelType);
         route_.push_back(entry);
     }

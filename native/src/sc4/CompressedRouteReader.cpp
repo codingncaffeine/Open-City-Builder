@@ -1,5 +1,6 @@
 // cSC4CompressedRouteReader — see CompressedRouteReader.h for the format and the layout.
 #include "sc4/CompressedRouteReader.h"
+#include "sc4/CellKey.h"
 
 namespace sc4 {
 namespace {
@@ -17,10 +18,8 @@ void cSC4CompressedRouteReader::SetData(const std::vector<std::uint8_t>* data) {
     stepsLeft_ = 0;
     if (data && !data->empty()) {
         next_.type = static_cast<std::uint8_t>((*data)[cursor_++] & 0x3f);
-        next_.x = static_cast<std::int16_t>(cursor_ < data->size() ? (*data)[cursor_] : 0);
-        ++cursor_;
-        next_.z = static_cast<std::int16_t>(cursor_ < data->size() ? (*data)[cursor_] : 0);
-        ++cursor_;
+        next_.x = static_cast<std::int16_t>(GetRouteCellValue(*data, cursor_));   // a byte in the original (CellKey.h)
+        next_.z = static_cast<std::int16_t>(GetRouteCellValue(*data, cursor_));
         next_.runStep = 0;
         next_.entrySide = 0xff;
         done_ = false;
@@ -57,10 +56,8 @@ bool cSC4CompressedRouteReader::GetNext(CompressedRouteCell& out) {
         if ((token & 0x40) == 0) {
             // A jump: the next cell is given outright. The exit side is the straight side towards it (two cells or more away
             // on one axis still counts), 0xff for a diagonal.
-            const std::uint8_t nx = cursor_ < data.size() ? data[cursor_] : 0;
-            ++cursor_;
-            const std::uint8_t nz = cursor_ < data.size() ? data[cursor_] : 0;
-            ++cursor_;
+            const std::uint16_t nx = static_cast<std::uint16_t>(GetRouteCellValue(data, cursor_));   // bytes in the original
+            const std::uint16_t nz = static_cast<std::uint16_t>(GetRouteCellValue(data, cursor_));
             next_.x = static_cast<std::int16_t>(nx);
             next_.z = static_cast<std::int16_t>(nz);
             next_.runStep = 0;

@@ -190,9 +190,10 @@ constexpr std::uint32_t kPropSignVisibleFlag = 2;     // occupant flag ShowSigns
 // PropSlot: the 0x20-byte record UpdateTract builds for one configuration prop slot (list node payload).
 // ---------------------------------------------------------------------------------------------------------
 struct PropSlot {
-    std::uint8_t x = 0;                      // +0x00 city cell x (the original stores a byte; cities <= 128)
-    std::uint8_t z = 0;                      // +0x01 city cell z
-    std::uint8_t unused[6] = {};             // +0x02..0x07 never read; the original copies uninitialised stack bytes
+    // the original stores the cell in two bytes (+0x00 / +0x01, then 6 unused); the port's are 16 bits for 512-cell cities
+    std::uint16_t x = 0;                     // +0x00 city cell x
+    std::uint16_t z = 0;                     // +0x02 city cell z
+    std::uint8_t unused[4] = {};             // +0x04..0x07 never read; the original copies uninitialised stack bytes
     std::vector<cSC4LotConfigurationObject>* objects = nullptr;   // +0x08 the config object array
     std::uint32_t objectIndex = 0;           // +0x10 index into `objects`
     cISC4Occupant* occupant = nullptr;       // +0x18 the prop already placed for the slot (a counted reference)

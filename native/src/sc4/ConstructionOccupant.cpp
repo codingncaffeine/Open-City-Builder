@@ -1,6 +1,7 @@
 // cSC4ConstructionOccupant — see ConstructionOccupant.h for the layout, the seams and the quirks kept. This file
 // follows the original's function order (0x100177328..0x10017df2c).
 #include "platform/SimClock.h"
+#include "sc4/CellKey.h"
 #include "sc4/ConstructionOccupant.h"
 
 #include <algorithm>
@@ -1352,8 +1353,8 @@ void cSC4ConstructionOccupant::CreateLotTexture() {
             LotBaseTextureSpecification spec;
             const std::uint32_t frame = random ? random->RandomUint32Uniform(4) : 0;
             spec.textureId = 0xa990c100u + frame * 0x100u;
-            spec.cellX = static_cast<std::uint8_t>(x);
-            spec.cellZ = static_cast<std::uint8_t>(z);
+            spec.cellX = sc4::CellCoord(x);   // a byte in the original
+            spec.cellZ = sc4::CellCoord(z);
             spec.rotation = 0;
             spec.flip = 0;
             spec.red = 0xff;

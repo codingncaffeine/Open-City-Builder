@@ -1,4 +1,5 @@
 #include "platform/SimClock.h"
+#include "sc4/CellKey.h"
 #include "sc4/LotBaseTextureOccupant.h"
 
 #include <algorithm>
@@ -126,8 +127,8 @@ bool cSC4LotBaseTextureOccupant::Write(cIGZOStream& stream) const {   // @ 0x100
         stream.SetUint32(static_cast<std::uint32_t>(specs_.size()));
         for (const LotBaseTextureSpecification& spec : specs_) {
             stream.SetUint32(spec.textureId);
-            stream.SetUint8(spec.cellX);
-            stream.SetUint8(spec.cellZ);
+            PutCellByte(stream, spec.cellX);   // bytes in the original; 16 bits in a 512-cell city's save
+            PutCellByte(stream, spec.cellZ);
             stream.SetUint8(spec.rotation);
             stream.SetUint8(spec.flip);
             stream.SetUint8(spec.red);
@@ -156,8 +157,8 @@ bool cSC4LotBaseTextureOccupant::Read(cIGZIStream& stream) {   // @ 0x1000b3acc
         specs_.resize(count);
         for (LotBaseTextureSpecification& spec : specs_) {
             stream.GetUint32(spec.textureId);
-            stream.GetUint8(spec.cellX);
-            stream.GetUint8(spec.cellZ);
+            GetCellByte(stream, spec.cellX);
+            GetCellByte(stream, spec.cellZ);
             stream.GetUint8(spec.rotation);
             stream.GetUint8(spec.flip);
             stream.GetUint8(spec.red);
