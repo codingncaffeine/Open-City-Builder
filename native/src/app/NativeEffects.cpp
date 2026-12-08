@@ -7,6 +7,8 @@
 // DoPreCityInit; vslot 0x100: AddViewObject(manager, list 5, priority 0x76c)), the animation tick manager
 // (AddTickableObject(manager, 0xc0)) and the message server. The props reach it as SL::spEffectsManager.
 #include "app/NativeCheats.h"
+#include <filesystem>
+#include "rz/cRZString.h"
 #include "platform/Unwired.h"
 #include "app/NativeEffects.h"
 #include "app/NativeWinMgr.h"
@@ -263,6 +265,13 @@ public:
     bool EffectsResourceChanged() override { return false; }
     void EffectsResourceReloaded() override {}
     cIGZUnknown* CreateEffectsParser() override { return nullptr; }
+    bool PluginEffectTextPresent() override {
+        if (!SL::spSC4) return false;
+        cRZString folder;
+        SL::spSC4->GetSkuSpecificDirectory(folder);
+        std::error_code error;
+        return std::filesystem::is_regular_file(std::filesystem::path(folder.ToChar()) / "main.fx", error);
+    }
     void LoadEffectsFiles() override {}
     void PackedEffectsResources(std::vector<std::vector<std::uint8_t>>& out) override {
         out.clear();
@@ -739,6 +748,14 @@ void InstallEffectsManagerHost() {
     SetParticlesTextures(&g_textures);
     SetParticlesEffects(&g_particleEffects);
     sc4::SetEffectsHost(&g_componentsHost);
+    // cSC4VisualEffect::SetTransforms, effects that follow the view rotation (flag 1): the city view's zoom and rotation
+    // (SC4ViewUtilities::GetZoomAndRotation). Without it every such effect faced rotation 0 whatever the camera did.
+    sc4::GetVisualEffectServices().zoomAndRotation = [](int& zoom, std::uint32_t& rotation) {
+        int viewRotation = 0;
+        sc4::cSC43DRender* render = CityRenderer();
+        if (SC4ViewUtilities* view = render ? render->GetViewUtilities() : nullptr) view->GetZoomAndRotation(zoom, viewRotation);
+        rotation = static_cast<std::uint32_t>(viewRotation);
+    };
     // cSC4VisualEffect::SetModelFromOccupant: the occupant's first model instance and its transform (the demolition effects
     // hand the building's or tree's model to their geometry-sourced particles).
     sc4::GetVisualEffectServices().firstModel = [](sc4::cISC4Occupant* occupant, void*& model, cS3DTransform& transform) {

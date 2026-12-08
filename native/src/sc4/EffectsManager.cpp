@@ -1336,7 +1336,8 @@ void cSC4EffectsManager::LoadAllEffects() {
         cSC4EffectsResource library;
         if (library.Read(in)) library.AddToCollection(&collection_);
     }
-    SC4_UNWIRED("cSC4EffectsManager::LoadAllEffects: the plug-in text effect files (main.fx / Effects/config.fx) are not parsed");
+    if (host_->PluginEffectTextPresent())   // only a main.fx that is there and skipped is a gap (no install ships one)
+        SC4_UNWIRED("cSC4EffectsManager::LoadAllEffects: the plug-in text effect files (main.fx / Effects/config.fx) are not parsed");
     EndCollection();
     DoRenderPropertiesChanged();   // the original's branch for a plug-in folder without main.fx
 }

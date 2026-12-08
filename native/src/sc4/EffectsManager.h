@@ -211,6 +211,9 @@ public:
     // LoadAllEffects' resource-manager half: the bytes of every packed effects library (type 0xea5118b0), the base
     // game's instance 1 of group 0xea5118b1 first, then the others the resource manager lists.
     virtual void PackedEffectsResources(std::vector<std::vector<std::uint8_t>>& out) { out.clear(); }
+    // LoadAllEffects' text half (Windows 0x005945b0): true when the folder of cISC4App vslot 0xdc (GetSkuSpecificDirectory)
+    // holds "main.fx", the plug-in effects text the original parses after the packed libraries.
+    virtual bool PluginEffectTextPresent() { return false; }
     // Update's draw half: the particle view of the renderer's draw context (null = simulate without drawing) and the
     // view-frustum test of a particle system's bounds (SC4ViewUtilities::IsBoundingBoxInViewFrustum).
     virtual IParticlesDrawContext* ParticlesDrawContext(SC4DrawContext* context) { (void)context; return nullptr; }

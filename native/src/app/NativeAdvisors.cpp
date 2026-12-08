@@ -8,6 +8,8 @@
 // PARTIAL: loose advisor scripts from the plugin folders (UpdateResourcesFromDirectory) and the building words of a
 // reward subject.
 #include <algorithm>
+#include <cctype>
+#include <filesystem>
 #include "platform/Unwired.h"
 #include <cfloat>
 #include <cmath>
@@ -743,8 +745,19 @@ public:
         count = sizeof(kExtensions) / sizeof(kExtensions[0]);
         return kExtensions;
     }
-    void UpdateResourcesFromDirectory(std::uint32_t, const char*) override {   // PARTIAL: loose advisor scripts
-        SC4_UNWIRED("cSC4AdvisorSystem::UpdateResourcesFromDirectory: loose advisor scripts from the plugin folders are not loaded");
+    // PARTIAL: loose advisor scripts. The original (SCLuaHelp::UpdateResourcesFromDirectory, Windows 0x005fc510) loads the
+    // folder's "*.lua" files; only a folder that holds one is a skipped file, so only then is it reported.
+    void UpdateResourcesFromDirectory(std::uint32_t, const char* directory) override {
+        std::error_code error;
+        if (!directory) return;
+        for (std::filesystem::directory_iterator it(directory, error), end; !error && it != end; it.increment(error)) {
+            std::string name = it->path().filename().string();
+            for (char& c : name) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            if (name.size() > 4 && name.compare(name.size() - 4, 4, ".lua") == 0) {
+                SC4_UNWIRED("cSC4AdvisorSystem::UpdateResourcesFromDirectory: loose advisor scripts from the plugin folders are not loaded");
+                return;
+            }
+        }
     }
     void LoadPackageScripts(cISCLua* lua, std::uint32_t package, int flags) override {
         const int failed = SCLuaHelp::LoadPackageScripts(lua, package, static_cast<std::uint32_t>(flags));
