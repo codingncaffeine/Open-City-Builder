@@ -10,6 +10,7 @@ constexpr std::uint32_t kDialogInstance = 0x0a7df315, kDialogWindowId = 0x2a57db
 constexpr std::uint32_t kPageA = 0x2a57dc83, kPageB = 0x2a57db84;
 constexpr std::uint32_t kTabA = 0xea57db7e, kTabB = 0xea5e99d9, kClose = 0xea57db7f;
 constexpr std::uint32_t kOk = 0xea57da59, kCancel = 0x6a57da48, kCredits = 0x0a57da65;
+constexpr std::uint32_t kMods = 0x4f43b0d6;   // native: the Mods button app/NativeMods.cpp adds above Credits
 constexpr std::uint32_t kSenderButton = 0x287259f6, kEndDialogCode = 0xf;
 constexpr std::uint32_t kMessagePreferencesChanged = 0x231bbf91, kMessageAppClose = 0xac3b3fa6;   // the nation's reset-tutorial-cities message
 constexpr std::uint32_t kWinFlagKeepFocus = 0x1000, kWinFlagVisible = 1, kWinFlagEnabled = 2;
@@ -119,6 +120,7 @@ bool cSC4GamePreferencesWinProc::ShowDialog(eGameWindowType type) {
                 if (preferences_[box.offset]) button->ToggleOn(); else button->ToggleOff();
             }
         for (std::uint32_t id : {kCancel, kOk, kCredits}) window->GetChildWindowFromIDRecursive(id)->SetNotificationTarget(window);
+        if (cIGZWin* mods = window->GetChildWindowFromIDRecursive(kMods)) mods->SetNotificationTarget(window);   // native
         if (gz::cIGZWinBtn* tab = FindCheckBox(window, kTabB)) {
             cIGZWin* tabWindow = tab->AsIGZWin();
             if (g_services.cityLoaded && g_services.cityLoaded()) tabWindow->SetFlag(kWinFlagEnabled, false);
@@ -137,7 +139,7 @@ bool cSC4GamePreferencesWinProc::DoWinProcMessage(cIGZWin* window, cGZMessage& m
     if (!dialog_ || dialog_->AsIGZWin() != window || !window->IsVisible() || message.type != kGZMsgCommand) return false;
     if (message.param1 == kSenderButton) {
         const std::uint32_t id = static_cast<std::uint32_t>(message.param2);
-        if (id == kTabA || id == kClose || id == kOk || id == kTabB || id == kCancel || id == kCredits) HandleControlMessage(id);
+        if (id == kTabA || id == kClose || id == kOk || id == kTabB || id == kCancel || id == kCredits || id == kMods) HandleControlMessage(id);
     }
     return true;
 }
@@ -173,6 +175,9 @@ bool cSC4GamePreferencesWinProc::HandleControlMessage(std::uint32_t id) {
             return true;
         case kCredits:
             if (s.showCredits) s.showCredits();
+            return true;
+        case kMods:   // native
+            if (s.showMods) s.showMods();
             return true;
         default:
             return true;

@@ -7,3 +7,6 @@
 // makes it a segment over a directory of databases (class 0x090f8619) instead of one packed file (class 0x086d4a89);
 // `onlyDatabases` skips files that are not DBPF databases.
 void SetupPackedFileSegment(const cRZString& path, bool multiFile, bool onlyDatabases);
+// Native (phase 11): registers the built-in mods' packed file, called by cSC4App::SetupResources after the shipped data and
+// before the plugin folders. Header only, so SetupResources links without the code that sets it.
+inline void (*g_builtinModsHook)() = nullptr;

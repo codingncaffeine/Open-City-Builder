@@ -75,6 +75,7 @@
 //  * PopVocabulary refuses to pop the interpreter's own vocabulary (it needs size >= 2, 0x10054eb56).
 #pragma once
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "gz/LegacyControl.h"   // tScriptProperty / tScriptPropertyArray (the shared cGZArray pair list)
@@ -167,6 +168,11 @@ public:
 
 IScriptTerpHost* ScriptTerpHost();
 void SetScriptTerpHost(IScriptTerpHost* host);
+
+// Native (phase 11, built-in mods): a UI script resource's text on its way to the interpreter. `found` says whether the
+// record exists; the hook may rewrite `text` (or supply it for a key no package holds) and answers true when the text it
+// leaves is to be run. Header only, so the interpreter links without the code that sets it.
+inline bool (*g_scriptSourceHook)(std::uint32_t type, std::uint32_t group, std::uint32_t instance, bool found, std::string& text) = nullptr;
 
 // ---------------------------------------------------------------------------------------------------------
 class cGZScriptTerp : public cIGZScriptTerp {

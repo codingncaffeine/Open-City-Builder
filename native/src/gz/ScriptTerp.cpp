@@ -8,6 +8,8 @@
 // — nearly empty — vocabulary stays at the bottom of the stack.
 #include "gz/ScriptTerp.h"
 
+#include <string>
+
 #include <cctype>
 
 #include "gz/cIGZPersistDBSerialRecord.h"
@@ -548,7 +550,14 @@ bool cGZScriptTerp::ExecuteScriptResource(const cGZPersistResourceKey& key) {   
     // here instead of crashing.
     if (!manager) return false;
     cIGZPersistDBRecord* record = nullptr;
-    if (!manager->OpenDBRecord(key, &record, false)) return false;
+    if (!manager->OpenDBRecord(key, &record, false)) {
+        // native: a script no package holds can come from a built-in mod (g_scriptSourceHook)
+        std::string text;
+        if (!g_scriptSourceHook || !g_scriptSourceHook(key.type, key.group, key.instance, false, text)) return false;
+        cRZString script;
+        script.AssignFromChars(text.data(), static_cast<std::uint32_t>(text.size()));
+        return ExecuteScriptString(script);
+    }
 
     bool ok = false;
     cIGZPersistDBSerialRecord* serial = nullptr;
@@ -559,8 +568,10 @@ bool cGZScriptTerp::ExecuteScriptResource(const cGZPersistResourceKey& key) {   
         serial->Release();
         // The original builds the cRZString by hand (SSO/heap), NUL-terminates it and parses that.
         cRZString script;
-        script.AssignFromChars(reinterpret_cast<const char*>(data), size);
+        std::string text(reinterpret_cast<const char*>(data), size);
         delete[] data;
+        if (g_scriptSourceHook) g_scriptSourceHook(key.type, key.group, key.instance, true, text);   // native: built-in mods
+        script.AssignFromChars(text.data(), static_cast<std::uint32_t>(text.size()));
         ok = ExecuteScriptString(script);
     }
     // Quirk: on the QueryInterface failure path the record's own Release is skipped (0x10054f0d3 jumps

@@ -1,0 +1,17 @@
+// NativeMods — the built-in mods (phase 11): fixes the community made as plugin files, offered as check boxes in a Mods
+// window reached from the Play Options dialog. Not game code: the window is the Play Options dialog's own script, re-laid
+// at run time from the player's game data, and each mod is the same set of exemplar properties its plugin file changes,
+// written into a packed file of our own that is registered before the plugin folders (a player's own plugins still win).
+// Out of the box every mod is off: the game is the shipped one.
+#pragma once
+
+namespace native {
+
+// Installs the UI script hook (the Play Options dialog's Mods button, the Mods window's script) and the resource hook
+// (the packed file of the mods that are on). Call before the app sets up its resources.
+void InstallBuiltinMods();
+
+// Runs the Mods window (modal), from the Play Options dialog's Mods button.
+void RunModsDialog();
+
+}  // namespace native

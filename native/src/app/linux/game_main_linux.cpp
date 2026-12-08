@@ -49,6 +49,7 @@
 #include "sc4/Simulator.h"
 #include "sc4/RegionDialogs.h"
 #include "app/NativeConstruction.h"
+#include "app/NativeMods.h"
 #include "app/NativeGamePause.h"
 #include "app/NativeTerrainView.h"
 #include "app/NativeTutorial.h"
@@ -1222,6 +1223,7 @@ bool Boot() {
     native::InstallButtonSounds();   // the window buttons' host: caption fonts (and sounds, once there is audio output)
     native::InstallOccupantFilterWorld();   // the occupant filters' world (view levels, network flags), before any city loads
 
+    native::InstallBuiltinMods();   // the Mods window and the records of the mods that are on (before the resources are set up)
     const bool ok = native::RunBoot(true, true, gDriver.get(), [&](cGZFramework& framework, cSC4App& app) {
         SL::SetFramework(&framework);             // the locator's RZGetFramework(): without it every SL:: service stays null
         if (gAudioWanted) native::InstallAudioDirector(app, platform::GameDataDir());   // cSC4App::AddCOMDirectors adds it

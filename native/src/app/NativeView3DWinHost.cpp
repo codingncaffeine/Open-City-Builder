@@ -20,6 +20,7 @@
 #include "app/NativeSignLabel.h"
 #include "app/NativeTips.h"
 #include "app/NativeCredits.h"
+#include "app/NativeMods.h"
 #include "app/NativeSnapshot.h"
 #include "app/NativeTutorial.h"
 #include "app/NativeCheats.h"
@@ -941,6 +942,7 @@ void RunGameOptionsDialog(std::function<std::uint8_t*()> preferences) {
         services.cityLoaded = [] { return LoadedCity() != nullptr; };
         services.appPresent = [] { return BootApplication() != nullptr; };
         services.showCredits = [] { ShowCreditsDialog(); };   // Windows 0x0076b110, button 0x0a57da65
+        services.showMods = [] { RunModsDialog(); };           // native: the Mods button (app/NativeMods.cpp)
         services.postMessage = [](std::uint32_t type) {
             if (!SL::spMS2) return;
             auto* message = new cRZMessage2Standard();

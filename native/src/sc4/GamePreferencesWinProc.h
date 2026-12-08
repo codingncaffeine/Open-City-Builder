@@ -25,6 +25,7 @@ struct GamePreferencesServices {
     std::function<void(std::uint32_t type)> sendAppMessage;     // SC4SendMessage2(type, 0, 0, 0, 0, null)
     std::function<cSLWinLocationSaver*()> locationSaver;
     std::function<void()> showCredits;                          // builds, shows and runs cSC4CreditsWinProc
+    std::function<void()> showMods;                             // native: the Mods window (app/NativeMods.cpp)
     std::function<void(bool begin)> gamePause;                  // cSC4AutoGamePause(false, false, true, true)
 };
 GamePreferencesServices& GetGamePreferencesServices();

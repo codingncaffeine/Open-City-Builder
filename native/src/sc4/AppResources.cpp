@@ -134,6 +134,7 @@ bool cSC4App::SetupResources() {
         (this->*getter)(directory);
         SetupPackedFileSegment(directory, true, false);
     };
+    if (g_builtinModsHook) g_builtinModsHook();   // native: the built-in mods' records, which the plugin folders can still override
     pluginDirectory(&cSC4App::GetPluginDirectory);
     pluginDirectory(&cSC4App::GetUserPluginDirectory);
 
