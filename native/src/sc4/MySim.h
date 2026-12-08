@@ -470,7 +470,7 @@ public:
     virtual bool RemoveNotification(cIGZMessageTarget2* target, std::uint32_t type) = 0;   // spMS2 0x30
     // --- game data registry (init_balloons / Shutdown) ------------------------------------------------------
     virtual void AddToGameDataRegistry(cSC4MySim& sim) = 0;   // AddNode("mysims") + AddValue("age"/"name")
-    virtual void RemoveFromGameDataRegistry() = 0;            // registry vslot 0x30(0)
+    virtual void RemoveFromGameDataRegistry(cSC4MySim& sim) = 0;   // Windows 0x0058df10: RemoveChildEntry(the sim's cIGZUnknown)
     // --- occupant serialization -----------------------------------------------------------------------------
     virtual void WriteOccupant(cIGZOStream& stream, cISC4BuildingOccupant* occupant) = 0;      // SC4WriteGZSerializable
     virtual bool ReadOccupant(cIGZIStream& stream, cISC4BuildingOccupant** out) = 0;           // SC4ReadGZSerializable(0x87dda3a9)

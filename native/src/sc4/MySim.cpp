@@ -325,7 +325,7 @@ bool cSC4MySim::Shutdown() {
     IMySimHost* host = Host();
     if (balloonsInitialized_) {                                        // +0x2e4
         if (host) {
-            host->RemoveFromGameDataRegistry();                        // registry vslot 0x30(0)
+            host->RemoveFromGameDataRegistry(*this);                   // Windows 0x00428c5f -> 0x0058df10
             host->UnregisterInputControlTarget(static_cast<cIGZMessageTarget2*>(this));   // ATM 0x30(this, 0xff)
         }
         if (dispatch_) dispatch_->Shutdown();

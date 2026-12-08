@@ -818,7 +818,7 @@ struct FakeHost final : IMySimHost {
     bool AddNotification(cIGZMessageTarget2* target, std::uint32_t type) override { return bus.AddNotification(target, type); }
     bool RemoveNotification(cIGZMessageTarget2* target, std::uint32_t type) override { return bus.RemoveNotification(target, type); }
     void AddToGameDataRegistry(cSC4MySim&) override { ++registryAdds; }
-    void RemoveFromGameDataRegistry() override { ++registryRemoves; }
+    void RemoveFromGameDataRegistry(cSC4MySim&) override { ++registryRemoves; }
     void WriteOccupant(cIGZOStream& stream, cISC4BuildingOccupant* occupant) override { stream.SetUint32(occupant ? 1u : 0u); }
     bool ReadOccupant(cIGZIStream& stream, cISC4BuildingOccupant** out) override {
         std::uint32_t value = 0;

@@ -856,7 +856,17 @@ public:
         nsISC4GameDataRegistry::AddValue<cSC4MySim>(sim.AgeField(), "age", nsISC4GameDataRegistry::GenericValueExchnageFuncUint8, &sim, 0, nullptr, registry);
         nsISC4GameDataRegistry::AddValue<cSC4MySim>(sim.NameHandle(), "name", &SimNameExchange, &sim, 2, &sim, registry);
     }
-    void RemoveFromGameDataRegistry() override {}   // registry vslot 0x30(0): RemoveChildEntry(null) removes nothing
+    // Windows 0x0058df10 (called from cSC4MySim::Shutdown 0x00428c63 with the sim): the sim's cIGZUnknown leaves the
+    // registry (RemoveChildEntry by node, GOG table slot 7), which takes its "age" / "name" values and the registry's
+    // reference with it.
+    void RemoveFromGameDataRegistry(cSC4MySim& sim) override {
+        sc4::cISC4GameDataRegistry* registry = NativeGameDataRegistry();
+        if (!registry) return;
+        cIGZUnknown* node = nullptr;
+        sim.QueryInterface(1, reinterpret_cast<void**>(&node));
+        registry->RemoveChildEntry(node);
+        if (node) node->Release();
+    }
     // --- occupant serialization ---
     void WriteOccupant(cIGZOStream& stream, cISC4BuildingOccupant* occupant) override { SC4WriteGZSerializable(stream, occupant); }
     bool ReadOccupant(cIGZIStream& stream, cISC4BuildingOccupant** out) override {
