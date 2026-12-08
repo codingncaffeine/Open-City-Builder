@@ -54,8 +54,9 @@ static_assert(sizeof(FirePoint) == 0x14);
 struct FireServices {
     platform::Hook<"FireServices::createEffect", IFlameEffect*(const char* name)> createEffect;                          // effects manager; one reference
     platform::Hook<"FireServices::viewZoom", int()> viewZoom;                                                        // 3D view zoom level (1 = closest)
-    platform::Hook<"FireServices::pointsOnModel", bool(unsigned count, cISC4Occupant* target, std::vector<FirePoint>& out)> pointsOnModel;
-    platform::Hook<"FireServices::buildingOnFire", void(cISC4Occupant* target)> buildingOnFire;                            // the "fire_occupant" notice
+    // SetTarget (Windows 0x00471900): a building on fire gets the automata controllers of group "fire_occupant" (the
+    // controller manager's AddControllersFromOccupantGroup); Shutdown (0x00470dc0) removes the target's controllers.
+    platform::Hook<"FireServices::buildingOnFire", void(cISC4Occupant* target)> buildingOnFire;
     platform::Hook<"FireServices::fireEnded", void(cISC4Occupant* target)> fireEnded;
 };
 FireServices& GetFireServices();

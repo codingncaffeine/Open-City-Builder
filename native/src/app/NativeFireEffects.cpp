@@ -5,7 +5,11 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "app/NativeCity.h"
 #include "app/NativeCitySystems.h"
+#include "rz/cRZString.h"
+#include "sc4/AutomataControllerManager.h"
+#include "sc4/cSC4City.h"
 #include "app/NativeEffects.h"
 #include "sc4/FireOccupant.h"
 #include "sc4/VisualEffect.h"
@@ -42,6 +46,12 @@ private:
 
 }  // namespace
 
+// The city's automata controller manager (city vslot 0xbc on the PC build).
+cSC4AutomataControllerManager* CityControllers() {
+    cSC4City* city = HostCity();
+    return city ? dynamic_cast<cSC4AutomataControllerManager*>(city->GetComponent(CityComponent::AutomataControllerManager)) : nullptr;
+}
+
 void InstallFireServices() {
     FireServices& services = GetFireServices();
     services.createEffect = [](const char* name) -> IFlameEffect* {
@@ -53,6 +63,13 @@ void InstallFireServices() {
         return flame;
     };
     services.viewZoom = [] { return NativeCurrentViewLevel(); };
+    services.buildingOnFire = [](cISC4Occupant* target) {
+        if (cSC4AutomataControllerManager* controllers = CityControllers())
+            controllers->AddControllersFromOccupantGroup(cRZString("fire_occupant"), target, nullptr);
+    };
+    services.fireEnded = [](cISC4Occupant* target) {
+        if (cSC4AutomataControllerManager* controllers = CityControllers()) controllers->RemoveControllers(target);
+    };
 }
 
 

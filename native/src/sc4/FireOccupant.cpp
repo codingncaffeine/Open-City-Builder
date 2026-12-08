@@ -204,32 +204,14 @@ void cSC4FireOccupant::CreateFlames() {
     FireServices& services = GetFireServices();
     const int zoom = services.viewZoom ? services.viewZoom() : 1;
     const std::uint32_t total = topFlames_ + sideFlames_;
-    std::vector<FirePoint> points;
-    const bool havePoints = services.pointsOnModel && services.pointsOnModel(total, target_, points);
+    // The PC build (Windows 0x00472380) places the flames from the target's bounding box only; the Mac build's flames
+    // sampled on the model's surface have no counterpart there.
     auto hideWhenFar = [&](cSC4Flame* flame) {
         if (zoom != 1 && flame->visible) {
             flame->visible = false;
             if (flame->effect) flame->effect->Stop(1);
         }
     };
-    if (havePoints) {
-        flames_.assign(points.size(), nullptr);
-        for (std::size_t i = 0; i < points.size(); ++i) {
-            auto* flame = new cSC4Flame;
-            if (!flame->active) flame->active = true;
-            flame->side = points[i].side != 0;
-            flame->position[0] = points[i].position[0];
-            flame->position[1] = points[i].position[1];
-            flame->position[2] = points[i].position[2];
-            flame->UpdateTransform();
-            flame->quarterTurns = points[i].quarterTurns;
-            flame->UpdateTransform();
-            hideWhenFar(flame);
-            flames_[i] = flame;
-        }
-        fromModelPoints_ = true;
-        return;
-    }
     float box[6] = {1, 1, 1, 1, 1, 1};            // min x y z, max x y z
     GetBoundingBox(box, box + 3);
     for (cSC4Flame* old : flames_) ReleaseFlame(old);
@@ -269,29 +251,9 @@ void cSC4FireOccupant::CreateFlames() {
     }
 }
 
-void cSC4FireOccupant::ViewUpdate() {
-    if (!fromModelPoints_) return;
-    FireServices& services = GetFireServices();
-    std::vector<FirePoint> points;
-    const int zoom = services.viewZoom ? services.viewZoom() : 1;
-    const std::uint32_t count = static_cast<std::uint32_t>(flames_.size());
-    if (count == 0 || !services.pointsOnModel) return;
-    if (!services.pointsOnModel(count, target_, points) || points.size() != count) return;
-    for (std::uint32_t i = 0; i < count; ++i) {
-        cSC4Flame* flame = flames_[i];
-        flame->side = points[i].side != 0;
-        flame->quarterTurns = points[i].quarterTurns;
-        flame->UpdateTransform();
-        flame->position[0] = points[i].position[0];
-        flame->position[1] = points[i].position[1];
-        flame->position[2] = points[i].position[2];
-        flame->UpdateTransform();
-        if (zoom != 1 && flame->visible) {
-            flame->visible = false;
-            if (flame->effect) flame->effect->Stop(1);
-        }
-    }
-}
+// The Mac build moved its model-point flames with the view; the PC build's flames sit on the bounding box
+// (CreateFlames, Windows 0x00472380), so there is nothing to move (fromModelPoints_ stays false).
+void cSC4FireOccupant::ViewUpdate() {}
 
 bool cSC4FireOccupant::Write(cIGZOStream& stream) const {
     stream.SetUint16(3);
