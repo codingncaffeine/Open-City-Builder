@@ -34,9 +34,21 @@ bool NonEmpty(const cRZRect& r) { return r.left < r.right && r.top < r.bottom; }
 
 cGZDrawContext::cGZDrawContext() = default;
 
+// Windows 0x0082ca40: the engine (+0x28) is shut down, the state vectors freed, then the engine and the target (+0x24) are
+// released. The port had dropped both releases, so every private buffer's pixels outlived it.
 cGZDrawContext::~cGZDrawContext() {
     if (engine_) engine_->Shutdown();
     if (filterPicture_) filterPicture_->Release();
+    if (engine_) {
+        cIGZDrawEngine* engine = engine_;
+        engine_ = nullptr;
+        engine->Release();
+    }
+    if (target_) {
+        IDrawTargetBuffer* target = target_;
+        target_ = nullptr;
+        target->Release();
+    }
 }
 
 bool cGZDrawContext::QueryInterface(std::uint32_t iid, void** out) {
