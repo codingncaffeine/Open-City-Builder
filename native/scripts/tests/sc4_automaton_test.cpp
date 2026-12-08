@@ -1240,6 +1240,9 @@ int main() {
         CHECK(automaton->LoadModels());
         CHECK(automaton->GetModelInstance() == model);
         CHECK_NEAR(automaton->GetRadius(), 3.0f);
+        // GOG Windows 0x0050ea12: a loaded instance gets properties 3 (dynamic to the renderer) and the view's zoom and rotation
+        CHECK(model->properties == 3);
+        CHECK(model->zoom == 2 && model->rotation == 3);
         automaton->UnloadModels();
         FakeModel* longModel = new FakeModel();
         longModel->minXyz[2] = -40.0f;

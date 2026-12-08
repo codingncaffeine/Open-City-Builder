@@ -1493,8 +1493,18 @@ std::uint32_t VirtualKey(SDL_Keycode k) {
 }
 
 // The GZ key modifier word of a key event: 1 shift, 2 control, 4 alt (what the game's key accelerators test).
-std::uint32_t KeyModifierWord(SDL_Keymod mod) {
-    return ((mod & SDL_KMOD_SHIFT) ? 1u : 0u) | ((mod & SDL_KMOD_CTRL) ? 2u : 0u) | ((mod & SDL_KMOD_ALT) ? 4u : 0u);
+// GOG Windows 0x0098b6e0: a key message's modifier word is Shift 1, Ctrl 2, Alt 4, the left, right and middle mouse buttons
+// 0x10, 0x20, 0x40, and the message's previous-key-state bit (lParam 0x40000000), which Windows sets on an auto-repeated
+// key-down and on every key-up. The player-drive tool drops a key-down that carries it (0x00566c60), so a held drive key is
+// one press, not one per repeat.
+std::uint32_t KeyModifierWord(SDL_Keymod mod, bool keyWasDown) {
+    std::uint32_t word = ((mod & SDL_KMOD_SHIFT) ? 1u : 0u) | ((mod & SDL_KMOD_CTRL) ? 2u : 0u) | ((mod & SDL_KMOD_ALT) ? 4u : 0u);
+    const SDL_MouseButtonFlags buttons = SDL_GetMouseState(nullptr, nullptr);
+    if (buttons & SDL_BUTTON_LMASK) word |= 0x10u;
+    if (buttons & SDL_BUTTON_RMASK) word |= 0x20u;
+    if (buttons & SDL_BUTTON_MMASK) word |= 0x40u;
+    if (keyWasDown) word |= 0x40000000u;
+    return word;
 }
 
 double gWheel = 0;
@@ -1536,7 +1546,7 @@ void HandleEvent(const SDL_Event& e) {
         if (down && !e.key.repeat) platform::Breadcrumb("key down %s (vk %#x)", SDL_GetKeyName(e.key.key), VirtualKey(e.key.key));
         std::uint32_t vk = VirtualKey(e.key.key);
         if (vk == 0x13 && (e.key.mod & SDL_KMOD_CTRL)) vk = 0x03;   // Windows sends Ctrl+Pause as VK_CANCEL ("Control Break" = Pause in the key table)
-        if (vk) gMgr->ProcessInputKeyboard(down ? kGZMsgKeyDown : kGZMsgKeyUp, vk, KeyModifierWord(e.key.mod));
+        if (vk) gMgr->ProcessInputKeyboard(down ? kGZMsgKeyDown : kGZMsgKeyUp, vk, KeyModifierWord(e.key.mod, !down || e.key.repeat));
         // Windows' TranslateMessage follows these keys' WM_KEYDOWN (and each repeat) with a WM_CHAR of their control
         // character, which the game reads: Enter finishes a sign and the establish-city dialog, Tab moves between its fields,
         // Backspace deletes in the sign tool. SDL sends no text event for them.
@@ -1920,6 +1930,17 @@ int RunScenario(const std::string& path) {
             native::NativeTerrainHidingReport();
         } else if (command == "redraw") {   // redraw: the renderer redraws the whole view (static view and backing store included)
             if (sc4::cSC43DRender* render = native::CityRenderer()) render->ForceFullRedraw();
+        } else if (command == "redrawcheck") {
+            // redrawcheck PATH: the frame as drawn (PATH_a.png), then the whole view drawn again from scratch with nothing
+            // ticked in between (PATH_b.png): the same camera and the same automata, so the city must match pixel for pixel
+            // when the backing store kept up with the camera.
+            std::string target; words >> target;
+            WritePng(target + "_a.png");
+            if (sc4::cSC43DRender* render = native::CityRenderer()) render->ForceFullRedraw();
+            InvalidateTree(gMgr->GetMainWindow());
+            gMgr->Plot();
+            WritePng(target + "_b.png");
+            std::printf("redrawcheck %s\n", target.c_str());
         } else if (command == "renderprop") {   // renderprop NAME VALUE: sets a bool or int render property and sends the render-properties-changed message
             std::string name; int value = 0;
             words >> name >> value;
@@ -2925,9 +2946,12 @@ int RunScenario(const std::string& path) {
         } else if (command == "key") {
             // key [ctrl+][shift+][alt+]NAME [FRAMES]: a key press and release as SDL events through the player's key path
             // (NAME as SDL names keys: X, Left, F1, Escape, /, Keypad 8 ...; "Keypad 8" is written Keypad_8), the key held
-            // down for FRAMES frames (default 1).
+            // down for FRAMES frames (default 1). A trailing `repeat` sends the auto-repeat key-downs a held key gets from the
+            // desktop (SDL's repeat flag): after 15 frames, one every 2 frames.
             std::string spec; words >> spec;
             int hold = 1; words >> hold;
+            std::string extra; words >> extra;
+            const bool autoRepeat = extra == "repeat";
             SDL_Keymod mod = SDL_KMOD_NONE;
             for (std::size_t plus; (plus = spec.find('+')) != std::string::npos && plus + 1 < spec.size();) {
                 const std::string word = spec.substr(0, plus);
@@ -2945,7 +2969,14 @@ int RunScenario(const std::string& path) {
                 k.type = type; k.key.windowID = SDL_GetWindowID(gWindow); k.key.key = keycode; k.key.mod = mod;
                 k.key.down = type == SDL_EVENT_KEY_DOWN;
                 SDL_PushEvent(&k); PumpEvents(); Frame(); Nap();
-                for (int i = 1; k.key.down && i < hold; ++i) { PumpEvents(); Frame(); Nap(); }
+                for (int i = 1; k.key.down && i < hold; ++i) {
+                    if (autoRepeat && i >= 15 && i % 2 == 1) {
+                        SDL_Event r = k;
+                        r.key.repeat = true;
+                        SDL_PushEvent(&r);
+                    }
+                    PumpEvents(); Frame(); Nap();
+                }
             }
             for (int i = 0; i < 5; ++i) { PumpEvents(); Frame(); Nap(); }
         } else if (command == "type") {

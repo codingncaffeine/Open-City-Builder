@@ -2,6 +2,7 @@
 #include "sc4/Helicopter.h"
 #include "platform/HeliTrace.h"
 
+#include <algorithm>
 #include <cfloat>
 #include <cmath>
 #include <cstring>
@@ -116,7 +117,7 @@ void TraceHelicopter(const char* phase, const void* self, float milliseconds, co
             rows[r] = std::sqrt(blade->rotation[r][0] * blade->rotation[r][0] + blade->rotation[r][1] * blade->rotation[r][1] +
                                 blade->rotation[r][2] * blade->rotation[r][2]);
     std::fprintf(stderr,
-                 "heli: %s %p dt %.1f ms behavior %d pos (%.1f, %.1f, %.1f) vel (%.3f, %.3f, %.3f) state %d rows %.3f %.3f %.3f "
+                 "heli: %s %p dt %.1f ms behavior %d pos (%.3f, %.3f, %.3f) vel (%.3f, %.3f, %.3f) state %d rows %.3f %.3f %.3f "
                  "scale %.3f translation (%.1f, %.1f, %.1f) opacity %.2f\n",
                  phase, self, milliseconds, behavior, position.x, position.y, position.z, physics ? physics->velX : 0.0f,
                  physics ? physics->velY : 0.0f, physics ? physics->velZ : 0.0f, physics ? physics->state : -1, rows[0], rows[1],
@@ -688,8 +689,13 @@ bool cSC4Helicopter::DoAnimationTick(std::uint32_t data, float milliseconds) {
         if (platform::g_heliTraceFrames > 0) {
             --platform::g_heliTraceFrames;
             TraceHelicopter("after-drive", this, milliseconds, position_, physics_, GetOpacity(), static_cast<int>(GetBehavior()));
-        } else if (IsPlayerDriving() && (++traceTick_ % 15) == 0) {
+        } else if (IsPlayerDriving() && (platform::HeliTraceEveryTick() || (++traceTick_ % 15) == 0)) {
             TraceHelicopter("driving", this, milliseconds, position_, physics_, GetOpacity(), static_cast<int>(GetBehavior()));
+            if (tAutomataState* state = FindState(kStatePlayerDrive)) {
+                const auto* drive = static_cast<const tAutomataStatePlayerDrive*>(state);
+                std::fprintf(stderr, "heli: controls turn %.2f tilt %.2f lift %.2f keys W %.0f S %.0f A %.0f D %.0f\n", drive->steering6c,
+                             drive->value38, drive->value3c, drive->history[0], drive->history[1], drive->history[2], drive->history[3]);
+            }
         }
     }
     return true;
@@ -738,6 +744,9 @@ void cSC4Helicopter::LoadPlayerDriveParameters(HELI_TYPE_DATA* type) {
     if (values[0x19] != 0.0f) playerPitchRate_ = values[0x19];    // +0x3c8
     if (values[0x1a] != 0.0f) playerRudderRate_ = values[0x1a];   // +0x3cc
     if (values[0x1d] != 0.0f) playerSlowScale_ = values[0x1d];    // +0x3d0
+    if (platform::HeliTraceEnabled())
+        std::fprintf(stderr, "heli: player drive rates tilt %.3f turn %.3f lift %.3f slow scale %.3f\n", playerYawRate_, playerPitchRate_,
+                     playerRudderRate_, playerSlowScale_);
 }
 
 // @ 0x1006ecc6a. Reads the 13-float drive block (+0xe0); zero entries keep the default.
@@ -2027,9 +2036,10 @@ bool cSC4Helicopter::TranslatePlayerDriveCommands(tAutomataStatePlayerDrive* sta
             aircraftHost->StopAudioEvent(0x0b);
         }
     }
-    if (physics_->engineEnabled == 0) {
+    if (physics_->engineEnabled == 0) {   // Windows 0x00539bb5: turn, tilt and lift all rest while the engine is off
         state->steering6c = 0.0f;
         state->value38 = 0.0f;
+        state->value3c = 0.0f;
         if (state->history[5] >= 0.0f) SetHelicopterState(4);   // +0xbc
     }
     if (physics_->engineEnabled == 1 && physics_->enginePower >= 400.0f) {
@@ -2051,32 +2061,33 @@ bool cSC4Helicopter::TranslatePlayerDriveCommands(tAutomataStatePlayerDrive* sta
             collective = (std::fabs(factor * collective) >= 1.0f) ? factor * collective : 0.0f;
         }
         state->steering6c = ClampSymmetric(collective, 100.0f);
-        // Tilt (value38, +0x38; Windows +0x28): faster, then slower; while turning the speed is held near its band, with no
-        // key at all the tilt eases back to level.
+        // Tilt (value38, +0x38; Windows +0x28): faster, then slower. Leaning further the way it already leans goes at the
+        // rate, leaning back through level at the slow scale times the rate (0x00539d8b / 0x00539dcd: W tests tilt >= 0, S
+        // tilt <= 0). While turning without either, the speed is held in its band: under 3 the tilt leans forward, from 3
+        // to 30 it eases back to level, over 30 it leans back (0x00539e26..0x00539ee4); with no key at all it eases back.
         float pitch = state->value38;
-        if (state->history[0] >= 0.0f) {   // Windows +0x7c
-            const float rate = (pitch <= 0.0f) ? playerYawRate_ : playerSlowScale_ * playerYawRate_;
-            pitch += rate * delta;
-        } else if (state->history[1] >= 0.0f) {   // Windows +0x80
-            const float rate = (pitch >= 0.0f) ? playerYawRate_ : playerSlowScale_ * playerYawRate_;
-            pitch -= rate * delta;
-        } else if (state->history[2] < 0.0f && state->history[3] < 0.0f) {   // Windows 0x00539dfc..0x00539e20 -> 0x00539ee6
+        const auto leanForward = [&] { pitch += ((pitch >= 0.0f) ? playerYawRate_ : playerSlowScale_ * playerYawRate_) * delta; };
+        const auto leanBack = [&] { pitch -= ((pitch <= 0.0f) ? playerYawRate_ : playerSlowScale_ * playerYawRate_) * delta; };
+        const auto level = [&] {   // 0x00539ee6: max(1 - delta, 0), and under 5 it is level
             float factor = 1.0f - delta;
             if (factor < 0.0f) factor = 0.0f;
             pitch = (std::fabs(factor * pitch) >= 5.0f) ? factor * pitch : 0.0f;
+        };
+        if (state->history[0] >= 0.0f) {   // Windows +0x7c
+            leanForward();
+        } else if (state->history[1] >= 0.0f) {   // Windows +0x80
+            leanBack();
+        } else if (state->history[2] < 0.0f && state->history[3] < 0.0f) {   // Windows 0x00539dfc..0x00539e20 -> 0x00539ee6
+            level();
         } else {
             const cS3DVector3 velocity{physics_->velX * kModelScale, 0.0f, physics_->velZ * kModelScale};
             const float speed = std::sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
-            if (speed >= 3.0f && speed <= 30.0f) {
-                const float rate = (pitch <= 0.0f) ? playerYawRate_ : playerSlowScale_ * playerYawRate_;
-                pitch += rate * delta;
-            } else if (speed > 30.0f) {
-                const float rate = (pitch >= 0.0f) ? playerYawRate_ : playerSlowScale_ * playerYawRate_;
-                pitch -= rate * delta;
+            if (speed < 3.0f) {
+                leanForward();
+            } else if (speed <= 30.0f) {
+                level();
             } else {
-                float factor = 1.0f - delta;
-                if (factor < 0.0f) factor = 0.0f;
-                pitch = (std::fabs(factor * pitch) >= 5.0f) ? factor * pitch : 0.0f;
+                leanBack();
             }
         }
         state->value38 = ClampSymmetric(pitch, 100.0f);
@@ -2091,7 +2102,8 @@ bool cSC4Helicopter::TranslatePlayerDriveCommands(tAutomataStatePlayerDrive* sta
             AI_ControlHover(spawnAltitude_, delta);
             state->value3c = engine_->liftControl;
         }
-        state->value3c = ClampSymmetric(state->value3c, 100.0f);
+        // Windows 0x00539feb: the lift may go down to -150 (the hover hold's descent), up to 100.
+        state->value3c = std::clamp(state->value3c, -150.0f, 100.0f);
     }
     engine_->collective = state->steering6c;
     engine_->field04 = -state->value38;

@@ -2,6 +2,7 @@
 // decompilation at the address in its comment; the places where a value had to be inferred are marked "inferred" and are
 // also listed in notes/ledger_pending/cSC4AutomataManager.txt.
 #include "platform/DetTrace.h"
+#include "platform/HeliTrace.h"
 #include "sc4/AutomataManager.h"
 #include "sc4/AutomataTrace.h"
 
@@ -1190,6 +1191,9 @@ void cSC4AutomataManager::UpdateCameraFollow(float deltaMilliseconds) {
         sCamFollowLastRotation |= 4;
     }
 
+    if (platform::HeliTraceEveryTick())   // the follow's step against the automaton's (a mismatch makes the view surge)
+        std::fprintf(stderr, "camfollow: dt %.1f ms moved (%.3f, %.3f, %.3f)\n", deltaMilliseconds, position[0] - sCamFollowLastPosition[0],
+                     position[1] - sCamFollowLastPosition[1], position[2] - sCamFollowLastPosition[2]);
     const float deltaX = (position[0] - sCamFollowLastPosition[0]) * scale;
     const float deltaY = (position[1] - sCamFollowLastPosition[1]) * scale;
     const float deltaZ = (position[2] - sCamFollowLastPosition[2]) * scale;
@@ -1209,6 +1213,10 @@ void cSC4AutomataManager::UpdateCameraFollow(float deltaMilliseconds) {
                                 target[2] + sCamVelocity[2] * seconds};
     camera->SetViewTargetPosition(newTarget);
     camera->SetViewTargetVelocity(cS3DVector3{sCamVelocity[0], sCamVelocity[1], sCamVelocity[2]});
+    if (platform::HeliTraceEveryTick())
+        std::fprintf(stderr, "camfollow: dir (%.3f, %.3f) nose %x aim (%.2f, %.2f, %.2f) target (%.2f, %.2f, %.2f) velocity (%.2f, %.2f, %.2f)\n",
+                     dirX, dirY, sCamFollowLastRotation, viewPosition[0], viewPosition[1], viewPosition[2], newTarget.x, newTarget.y,
+                     newTarget.z, sCamVelocity[0], sCamVelocity[1], sCamVelocity[2]);
     sbCameraChanging = false;
 }
 

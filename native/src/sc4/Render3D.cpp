@@ -771,7 +771,7 @@ cSC43DRender::ViewObjectInfo* cSC43DRender::FindViewObjectInfo(cISC4ViewObject3D
 // ---------------------------------------------------------------------------------------------
 void cSC43DRender::DoFullViewUpdate(ViewUpdateReason reason) {
     // 0x1007625c0. The original also stores the reason in draw-context +0x20, a field nothing in the port reads yet.
-    if (platform::HeliTraceOpen()) std::fprintf(stderr, "render: full view update, reason %d%s\n", int(reason), captureDirtyRectangles_ ? " (already full)" : "");
+    if (platform::HeliTraceOpen() || platform::HeliTraceEveryTick()) std::fprintf(stderr, "render: full view update, reason %d%s\n", int(reason), captureDirtyRectangles_ ? " (already full)" : "");
     if (captureDirtyRectangles_) return;
     captureDirtyRectangles_ = true;
     backingStoreValid_ = false;
@@ -2888,7 +2888,7 @@ void cSC43DRender::Draw() {
         savedByRestore = true;
     }
     static const bool bsDebug = std::getenv("SC4_BSDEBUG") != nullptr;   // the backing store state per frame, when it changes
-    if (platform::HeliTraceOpen())   // every frame of the helicopter trace window
+    if (platform::HeliTraceOpen() || platform::HeliTraceEveryTick())   // every frame of the helicopter trace window
         std::fprintf(stderr, "render: frame %u backing store enabled %d valid %d restored %d, %zu model changes, %zu dirty rectangles\n",
                      changeCounter_, int(mbBackingStoreEnabled), int(backingStoreValid_), int(restored), modelChanges_.size(),
                      dirtyRectangles_.size());

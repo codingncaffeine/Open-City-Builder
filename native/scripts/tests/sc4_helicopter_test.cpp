@@ -814,9 +814,9 @@ int main() {
         CHECK(engine->liftControl == state->value3c);
         CHECK(state->steering6c <= 100.0f && state->steering6c >= -100.0f);
         // The dashboard's pitch gauge (i386 +0x238) = 0.01 * steering * type +0xc * pi/1800; +0x234 = its factor. With the
-        // engine running and no collective key, a steering of 50 decays by 1 - 2 * 0.1 to 40.
+        // engine running and no turn key (A and D, slots 2 and 3 of the key map), a steering of 50 decays by 1 - 2 * 0.1 to 40.
         {
-            state->history[0] = state->history[3] = -1.0f;
+            state->history[2] = state->history[3] = -1.0f;
             state->steering6c = 50.0f;
             data->engineEnabled = 1;
             data->enginePower = 400.0f;
@@ -826,8 +826,34 @@ int main() {
             CHECK_NEAR(state->pitchGauge, 0.01f * state->steering6c * HeliTypeFloat(*data->type, 0x0c) * 0.0017453292f);
             CHECK_NEAR(state->pitchGaugeScale, 0.0017453292f * HeliTypeFloat(*data->type, 0x0c));
         }
+        // GOG Windows 0x00539d8b / 0x00539dcd: W leans further forward at the rate and back through level at the slow scale
+        // times the rate; S mirrors it.
+        {
+            const float saved[4] = {state->history[0], state->history[1], state->history[2], state->history[3]};
+            data->engineEnabled = 1;
+            data->enginePower = 400.0f;
+            const float rate = helicopter->PlayerYawRate() * 0.1f, slow = helicopter->PlayerSlowScale() * rate;
+            CHECK(rate != slow);
+            state->history[1] = state->history[2] = state->history[3] = -1.0f;
+            state->history[0] = 0.0f;   // W
+            state->value38 = 10.0f;
+            CHECK(helicopter->TranslatePlayerDriveCommands(state, 100.0f));
+            CHECK_NEAR(state->value38, 10.0f + rate);
+            state->value38 = -10.0f;
+            CHECK(helicopter->TranslatePlayerDriveCommands(state, 100.0f));
+            CHECK_NEAR(state->value38, -10.0f + slow);
+            state->history[0] = -1.0f;
+            state->history[1] = 0.0f;   // S
+            state->value38 = -10.0f;
+            CHECK(helicopter->TranslatePlayerDriveCommands(state, 100.0f));
+            CHECK_NEAR(state->value38, -10.0f - rate);
+            state->value38 = 10.0f;
+            CHECK(helicopter->TranslatePlayerDriveCommands(state, 100.0f));
+            CHECK_NEAR(state->value38, 10.0f - slow);
+            for (int i = 0; i < 4; ++i) state->history[i] = saved[i];
+        }
         CHECK(state->value38 <= 100.0f && state->value38 >= -100.0f);
-        CHECK(state->value3c <= 100.0f && state->value3c >= -100.0f);
+        CHECK(state->value3c <= 100.0f && state->value3c >= -150.0f);   // Windows 0x00539feb: the lift goes down to -150
         CHECK(data->rollDeg <= HeliTypeFloat(*data->type, 0x14) + 1e-3f);
         CHECK(data->pitchDeg <= HeliTypeFloat(*data->type, 0x0c) + 1e-3f);
         // The spawn altitude reference is refreshed when the yaw is trimmed.
