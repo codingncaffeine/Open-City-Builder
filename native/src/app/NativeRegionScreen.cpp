@@ -430,7 +430,6 @@ public:
     }
     ~ViewAdapter() override {
         for (sc4::cSC4RegionViewCity* city : mirrors_) delete city;
-        for (auto& copy : copies_) ReleaseSmall(*copy);
         view_->Release();
     }
     static cIGZWinMgr* mgr();
@@ -441,9 +440,7 @@ public:
         auto* mirror = new sc4::cSC4RegionViewCity();
         mirror->left = city.left; mirror->top = city.top; mirror->x = city.x; mirror->z = city.z;
         mirror->mapX = city.mapX; mirror->mapY = city.mapY; mirror->size = city.size;
-        auto copy = std::make_unique<RegionViewCity>(city);
-        if (copy->snapshotSmall) copy->snapshotSmall->AddRef();   // the copy holds its own references to the raw pair
-        if (copy->maskSmall) copy->maskSmall->AddRef();
+        auto copy = std::make_unique<RegionViewCity>(city);   // the copy holds its own references to the pictures
         Mirror(*copy, *mirror);
         mirrors_.push_back(mirror);
         copies_.push_back(std::move(copy));
@@ -482,11 +479,6 @@ private:
         mirror.selectSpans = city.spans8;
         mirror.centerX = city.centerX;
         mirror.centerY = city.centerY;
-    }
-    static void ReleaseSmall(RegionViewCity& city) {
-        if (city.snapshotSmall) city.snapshotSmall->Release();
-        if (city.maskSmall) city.maskSmall->Release();
-        city.snapshotSmall = city.maskSmall = nullptr;
     }
     sc4::cSC4RegionViewCity* MirrorOf(int x, int z) {
         for (sc4::cSC4RegionViewCity* m : mirrors_) if (m->x == x && m->z == z) return m;

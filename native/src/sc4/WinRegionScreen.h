@@ -40,7 +40,9 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "gz/CommandServer.h"
@@ -173,7 +175,7 @@ struct RegionViewCity {
     std::uint8_t pad19_[7] = {};                   // +0x19..+0x1f
     cRZAutoRefCount<IWinBuffer> snapshot;          // +0x20  the city thumbnail (one reference held)
     cRZAutoRefCount<IWinBuffer> mask;              // +0x28  its mask / alpha
-    IWinBuffer* snapshotSmall = nullptr;           // +0x30  the loaded-image pair (owned, released explicitly)
+    IWinBuffer* snapshotSmall = nullptr;           // +0x30  the loaded-image pair (one reference each, held by the record)
     IWinBuffer* maskSmall = nullptr;               // +0x38
     IWinBuffer* shadowMask = nullptr;              // +0x40
     std::uint8_t pad48_[0x28] = {};                // +0x48..+0x6f
@@ -183,6 +185,59 @@ struct RegionViewCity {
     int centerX = 0;                               // +0xb8  label anchor in image coordinates
     int centerY = 0;                               // +0xbc
     std::uint8_t padC0_[0x30] = {};                // +0xc0..+0xef
+
+    // The record holds a reference on every picture: the original's copy (Windows 0x007adfa0) AddRefs each one and its
+    // destructor (0x007ada00) releases them all, so a region screen that clears its cities lets the pictures go.
+    RegionViewCity() = default;
+    RegionViewCity(const RegionViewCity& other) { *this = other; }
+    RegionViewCity(RegionViewCity&& other) noexcept { *this = std::move(other); }
+    RegionViewCity& operator=(const RegionViewCity& other) {
+        if (this == &other) return *this;
+        CopyPlain(other);
+        Hold(snapshotSmall, other.snapshotSmall);
+        Hold(maskSmall, other.maskSmall);
+        Hold(shadowMask, other.shadowMask);
+        spans0 = other.spans0; spans10 = other.spans10; spans8 = other.spans8;
+        return *this;
+    }
+    RegionViewCity& operator=(RegionViewCity&& other) noexcept {
+        if (this == &other) return *this;
+        CopyPlain(other);
+        Take(snapshotSmall, other.snapshotSmall);
+        Take(maskSmall, other.maskSmall);
+        Take(shadowMask, other.shadowMask);
+        spans0 = std::move(other.spans0); spans10 = std::move(other.spans10); spans8 = std::move(other.spans8);
+        return *this;
+    }
+    ~RegionViewCity() {
+        Hold(snapshotSmall, nullptr);
+        Hold(maskSmall, nullptr);
+        Hold(shadowMask, nullptr);
+    }
+
+private:
+    void CopyPlain(const RegionViewCity& o) {
+        left = o.left; top = o.top; x = o.x; z = o.z; mapX = o.mapX; mapY = o.mapY; size = o.size;
+        std::memcpy(pad19_, o.pad19_, sizeof pad19_);
+        snapshot = o.snapshot; mask = o.mask;
+        std::memcpy(pad48_, o.pad48_, sizeof pad48_);
+        centerX = o.centerX; centerY = o.centerY;
+        std::memcpy(padC0_, o.padC0_, sizeof padC0_);
+    }
+    static void Hold(IWinBuffer*& slot, IWinBuffer* value) {
+        if (value == slot) return;
+        if (value) value->AddRef();
+        IWinBuffer* old = slot;
+        slot = value;
+        if (old) old->Release();
+    }
+    static void Take(IWinBuffer*& slot, IWinBuffer*& from) {
+        if (&slot == &from) return;
+        IWinBuffer* old = slot;
+        slot = from;
+        from = nullptr;
+        if (old) old->Release();
+    }
 };
 static_assert(sizeof(RegionViewCity) == kRegionScreenCitySize, "cSC4RegionViewCity is 0xf0 bytes");
 
