@@ -207,6 +207,8 @@ public:
     virtual void SuspendLoading() = 0;                                               // 0x100363604
     virtual void ResumeLoading() = 0;                                                // 0x10036360e
     virtual void ProcessBackgroundThreadToMainThreadCommunications() = 0;            // 0x1003639ee
+    // Port (built-in mod "viewmovesim"): the load just started keeps the simulator running (its queued hidden pause goes).
+    virtual void DropSimulatorPause() {}
 };
 
 // ---- seam: cSC4AnimationCoordinator (unrecovered owner of the occupant animations) --------------------------
@@ -267,6 +269,8 @@ public:
     virtual float TextureTintAlpha() = 0;
     // SL::spRenderProperties vslot 0x38(0x16): the render detail level, 0..2 (the model LOD offset is min(level, 2)).
     virtual int RenderDetailLevel() = 0;
+    // Port: the built-in mod "viewmovesim" is on: a load started by a view move leaves the simulator running.
+    virtual bool KeepSimulatorRunningWhileViewMoves() { return false; }
     // SL::spLightingManager vslot 0x50 (a float4 out; the fourth is unused).
     virtual void LightingColour(float out[4]) = 0;
     // SL::spTerrain: vslot 0x38 size x, 0x40 size z, 0x290 cell flags, 0x288 set the cell's interior flags,

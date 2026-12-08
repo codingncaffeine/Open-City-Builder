@@ -248,6 +248,11 @@ const std::vector<BuiltinMod>& BuiltinMods() {
          "abandoned later (Less Abandonment by Bones1: 90 for middle wealth, 120 for high wealth). The slider sets the "
          "middle-wealth figure; high wealth follows.",
          kCity, MakeAmount("Desirability needed", "%.0f", 60, 120, 5, 90, 50, 90), LessAbandonment()},
+        {"viewmovesim", "City Keeps Running While the View Moves",
+         "The shipped game stops the city's clock while the view keeps moving, until the buildings in view have been drawn "
+         "for it: holding a scroll or flying the U-Drive-It helicopter stops time. With this on the city keeps running while "
+         "the view moves; zooming and rotating still wait for the buildings.",
+         kCity, {}, {}, nullptr, true},
         {"industryjobs", "Industry Jobs Multiplier",
          "Industrial buildings offer more jobs, and use power and water and pay taxes in proportion, so an industrial city "
          "balances as before (Jobs Doubler by Bones1, x2). Bulldoze and rebuild existing industry to use it.",
@@ -277,7 +282,7 @@ const BuiltinMod* FindBuiltinMod(const std::string& key) {
 int ModSlot(const std::string& key) {
     static const char* const slots[] = {"operahouse", "ihjobs", "hippotankdemand", "spaceport", "crime", "area51", "nokickout",
                                         "lessabandonment", "privateschool", "industryjobs", "industrypollution", "gentleslopes",
-                                        "lowbridges", "privateschoolfunding"};
+                                        "lowbridges", "privateschoolfunding", "viewmovesim"};
     for (int i = 0; i < static_cast<int>(std::size(slots)); ++i)
         if (key == slots[i]) return i;
     return -1;

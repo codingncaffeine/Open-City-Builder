@@ -974,6 +974,9 @@ void cSC4ModelMaker::DoViewTranslationChange() {
     if (backgroundLoader_) {
         const SC4Point<int> focus{focusX_, focusZ_};
         backgroundLoader_->StartLoadingForZoomAndRotation(currentZoom_, currentRotation_, loadRect_, focus);
+        // Port: the shipped game hidden-pauses the city for every load, and while the view keeps moving (a held scroll,
+        // the U-Drive-It camera) a new load starts as soon as one ends, so the clock stops; the built-in mod keeps it going.
+        if (g_host && g_host->KeepSimulatorRunningWhileViewMoves()) backgroundLoader_->DropSimulatorPause();
         loadFocusX_ = focusX_;
         loadFocusZ_ = focusZ_;
     }

@@ -78,6 +78,19 @@ int main() {
         loader->Release();
     }
 
+    {   // the built-in mod "viewmovesim": the same small load with its queued pause dropped runs without pausing the simulator
+        host = Host();
+        auto* loader = new cSC4ModelBackgroundLoader();
+        loader->AddRef();
+        loader->Init(nullptr);
+        loader->StartLoadingForZoomAndRotation(4, 1, SC4RectT<int>{0, 0, 9, 9}, Point{5, 5});
+        loader->DropSimulatorPause();
+        loader->ProcessBackgroundThreadToMainThreadCommunications();
+        CHECK(loader->Tasks().empty() && loader->Idle());
+        CHECK(host.pauses == 0 && host.resumes == 0 && !loader->SimulatorPaused());
+        loader->Release();
+    }
+
     {   // a load larger than the waiting list: 40 x 40 = 1600 cells against 1000 waiting cells
         host = Host();
         auto* loader = new cSC4ModelBackgroundLoader();

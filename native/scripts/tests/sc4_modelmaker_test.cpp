@@ -536,6 +536,8 @@ struct FakeLoader final : sc4::IModelBackgroundLoader {
     int suspendCalls = 0;
     int resumeCalls = 0;
     int refocusCalls = 0;
+    int dropPauseCalls = 0;
+    void DropSimulatorPause() override { ++dropPauseCalls; }
     int communicationCalls = 0;
     int pendingCells = 0;
     int lastZoom = -1;
@@ -740,6 +742,8 @@ struct FakeHost final : sc4::IModelMakerHost {
     }
     float DynamicTextureScale() override { return 50.0f; }
     int RenderDetailLevel() override { return detailLevel; }
+    bool keepSimulatorRunning = false;
+    bool KeepSimulatorRunningWhileViewMoves() override { return keepSimulatorRunning; }
     void LightingColour(float out[4]) override {
         for (int i = 0; i < 4; ++i) out[i] = lighting[i];
     }
@@ -1508,6 +1512,16 @@ int main() {
         manager.occupants.push_back(occupant);
         // the translation update iterates the model filter's occupants
         maker->DoViewTranslationChange();
+        CHECK(loader->dropPauseCalls == 0);   // a load a view move starts keeps its pause unless the built-in mod is on
+        {   // with it on, the next view move after a finished load starts one without the pause
+            maker->LoadForZoomLevelCompleted(2);
+            host.keepSimulatorRunning = true;
+            const int starts = loader->startCalls;
+            maker->DoViewTranslationChange();
+            CHECK(loader->startCalls == starts + 1 && loader->dropPauseCalls == 1);
+            host.keepSimulatorRunning = false;
+            maker->LoadForZoomLevelCompleted(2);
+        }
         CHECK(manager.queries > 0);
         CHECK(manager.lastFilter == maker->ModelFilter());
         // background loading is on and the city is not loaded yet: the change starts a background load task

@@ -48,8 +48,12 @@ mods::Choices LoadChoices() {
     return mods::ParseChoices(text.str());
 }
 
+bool gChoicesCached = false;   // BuiltinModOn's copy of the choices; the Mods window's save drops it
+mods::Choices gCachedChoices;
+
 void SaveChoices(const mods::Choices& choices) {
     std::ofstream(ChoicesPath(), std::ios::trunc) << mods::FormatChoices(choices);
+    gChoicesCached = false;
 }
 
 // ---- the packed file of the mods that are on ------------------------------------------------------------------------
@@ -508,6 +512,16 @@ void RunModsDialog() {
     proc->AddRef();
     proc->Run();
     proc->Release();
+}
+
+bool BuiltinModOn(const char* key) {
+    if (!gChoicesCached) {
+        gCachedChoices = LoadChoices();
+        gChoicesCached = true;
+    }
+    const mods::BuiltinMod* mod = mods::FindBuiltinMod(key);
+    if (!mod || !gCachedChoices.on.count(key)) return false;
+    return !mod->with || gCachedChoices.on.count(mod->with) != 0;
 }
 
 }  // namespace native

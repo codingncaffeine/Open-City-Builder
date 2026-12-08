@@ -74,6 +74,7 @@ public:
     void CancelAllLoadTasks() override;
     void SuspendLoading() override { suspended_ = true; }
     void ResumeLoading() override { suspended_ = false; }
+    void DropSimulatorPause() override;
     void ProcessBackgroundThreadToMainThreadCommunications() override;
 
     void ReadTunableValues();

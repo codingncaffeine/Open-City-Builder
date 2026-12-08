@@ -1,5 +1,6 @@
 #include "platform/SimClock.h"
 #include "platform/SimProfile.h"
+#include "app/NativeMods.h"
 #include "app/NativeAnimationTicks.h"
 #include "app/NativeCity.h"
 #include "rz/cRZVersion.h"
@@ -882,6 +883,7 @@ public:
     // Windows 0x0048f660 reads SL::spViewUtilities: the terrain under the view's centre (i386 +0x3dc / +0x3e4; the 2 * float
     // 0x00b216f8 it adds is never written, so 0) and the visible terrain rectangle (+0x3ec..+0x3f8), both kept by the
     // renderer's UpdateVisibleTerrainMetrics. The loader spirals out from that focus, so what the player looks at loads first.
+    bool KeepSimulatorRunningWhileViewMoves() override { return native::BuiltinModOn("viewmovesim"); }
     bool ViewGroundRectangle(float& focusX, float& focusZ, float rect[4]) override {
         const SC4ViewUtilities* view = g_render ? g_render->GetViewUtilities() : nullptr;
         if (!view) return false;

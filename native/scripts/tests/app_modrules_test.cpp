@@ -263,7 +263,7 @@ int main() {
         std::map<std::string, int> keys;
         for (const BuiltinMod& mod : BuiltinMods()) {
             ++keys[mod.key];
-            CHECK(!mod.rules.empty());
+            CHECK(mod.code ? mod.rules.empty() : !mod.rules.empty());   // a code mod has no rules, every other mod has some
             CHECK(mod.category >= 0 && mod.category < kCategoryCount);
             if (mod.amount.Present()) {
                 CHECK(mod.amount.Clamp(mod.amount.def) == mod.amount.def);

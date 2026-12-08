@@ -1,5 +1,6 @@
 #include "sc4/ModelBackgroundLoader.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 
@@ -203,6 +204,14 @@ void cSC4ModelBackgroundLoader::RefocusLoadToNewViewLocation(const SC4RectT<int>
     }
 }
 
+// Port (built-in mod "viewmovesim"): StartLoadingForZoomAndRotation queued a hidden pause of the simulator for the load;
+// it goes, so the city keeps running while a moving view's buildings load. The previous load's resume, if still queued,
+// stays.
+void cSC4ModelBackgroundLoader::DropSimulatorPause() {
+    commands_.erase(std::remove(commands_.begin(), commands_.end(), kPauseSimulator), commands_.end());
+    commandsPending_ = !commands_.empty();
+}
+
 void cSC4ModelBackgroundLoader::CancelAllLoadTasks() {   // 0x0048cd60
     tasks_.clear();
     pendingCells_.clear();
@@ -292,10 +301,11 @@ bool cSC4ModelBackgroundLoader::WorkOnTask(Task& task, float& budget) {
 
 // ---- the main thread (0x0048e170) ---------------------------------------------------------------------------------------------
 
-namespace { double gThreadMicros = 0, gModelMicros = 0; }   // debug (SC4_PERFLOG): time in the two halves of the load
+namespace { double gThreadMicros = 0, gModelMicros = 0; int gCalls = 0, gSlices = 0; }   // debug (SC4_PERFLOG): time in the two halves of the load
 
 void cSC4ModelBackgroundLoader::ProcessBackgroundThreadToMainThreadCommunications() {
     if (!initialized_) return;
+    ++gCalls;
     // the port's load thread: one pass of its loop when its sleep is over and it is not suspended for want of tasks
     const std::uint64_t now = g_host ? g_host->NowMicroseconds() : 0;
     if (platform::PerfLogOn() && !tasks_.empty()) {   // the load's state once a second while it runs
@@ -307,6 +317,14 @@ void cSC4ModelBackgroundLoader::ProcessBackgroundThreadToMainThreadCommunication
                                "%zu commands queued, sim paused %d; last second: thread slices %.1f ms, model slices %.1f ms",
                                task.kind, task.state, double(task.progress), pendingCells_.size(), threadState_, int(suspended_), spiral_.turns,
                                commands_.size(), int(simulatorPaused_), gThreadMicros / 1000.0, gModelMicros / 1000.0);
+            platform::PerfNote("model loader: curves at progress %.2f: main slice %.0f us, minimum cells %.0f, thread slice %.0f us, thread sleep %.0f us, "
+                               "work per refill %.1f, occupied cell %.2f, empty %.2f; max waiting %u, resume past %.2f; %d calls, %d slices",
+                               double(task.progress), double(mainSliceMicros_.GetOutputValue(task.progress)),
+                               double(mainMinimumCells_.GetOutputValue(task.progress)), double(threadSliceMicros_.GetOutputValue(task.progress)),
+                               double(threadSleepMicros_.GetOutputValue(task.progress)), double(workPerRefill_.GetOutputValue(task.progress)),
+                               double(costOccupiedCell_.GetOutputValue(task.progress)), double(costEmptyCell_.GetOutputValue(task.progress)),
+                               unsigned(maxPendingCells_), double(pauseUntilProgress_), gCalls, gSlices);
+            gCalls = gSlices = 0;
             gThreadMicros = gModelMicros = 0;
         }
     }
@@ -324,6 +342,7 @@ void cSC4ModelBackgroundLoader::ProcessBackgroundThreadToMainThreadCommunication
                 // the cells that could not be finished in this slice keep the commands for the next call
                 if (!pendingCells_.empty()) {
                     const std::uint64_t t0 = g_host ? g_host->NowMicroseconds() : 0;
+                    ++gSlices;
                     const bool all = MakeModelsForPendingCells();
                     if (g_host) gModelMicros += double(g_host->NowMicroseconds() - t0);
                     if (!all) return;

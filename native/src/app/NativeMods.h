@@ -14,4 +14,8 @@ void InstallBuiltinMods();
 // Runs the Mods window (modal), from the Play Options dialog's Mods button.
 void RunModsDialog();
 
+// Whether the player turned a built-in mod on (and the mod it needs, if any), for the mods that change the game's code
+// rather than its exemplars. Read from mods.conf once, again after the Mods window saves.
+bool BuiltinModOn(const char* key);
+
 }  // namespace native

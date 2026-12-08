@@ -3396,7 +3396,7 @@ bool cSC4View3DWin::GZPaint() {                                             // 0
                         scrolling_ = false;
                     }
                 }
-                if (scrolled) DoTemporarySimHiddenPause();
+                if (scrolled && !(host_ && host_->KeepSimulatorRunningWhileViewMoves())) DoTemporarySimHiddenPause();
             }
             if (simHiddenPaused_ && simHiddenTimeoutMs_ < simHiddenTimer_.GetElapsedTimeU32())
                 DoTemporarySimHiddenResume();
@@ -3666,7 +3666,8 @@ bool cSC4View3DWin::DoMessage(cIGZMessage2* message) {
                 UpdateZoomButtons();
                 AddBackgroundImageToRenderer();
             }
-            DoTemporarySimHiddenPause();
+            // Port: with the built-in mod "viewmovesim" a camera move (0xa6b79612) leaves the simulator running
+            if (type == 0xa6b79602u || !(host_ && host_->KeepSimulatorRunningWhileViewMoves())) DoTemporarySimHiddenPause();
             if (focusState_ == 0) return true;
             int x = 0, y = 0;
             if (cIGZWinMgr* mgr = GetWindowManager()) mgr->GetMousePosition(x, y);
