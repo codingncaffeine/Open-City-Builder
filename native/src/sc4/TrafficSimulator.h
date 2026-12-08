@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "gz/cIGZIStream.h"
+#include "sc4/CellKey.h"
 #include "gz/cIGZOStream.h"
 #include "gz/cIGZMessage2.h"
 #include "gz/cIGZSerializable.h"
@@ -103,19 +104,19 @@ struct TrafficEdgeDensity {
     std::array<std::uint16_t, 16> current{};
 };
 
-// A set of packed cells ((x << 8) | z) with O(1) insert, erase and uniform random pick. The original uses an
-// unordered_set and walks to a random position; the distribution is the same.
+// A set of cells (CellKey; the original packs (x << 8) | z in 16 bits) with O(1) insert, erase and uniform random pick. The
+// original uses an unordered_set and walks to a random position; the distribution is the same.
 class CellSet {
 public:
-    bool Insert(std::uint16_t cell);
-    bool Erase(std::uint16_t cell);
-    bool Contains(std::uint16_t cell) const { return index_.count(cell) != 0; }
+    bool Insert(std::uint32_t cell);
+    bool Erase(std::uint32_t cell);
+    bool Contains(std::uint32_t cell) const { return index_.count(cell) != 0; }
     std::size_t Size() const { return items_.size(); }
-    std::uint16_t At(std::size_t i) const { return items_[i]; }
+    std::uint32_t At(std::size_t i) const { return items_[i]; }
     void Clear() { items_.clear(); index_.clear(); }
 private:
-    std::vector<std::uint16_t> items_;
-    std::unordered_map<std::uint16_t, std::size_t> index_;
+    std::vector<std::uint32_t> items_;
+    std::unordered_map<std::uint32_t, std::size_t, CellKeyHash> index_;
 };
 
 // One border-connection slot (8 bytes): the connection types that touch that border cell, the neighbour pool that
@@ -311,7 +312,7 @@ struct TransitSwitchQueryData {
 // 0x10008e... walk them); only the station capacity (+0x40) and cell (+0x44 / +0x45) are modelled here.
 struct TransitStationRecord {
     std::uint16_t capacity = 0;   // +0x40
-    std::uint8_t x = 0, z = 0;    // +0x44, +0x45
+    std::uint16_t x = 0, z = 0;   // +0x44, +0x45 (bytes in the original; port: 16 bits for 512-cell cities)
 };
 
 struct TrafficTunables {
@@ -396,7 +397,9 @@ public:
     float GetBackgroundTraffic(int x, int z) const;
 
     // ---- edge densities ----
-    static std::uint32_t EdgeDensityKey(int x, int z, int travelType, bool secondDirection);
+    // A city up to 256 cells: the original's 32-bit (x << 8) | z | (type << 16) | (second << 24), value for value. A larger
+    // city: (second << 40) | (travel type << 32) | CellKey, in the same order.
+    static std::uint64_t EdgeDensityKey(int x, int z, int travelType, bool secondDirection);
     TrafficEdgeDensity& EdgeDensityEntry(int x, int z, int travelType, bool secondDirection);
     const TrafficEdgeDensity& GetTrafficEdgeDensity(int x, int z, int travelType, bool secondDirection) const;
 
@@ -414,7 +417,7 @@ public:
         float toll = 0;                         // building property 0x0bfc0a4c: the fee per unit of traffic through it
         bool countsAsIntersection = false;      // building property 0x4bfc47b0
         bool hasAccessPoint = false;            // a subway switch's access cell
-        std::uint8_t accessX = 0, accessZ = 0;
+        std::uint16_t accessX = 0, accessZ = 0;   // bytes in the original (port: 16 bits for 512-cell cities)
     };
     // The switch id grid and the mode mask grid (1 << from over the kind-0 rules), written over a switch's lot.
     std::uint32_t SwitchIdAt(int x, int z) const;
@@ -445,7 +448,7 @@ public:
     void ApplyRoadFunding(const SC4Percentage& funding);
     void ApplyMassTransitFunding(const SC4Percentage& funding);
     void ApplyPotholeChanges(CellSet& healthy, CellSet& damaged, int delta, int networkType);
-    bool IsRoadDamaged(int x, int z) const { return damagedRoads_.Contains(std::uint16_t((x << 8) | z)); }
+    bool IsRoadDamaged(int x, int z) const { return damagedRoads_.Contains(OriginalCellKey(x, z)); }
     bool CheckRailAccident(int x, int z) const;
     int RoadPotholeCount() const { return roadPotholeCount_; }
     int RailPotholeCount() const { return railPotholeCount_; }
@@ -511,8 +514,12 @@ public:
     cISCPropertyHolder* GetNeighborPoolPropertyHolder(int travelMode, int x, int z);
     bool HasMapExit(int x, int z);
     // +0x98: per-cell connection masks (fixed 0x10000-cell table). Only HasMapExit reads them back so far.
-    TrafficCellConnections& CellConnections(int x, int z) { return cellConnections_[(std::size_t(x) << 8) | (std::size_t(z) & 0xff)]; }
-    const TrafficCellConnections& CellConnections(int x, int z) const { return cellConnections_[(std::size_t(x) << 8) | (std::size_t(z) & 0xff)]; }
+    // The original's tables are fixed at 0x10000 cells, (x << 8) | z; the port's hold CellTableSide() squared, x * side + z (the
+    // same index for a city up to 256 cells, x-major either way).
+    int CellTableSide() const { return cellsX_ > 256 || cellsZ_ > 256 ? kMaxCityCells : 256; }
+    std::size_t CellIndex(int x, int z) const { return std::size_t(x) * std::size_t(CellTableSide()) + (std::size_t(z) & std::size_t(CellTableSide() - 1)); }
+    TrafficCellConnections& CellConnections(int x, int z) { return cellConnections_[CellIndex(x, z)]; }
+    const TrafficCellConnections& CellConnections(int x, int z) const { return cellConnections_[CellIndex(x, z)]; }
     // +0x80: trip-capacity flag byte per cell (bit per lane group), rows x + 1, columns z + 1
     std::vector<std::vector<std::uint8_t>>& CellTripFlags() { return cellTripFlags_; }
     std::array<int, 4>& ConnectionCounts() { return connectionCounts_; }          // +0x31c
@@ -556,14 +563,14 @@ public:
     // carries and the cost of the passage per travel type (inserted), or the record goes (removed).
     void DoTunnelChanged(cSC4NetworkOccupant* portal, bool inserted);
     struct TunnelInfo {                      // traffic-network.md §2.5 (0x2c bytes)
-        std::uint8_t otherX = 0, otherZ = 0;  // +0 / +1 the other portal's cell
+        std::uint16_t otherX = 0, otherZ = 0; // +0 / +1 the other portal's cell (bytes in the original)
         std::uint16_t travelTypes = 0;        // +2 the travel-type mask (always 0x1fe)
         std::array<float, 9> cost{};          // +4 the passage cost per travel type
         std::uint16_t networkType = 0;        // +0x28
     };
-    // The tunnel record of a portal cell (key x << 8 | z), or null.
+    // The tunnel record of a portal cell (CellKey), or null.
     const TunnelInfo* TunnelAt(int x, int z) const {
-        auto it = tunnels_.find(std::uint16_t((x << 8) | z));
+        auto it = tunnels_.find(OriginalCellKey(x, z));
         return it == tunnels_.end() ? nullptr : &it->second;
     }
     std::size_t TunnelCount() const { return tunnels_.size(); }
@@ -572,7 +579,7 @@ public:
     void WriteTunnelTable(cIGZOStream& stream, int costs) const;
     // ---- ferries (traffic-network.md §2.6, §4.9; i386 decompile scratch/s85/ghidra/ts.c) ----
     struct FerryTerminalLink {               // a route to another terminal of the same type
-        std::uint16_t key = 0;               // +0 the other terminal's departure cell (x << 8 | z)
+        std::uint32_t key = 0;               // +0 the other terminal's departure cell (CellKey; (x << 8) | z in 16 bits in the original)
         std::int16_t arrivalX = 0, arrivalZ = 0;   // +2 / +4 its arrival cell
         float cost = 0.0f;                   // +8 cells x 0.01
         std::vector<std::uint8_t> route;     // +0xc this terminal -> the other (compressed water route)
@@ -586,18 +593,19 @@ public:
         std::uint16_t lastA = 0, currentA = 0, lastB = 0, currentB = 0;   // +0x24
     };
     struct FerryTerminal {
-        std::uint8_t departureX = 0, departureZ = 0;   // +0 the 0x2c520000 marker's cell (wormhole bit 4)
-        std::uint8_t arrivalX = 0, arrivalZ = 0;       // +2 the 0x2c530000 marker's cell
-        std::uint8_t waterX = 0, waterZ = 0;           // +4 the water cell beside the 0x2c540000 marker, outside the lot
+        // cells: bytes in the original, 16 bits in the port (512-cell cities)
+        std::uint16_t departureX = 0, departureZ = 0;  // +0 the 0x2c520000 marker's cell (wormhole bit 4)
+        std::uint16_t arrivalX = 0, arrivalZ = 0;      // +2 the 0x2c530000 marker's cell
+        std::uint16_t waterX = 0, waterZ = 0;          // +4 the water cell beside the 0x2c540000 marker, outside the lot
         std::uint8_t type = 0;                         // +8 building property 0x0bd86fd3: 0 passenger, 1 car ferry
         std::uint16_t travelTypes = 0;                 // +0xc
         std::list<FerryTerminalLink> links;            // +0x10
         std::list<FerryNeighborLink> neighborLinks;    // +0x18
         std::uint16_t ridersLast = 0, ridersCurrent = 0;   // +0x20 / +0x22
-        std::uint8_t lotX = 0, lotZ = 0;               // +0x24 the lot's cell
+        std::uint16_t lotX = 0, lotZ = 0;              // +0x24 the lot's cell
         bool reroute = false;                          // +0x26
-        std::uint16_t DepartureKey() const { return std::uint16_t((departureX << 8) | departureZ); }
-        std::uint16_t ArrivalKey() const { return std::uint16_t((arrivalX << 8) | arrivalZ); }
+        std::uint32_t DepartureKey() const { return CellKey(departureX, departureZ); }
+        std::uint32_t ArrivalKey() const { return CellKey(arrivalX, arrivalZ); }
     };
     // cISC4TrafficSimulator::FerryRouteInfo (0x34 bytes): one ferry line in use, for the watercraft manager and the query tool. The
     // lots are given as their cells (the host resolves them); a neighbour line has no lot B.
@@ -717,10 +725,11 @@ private:
     std::array<bool, 9> travelTypeAffectedByTraffic_{};
     int lastX_ = -1, lastZ_ = -1;
     mutable std::vector<std::vector<std::vector<NetworkInfo>>> grid_;
-    std::unordered_map<std::uint32_t, TrafficEdgeDensity> edgeDensities_;
+    struct EdgeDensityKeyHash { std::size_t operator()(std::uint64_t key) const; };   // the original's key within 256 x 256
+    std::unordered_map<std::uint64_t, TrafficEdgeDensity, EdgeDensityKeyHash> edgeDensities_;
     std::unordered_map<std::uint32_t, TransitSwitch> transitSwitches_;
-    std::unordered_map<std::uint16_t, TunnelInfo> tunnels_;   // +0xd4 hash_map<u16 portal cell, TunnelInfo> (traffic-network.md §2.5)
-    std::vector<std::uint32_t> switchIds_;      // empty, or 0x10000 cells packed (x << 8) | z; 0 = no switch
+    std::unordered_map<std::uint32_t, TunnelInfo, CellKeyHash> tunnels_;   // +0xd4 hash_map<u16 portal cell, TunnelInfo> (traffic-network.md §2.5); CellKey
+    std::vector<std::uint32_t> switchIds_;      // empty, or one per cell, x * CellTableSide() + z (the original: 0x10000, (x << 8) | z); 0 = no switch
     std::vector<std::uint8_t> switchModes_;
     std::uint32_t nextSwitchId_ = 1;
 
@@ -746,7 +755,7 @@ private:
     std::array<std::uint8_t, 12> travelStrategies_{};
     std::array<int, 3> ferryTerminalCount_{};
     std::list<FerryTerminal> ferryTerminals_;                                   // +0x110
-    std::unordered_map<std::uint16_t, std::list<FerryTerminal>::iterator> ferryDepartures_, ferryArrivals_;   // +0xe8 / +0xfc
+    std::unordered_map<std::uint32_t, std::list<FerryTerminal>::iterator, CellKeyHash> ferryDepartures_, ferryArrivals_;   // +0xe8 / +0xfc (CellKey)
     cSC4WaterPathFinder* waterPathFinder_ = nullptr;                            // +0x118
     std::list<FerryTerminal>::iterator ferryPass_, ferryPassOther_;             // +0x11c / +0x120 (WorkOnFerryRoutes)
     std::vector<std::pair<int, int>> ferryNeighborCells_;                       // +0x124 the type-9 connection cells of this pass
@@ -776,7 +785,7 @@ private:
     bool defaultNeighborPoolValid_ = false;
     std::array<int, 4> connectionCounts_{};                                       // +0x31c: cells per lane group
     std::array<int, 4> tripCapacityTotals_{};                                     // +0x32c: destination capacity per group
-    std::vector<TrafficCellConnections> cellConnections_;                         // +0x98, fixed 0x10000 cells
+    std::vector<TrafficCellConnections> cellConnections_;                         // +0x98, fixed 0x10000 cells (port: CellTableSide() squared)
     std::vector<std::vector<std::uint8_t>> cellTripFlags_;                        // +0x80, [x + 1][z + 1]
     StandardTripParams tripParams_;                                               // +0xa70
 

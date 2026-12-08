@@ -447,6 +447,11 @@ public:
     // missing: SL::spGS vslot 0x28 makes a blank display-format buffer. Both return one reference.
     virtual IWinBuffer* LoadRegionScreenSnapshot(std::uint32_t instance) = 0;
     virtual IWinBuffer* CreateBlankDisplayBuffer() = 0;
+    // Port (phase 14, the 512x512 Cities mod): `source` enlarged `factor` times (nearest pixel), one reference; the stock
+    // pictures have no 512-cell size, so its default picture is the large one at twice the size. nullptr when unsupported.
+    virtual IWinBuffer* ScaleRegionScreenBuffer(IWinBuffer* source, int factor) { (void)source; (void)factor; return nullptr; }
+    // Port (phase 14): whether the player turned the 512x512 Cities mod on; a 512-cell city opens only then.
+    virtual bool HugeCitiesOn() { return false; }
 
     // --- tuning
     // SL::spRM lookup of {0x6534284a, 0x690f693f, 0xaa383bfe} with iid 0xa52160f5; returns the property holder with one
@@ -589,6 +594,7 @@ private:
     INotificationHelper* notifications_ = nullptr;         // +0x1b8 (the original object is 0x18 bytes inline)
     std::vector<RegionViewCity> cities_;                   // +0x1d0
     std::array<IWinBuffer*, 12> snapshots_{};              // +0x1e8: large [0..5], small [6..11]
+    std::array<IWinBuffer*, 4> hugeSnapshots_{};           // port (phase 14): size code 3's pair per set, the large pair x2
     cIGZUnknown* graphicSystem_ = nullptr;                 // +0x248
     IRegionFrameService* frameService_ = nullptr;          // +0x250
     IEffectsManager* effects_ = nullptr;                   // +0x258

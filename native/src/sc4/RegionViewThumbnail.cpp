@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <vector>
 
+#include "gz/Buffer.h"
 #include "gz/GimexFactory.h"
 #include "gz/cIGZMessage2.h"
 #include "rz/cRZFile.h"
@@ -44,8 +45,9 @@ constexpr std::uint32_t kMaskInstanceIds[3] = {0x6a231947, 0xea23195e, 0x0a2312d
 // The 4-point jitter's sub-pixel offsets (i386 0x00845960, x / y pairs).
 constexpr float kJitterOffsets[4][2] = {{1.0f / 6, 1.0f / 3}, {1.0f / 3, -1.0f / 6}, {-1.0f / 6, -1.0f / 3}, {-1.0f / 3, 1.0f / 6}};
 // The snapshot below the viewport's center and its width, per city size (i386 0x00845980 / 0x0084598c).
-constexpr int kSnapshotPixelBottomHeights[3] = {32, 64, 128};
-constexpr std::uint32_t kSnapshotPixelWidths[3] = {128, 256, 512};
+// Port (phase 14): a fourth entry for size code 3, the 512-cell city, twice the large one.
+constexpr int kSnapshotPixelBottomHeights[4] = {32, 64, 128, 256};
+constexpr std::uint32_t kSnapshotPixelWidths[4] = {128, 256, 512, 1024};
 // SC4RenderRegionBorderMasks: the ring colors (sBorderColors, i386 0x00ab9024; the second set by its guarded initializer)
 // and the two triangles of a cell (sFlippedIndices i386 0x008458f4, sNormalIndices 0x00845900).
 constexpr std::uint32_t kBorderColors[2] = {0xffffffff, 0xffffff00};
@@ -201,10 +203,32 @@ bool SC4WriteCityRegionViewThumbnails(cIGZPersistDBSegment* segment, cIGZBuffer*
 
 // i386 0x001578a4
 bool SC4WriteDefaultCityRegionViewThumbnail(cIGZPersistDBSegment* segment, int citySizeType) {
-    cSLBuffer image(cGZPersistResourceKey{kStockPictureType, kStockPictureGroup, kARGBInstanceIds[citySizeType]}, kBufferColorARGB8888, false);
-    cSLBuffer mask(cGZPersistResourceKey{kStockPictureType, kStockPictureGroup, kMaskInstanceIds[citySizeType]}, kBufferColorARGB8888, false);
+    // Port (phase 14): size code 3 (the 512-cell city) has no stock picture: the large one at twice the size.
+    const bool huge = citySizeType == cSC4City::kSizeHuge;
+    const int stock = huge ? cSC4City::kSizeLarge : std::clamp(citySizeType, 0, 2);
+    cSLBuffer image(cGZPersistResourceKey{kStockPictureType, kStockPictureGroup, kARGBInstanceIds[stock]}, kBufferColorARGB8888, false);
+    cSLBuffer mask(cGZPersistResourceKey{kStockPictureType, kStockPictureGroup, kMaskInstanceIds[stock]}, kBufferColorARGB8888, false);
     if (!image.GetBuffer() || !mask.GetBuffer()) return false;
-    return SC4WriteCityRegionViewThumbnails(segment, image.GetBuffer(), mask.GetBuffer(), nullptr, nullptr);
+    if (!huge) return SC4WriteCityRegionViewThumbnails(segment, image.GetBuffer(), mask.GetBuffer(), nullptr, nullptr);
+    auto twice = [](cIGZBuffer* from) -> cIGZBuffer* {
+        const cRZRect* area = from->GetBufferArea();
+        const std::uint32_t width = std::uint32_t(area->right - area->left), height = std::uint32_t(area->bottom - area->top);
+        auto* out = new cGZBuffer();
+        out->AddRef();
+        if (!out->Init(width * 2, height * 2, from->GetColorType())) {
+            out->Release();
+            return nullptr;
+        }
+        for (std::uint32_t y = 0; y < height * 2; ++y)
+            for (std::uint32_t x = 0; x < width * 2; ++x) out->SetPixel(x, y, from->GetPixel(x / 2, y / 2));
+        return out;
+    };
+    cIGZBuffer* bigImage = twice(image.GetBuffer());
+    cIGZBuffer* bigMask = twice(mask.GetBuffer());
+    const bool written = bigImage && bigMask && SC4WriteCityRegionViewThumbnails(segment, bigImage, bigMask, nullptr, nullptr);
+    if (bigImage) bigImage->Release();
+    if (bigMask) bigMask->Release();
+    return written;
 }
 
 // i386 0x0015856e

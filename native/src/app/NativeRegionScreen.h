@@ -27,6 +27,9 @@ struct RegionScreenServices {
     cIGZWin* (*createWindowFromScript)(const cGZPersistResourceKey&, cIGZWin*, std::uint32_t) = nullptr;
     platform::Hook<"RegionScreenServices::loadBitmap", cGZBuffer*(std::uint32_t group, std::uint32_t instance)> loadBitmap;
     platform::Hook<"RegionScreenServices::loadCity", bool(const std::string& path, cRZAutoRefCount<cISC4RegionalCity>* holder)> loadCity;   // loads a city file and enters it
+    // A tile with no city file yet (a region made from config.bmp alone, or a new 512x512 tile): a new flat city for the regional
+    // city (cSC4App::RequestNewCity), entered.
+    platform::Hook<"RegionScreenServices::newCity", bool(cRZAutoRefCount<cISC4RegionalCity>* holder)> newCity;
 
 };
 

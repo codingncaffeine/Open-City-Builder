@@ -522,6 +522,15 @@ bool NewRegionCityFromHeightField(cSC4App& app, cRZAutoRefCount<cISC4RegionalCit
     return made && saved;
 }
 
+bool NewRegionCity(cSC4App& app, cRZAutoRefCount<cISC4RegionalCity>* holder) {
+    InstallCityServices(app);
+    ForgetLotSerializables();
+    app.SetNewCityHeightImage(nullptr);
+    const bool made = app.RequestNewCity(holder);
+    std::printf("city: new city on a tile without a file %s\n", made ? "made" : "FAILED");
+    return made;
+}
+
 sc4::cSC4City* HostCity() { return dynamic_cast<sc4::cSC4City*>(g_hostCity); }
 sc4::cSC4CitySituationManager* HostCitySituations() {
     sc4::cSC4City* city = HostCity();

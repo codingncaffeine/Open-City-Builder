@@ -118,6 +118,7 @@ cSC4WinRegionScreen::~cSC4WinRegionScreen() {   // @ 0x100235edc
     frameService_ = nullptr;  // borrowed
     ReleaseUnknown(graphicSystem_);
     for (IWinBuffer*& buffer : snapshots_) ReleaseBuffer(buffer);
+    for (IWinBuffer*& buffer : hugeSnapshots_) ReleaseBuffer(buffer);
     cities_.clear();
     notifications_ = nullptr;   // owned by the host (the original has the helper inline at +0x1b8)
     if (accelerator_) {
@@ -426,6 +427,12 @@ bool cSC4WinRegionScreen::Init() {   // @ 0x100237bf2 (PARTIAL)
             ReleaseBuffer(image);
             ReleaseBuffer(mask);
         }
+        // Port (phase 14): the 512-cell city's default pair, per set, from the large pair (size code 2).
+        for (int set = 0; set < 2; ++set)
+            for (int half = 0; half < 2; ++half) {
+                ReleaseBuffer(hugeSnapshots_[set * 2 + half]);
+                hugeSnapshots_[set * 2 + half] = host->ScaleRegionScreenBuffer(snapshots_[set * 6 + 2 * 2 + half], 2);
+            }
 
         // The scroll window at +0x288 (0x1002382a0..0x1002383a4).
         {
@@ -535,6 +542,7 @@ bool cSC4WinRegionScreen::Shutdown() {   // @ 0x100239aa0
     for (cIGZWin*& panel : panels_) ReleaseWindow(panel);
     for (cIGZWin*& button : panelButtons_) ReleaseWindow(button);
     for (IWinBuffer*& buffer : snapshots_) ReleaseBuffer(buffer);
+    for (IWinBuffer*& buffer : hugeSnapshots_) ReleaseBuffer(buffer);
     if (host) host->FlushResources();
     cGZWin::Shutdown();
     PostRegionScreenMessage(kRegionScreenMsgLeftRegion);
@@ -820,6 +828,9 @@ void cSC4WinRegionScreen::SetCitySnapshotsToDefault(RegionViewCity& city) {   //
     if (size >= 0 && size < 3) {
         city.snapshot = snapshots_[base + size * 2];
         city.mask = snapshots_[base + size * 2 + 1];
+    } else if (size == 3) {   // port (phase 14): a 512-cell city
+        city.snapshot = hugeSnapshots_[(base / 6) * 2];
+        city.mask = hugeSnapshots_[(base / 6) * 2 + 1];
     } else {
         city.snapshot = nullptr;
         city.mask = nullptr;
@@ -869,7 +880,7 @@ void cSC4WinRegionScreen::MakeWholeRegion() {   // @ 0x10023a66c (i386 0x001a3f1
     for (const RegionViewCity& city : cities) host->DeleteCity(city);   // region vslot 0x2c GetCity, then 0x38 DeleteCity
     AddRef();
     for (const RegionViewCity& city : cities) {
-        const int side = 0x100 >> (2 - (city.size & 0x1f));
+        const int side = 0x40 << (city.size & 0x1f);   // 0x100 >> (2 - size) in the original; written so size code 3 (512) works
         RegionCityRef* regional = GetOrCreateRegionalCity(city, true);
         const bool made = regional && host->NewCityFromHeightField(regional, city.x * 64, city.z * 64, side);
         if (getenv("SC4_DEBUG")) fprintf(stderr, "region screen: whole region city %d,%d (%d px) -> %d\n", city.x, city.z, side, made ? 1 : 0);
@@ -963,6 +974,16 @@ bool cSC4WinRegionScreen::LaunchRegionalCity(RegionCityRef* cityRef) {   // @ 0x
     SetUserPreferencesToCurrentPosition();
     IRegionalCity* city = cityRef->get();
     if (!city) {
+        Release();
+        return false;
+    }
+    // Port (phase 14): a 512-cell city opens only with the 512x512 Cities mod on; with it off the tile stays as it is.
+    int tilesX = 0, tilesZ = 0;
+    city->GetSize(tilesX, tilesZ);
+    if (tilesX > 4 && host && !host->HugeCitiesOn()) {
+        nSC4UI::GenericNotificationDialog(cRZString("512x512 City"),
+                                          // two spaces per word break: the interface font draws a space barely wider than a letter gap
+                                          cRZString("This  city  is  512  by  512  cells.  Turn  on  512x512  Cities  in  Play  Options,  Mods,  to  open  it."));
         Release();
         return false;
     }
@@ -1351,7 +1372,7 @@ bool cSC4WinRegionScreen::GZOnCommand(std::uint32_t command, std::uint64_t param
         if (!selected || !host) return true;
         if (GetOrCreateRegionalCity(*selected, false) != nullptr) {   // a city is there: confirm replacing it
             static constexpr std::uint32_t kImportCityCaptionIDs[3] = {0x6a7a268a, 0xaa7a26bf, 0xaa7a26ce};   // by size code
-            cSLString title(0x6a231eaa, kImportCityCaptionIDs[selected->size < 3 ? selected->size : 0], true);
+            cSLString title(0x6a231eaa, kImportCityCaptionIDs[selected->size < 3 ? selected->size : (selected->size == 3 ? 2 : 0)], true);
             cSLString text(0x0a554ae8, 0x4aa59e23, true), okText(0x6a231eaa, 0xea8dfc1b, true);
             if (!nSC4UI::GenericConfirmationDialog(title, text, &okText, nullptr)) return true;
         }

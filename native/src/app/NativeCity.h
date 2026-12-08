@@ -52,6 +52,8 @@ void RegisterExemplarFactories();
 bool LoadCityFile(cSC4App& app, const std::string& path, cRZAutoRefCount<cISC4RegionalCity>* holder = nullptr);
 // A new city for `holder` with the 8-bit picture as its terrain, saved to its file and closed (MakeWholeRegion's step).
 bool NewRegionCityFromHeightField(cSC4App& app, cRZAutoRefCount<cISC4RegionalCity>* holder, cIGZBuffer* heights);
+// A new city on a tile that has no city file (cSC4App::RequestNewCity with no height picture), entered and left open.
+bool NewRegionCity(cSC4App& app, cRZAutoRefCount<cISC4RegionalCity>* holder);
 // One framework tick for the services the simulator host registered (NativeSimulatorHost.cpp): cSC4Simulator::OnTick.
 void TickSimulatorServices(std::uint32_t tickNumber);
 // SL::spSimulator vslot 0x98 / 0xa8 (AddAgent / RemoveAgent) on the city's cSC4Simulator: what every simulator's Init / Shutdown

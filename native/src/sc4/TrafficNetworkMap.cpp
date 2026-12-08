@@ -1,5 +1,6 @@
 // cSC4TrafficNetworkMap — hand-written from the x86_64 decompilation (see the layout notes in
 // TrafficNetworkMap.h). Addresses in the comments are the original functions.
+#include "sc4/CellKey.h"
 #include "sc4/TrafficNetworkMap.h"
 #include "platform/Unwired.h"
 #include "gz/StreamOps.h"
@@ -1345,7 +1346,8 @@ void cSC4TrafficNetworkMap::UpdateIntersectionTiming(ITrafficNetworkMapOccupant*
         std::uint32_t x = 0, z = 0;
         occupant->GetOccupiedCell(x, z);
         std::uint16_t density[16] = {};
-        host_->TrafficEdgeDensity(int(x & 0xff), int(z & 0xff), density);
+        // the original masks the cell to bytes (its cities are 256 at most)
+        host_->TrafficEdgeDensity(WideCells() ? int(x) : int(x & 0xff), WideCells() ? int(z) : int(z & 0xff), density);
         for (int i = 0; i < 4; ++i) {
             axisA += density[i] + density[i + 8];
             axisB += density[i + 4] + density[i + 12];

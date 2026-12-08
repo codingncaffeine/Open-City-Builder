@@ -1,0 +1,72 @@
+// CellKey — city cells as keys, and the save switch for cities larger than the original's 256 cells (phase 14, the 512x512
+// Cities mod).
+//
+// The original packs a cell as (x << 8) | z in 16 bits and stores cell coordinates in single bytes, both of which only hold
+// cities up to 256 cells a side. The port keeps cells 16 bits a side in memory: CellKey packs (x << 16) | z, so an ordered
+// container keyed by it iterates x-major exactly as the original's 16-bit key does for every city up to 256.
+//
+// Saves: a city up to 256 cells writes the original's bytes (the GOG build opens it); a larger city writes 16-bit cells in
+// the same places (WideCells) and a save version the GOG build refuses.
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+
+namespace sc4 {
+
+constexpr std::uint32_t CellKey(int x, int z) { return (std::uint32_t(x) & 0xffffu) << 16 | (std::uint32_t(z) & 0xffffu); }
+constexpr int CellKeyX(std::uint32_t key) { return int(key >> 16); }
+constexpr int CellKeyZ(std::uint32_t key) { return int(key & 0xffffu); }
+
+// The key of the original's expression std::uint16_t((x << 8) | z) (z unmasked: 256 carries into x, as there) for a city up to
+// 256 cells, CellKey(x, z) for a larger one.
+inline std::uint32_t OriginalCellKey(int x, int z);
+
+// The hash of a CellKey: the original's 16-bit key for a cell inside 256 x 256, so a hash container keyed by cells lays out and
+// iterates exactly as before for a city up to 256 cells (saves written from one keep their byte order).
+struct CellKeyHash {
+    std::size_t operator()(std::uint32_t key) const {
+        const std::uint32_t x = key >> 16, z = key & 0xffffu;
+        return x < 256u && z < 256u ? std::size_t(x << 8 | z) : std::size_t(key);
+    }
+};
+
+// The original's 16-bit form, (x << 8) | z: what a save of a city up to 256 cells stores.
+constexpr std::uint16_t NarrowCellKey(std::uint32_t key) { return std::uint16_t((CellKeyX(key) & 0xff) << 8 | (CellKeyZ(key) & 0xff)); }
+constexpr std::uint32_t CellKeyFromNarrow(std::uint16_t narrow) { return CellKey(narrow >> 8, narrow & 0xff); }
+
+// Whether the city being loaded, played or saved is larger than 256 cells a side: its records carry 16-bit cells. Set by
+// cSC4City when its size is known (Init of a new city, its own record on a load) and cleared when it shuts down.
+inline bool gWideCells = false;
+inline bool WideCells() { return gWideCells; }
+inline void SetWideCells(bool wide) { gWideCells = wide; }
+
+// A cell coordinate the original stores in one byte: one byte for a city up to 256 cells, two for a larger one.
+template <class Stream> void PutCellByte(Stream& stream, int value) {
+    if (WideCells()) stream.SetUint16(std::uint16_t(value));
+    else stream.SetUint8(std::uint8_t(value));
+}
+template <class Stream, class T> void GetCellByte(Stream& stream, T& value) {
+    if (WideCells()) { std::uint16_t v = 0; stream.GetUint16(v); value = T(v); }
+    else { std::uint8_t v = 0; stream.GetUint8(v); value = T(v); }
+}
+// A cell key the original stores as (x << 8) | z in 16 bits: that for a city up to 256 cells, the 32-bit CellKey for a larger one.
+template <class Stream> void PutCellKey16(Stream& stream, std::uint32_t key) {
+    if (WideCells()) stream.SetUint32(key);
+    else stream.SetUint16(NarrowCellKey(key));
+}
+template <class Stream> void GetCellKey16(Stream& stream, std::uint32_t& key) {
+    if (WideCells()) { stream.GetUint32(key); return; }
+    std::uint16_t narrow = 0;
+    stream.GetUint16(narrow);
+    key = CellKeyFromNarrow(narrow);
+}
+
+inline std::uint32_t OriginalCellKey(int x, int z) {
+    return WideCells() ? CellKey(x, z) : CellKeyFromNarrow(std::uint16_t((x << 8) | z));
+}
+
+// The largest city side the port opens (512 with the mod; the original's is 256).
+constexpr int kMaxCityCells = 512;
+
+}  // namespace sc4

@@ -1310,6 +1310,7 @@ bool Boot() {
             if (sc4::cSC4View3DWin* view = gAppWindow->View3D()) native::SetCityRenderTarget(*view, gDriver.get(), static_cast<gz::cIGZDrawContext*>(gGraphics->Primary()->GetDrawContext()), gW, gH);
         }, [] { if (gAppWindow) gAppWindow->CreateRegionScreen(); }});
         screen.loadCity = [app](const std::string& path, cRZAutoRefCount<cISC4RegionalCity>* holder) { return native::LoadCityFile(*app, path, holder); };
+        screen.newCity = [app](cRZAutoRefCount<cISC4RegionalCity>* holder) { return native::NewRegionCity(*app, holder); };
         native::InstallRegionScreenHost(screen);
         native::InstallRegionExtras(gDriver.get(), []() -> std::uint8_t* { return native::BootApplication() ? native::BootApplication()->GetPreferences() : nullptr; });
         if (std::uint8_t* preferences = app->GetPreferences()) {   // the game's defaults: clouds over the region map, scrolling at the screen edges
@@ -3095,6 +3096,14 @@ int RunScenario(const std::string& path) {
                 // "@X,Z" names the city by its region cell (several cities share a name)
                 const bool byCell = want.size() > 1 && want[0] == '@' && want.substr(1) == std::to_string(at.x) + "," + std::to_string(at.z);
                 if (!found && ref && (byCell || lower(name.ToChar()) == lower(want))) found = ref;
+                if (!found && !ref && byCell) {   // a tile with no city yet: its regional city, as the region screen makes it on a click
+                    sc4::RegionViewCity tile;
+                    tile.x = at.x;
+                    tile.z = at.z;
+                    tile.size = static_cast<std::uint8_t>(at.size);
+                    found = host->FindOrCreateCity(tile, true);
+                    std::printf("open-city: new regional city at %d,%d size code %d: %s\n", at.x, at.z, at.size, found ? "made" : "FAILED");
+                }
             }
             const bool launched = screen && found && screen->LaunchRegionalCity(found);
             std::printf("open-city %s: %s\n", want.c_str(), launched ? "launched" : (!screen ? "no region screen" : !found ? "no such city" : "refused"));

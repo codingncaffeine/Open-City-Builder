@@ -253,6 +253,11 @@ const std::vector<BuiltinMod>& BuiltinMods() {
          "for it: holding a scroll or flying the U-Drive-It helicopter stops time. With this on the city keeps running while "
          "the view moves; zooming and rotating still wait for the buildings.",
          kCity, {}, {}, nullptr, true},
+        {"hugecities", "512x512 Cities",
+         "Lets the region screen combine four undeveloped large tiles into one city of 512 by 512 cells, four times a "
+         "large city's land, and open such cities. Their saves use a format only Open City Builder reads; cities up to "
+         "256 cells keep the shipped format. With this off, 512 cities stay in the region but do not open.",
+         kCity, {}, {}, nullptr, true},
         {"industryjobs", "Industry Jobs Multiplier",
          "Industrial buildings offer more jobs, and use power and water and pay taxes in proportion, so an industrial city "
          "balances as before (Jobs Doubler by Bones1, x2). Bulldoze and rebuild existing industry to use it.",
@@ -282,7 +287,7 @@ const BuiltinMod* FindBuiltinMod(const std::string& key) {
 int ModSlot(const std::string& key) {
     static const char* const slots[] = {"operahouse", "ihjobs", "hippotankdemand", "spaceport", "crime", "area51", "nokickout",
                                         "lessabandonment", "privateschool", "industryjobs", "industrypollution", "gentleslopes",
-                                        "lowbridges", "privateschoolfunding", "viewmovesim"};
+                                        "lowbridges", "privateschoolfunding", "viewmovesim", "hugecities"};
     for (int i = 0; i < static_cast<int>(std::size(slots)); ++i)
         if (key == slots[i]) return i;
     return -1;

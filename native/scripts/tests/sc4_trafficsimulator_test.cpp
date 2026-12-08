@@ -441,7 +441,7 @@ int main() {
 
     // ---- road funding, potholes
     sim.AddNetworkInfo(1, 1, 1);
-    for (int i = 0; i < 6; ++i) sim.HealthyRoadCells().Insert(std::uint16_t((i << 8) | i));
+    for (int i = 0; i < 6; ++i) sim.HealthyRoadCells().Insert(sc4::CellKey(i, i));
     sim.SetRoadPotholeCapacity(6);
     host.potholes.clear();
     // curve(0%) = 0.02: accumulator 0.02 -> 0 potholes; push the accumulator with repeated calls
@@ -460,21 +460,21 @@ int main() {
     // a pothole on a cell that has road network info penalises it and posts a message
     {
         CellSet healthy, damaged;
-        healthy.Insert((1 << 8) | 1);
+        healthy.Insert(sc4::CellKey(1, 1));
         host.potholes.clear();
         sim.ApplyPotholeChanges(healthy, damaged, 1, 1);
-        CHECK(damaged.Contains((1 << 8) | 1) && healthy.Size() == 0);
+        CHECK(damaged.Contains(sc4::CellKey(1, 1)) && healthy.Size() == 0);
         CHECK(sim.GetNetworkInfo(1, 1, 1)->potholePenalty == 32.0f);
         CHECK(host.potholes.size() == 1 && host.potholes[0][0] == 1 && host.potholes[0][1] == 1 && host.potholes[0][2] == 1);
         sim.ApplyPotholeChanges(healthy, damaged, -3, 1);
-        CHECK(healthy.Contains((1 << 8) | 1) && damaged.Size() == 0 && sim.GetNetworkInfo(1, 1, 1)->potholePenalty == 0.0f);
+        CHECK(healthy.Contains(sc4::CellKey(1, 1)) && damaged.Size() == 0 && sim.GetNetworkInfo(1, 1, 1)->potholePenalty == 0.0f);
         CHECK(host.potholes.size() == 2 && host.potholes[1][2] == 0);
     }
     // rail
-    sim.HealthyRailCells().Insert(0x0102);
+    sim.HealthyRailCells().Insert(sc4::CellKey(1, 2));
     sim.SetRailPotholeCapacity(1);
     for (int i = 0; i < 60; ++i) sim.ApplyMassTransitFunding(zero);   // 60 * 0.02 clamps to 1.0
-    CHECK(sim.RailPotholeCount() == 1 && sim.DamagedRailCells().Contains(0x0102));
+    CHECK(sim.RailPotholeCount() == 1 && sim.DamagedRailCells().Contains(sc4::CellKey(1, 2)));
     CHECK(sim.CheckRailAccident(1, 2) && !sim.CheckRailAccident(0, 0));   // chance 1.0
     sim.MutableTunables().railAccidentChance = 0.0f;
     CHECK(!sim.CheckRailAccident(1, 2));
@@ -1552,10 +1552,10 @@ int main() {
             CHECK(a->links.size() == 1 && b->links.size() == 1);
             if (!a->links.empty() && !b->links.empty()) {
                 const auto& ab = a->links.front();
-                CHECK(ab.key == ((1 << 8) | 7) && ab.arrivalX == 2 && ab.arrivalZ == 7);
+                CHECK(ab.key == sc4::CellKey(1, 7) && ab.arrivalX == 2 && ab.arrivalZ == 7);
                 CHECK(std::fabs(ab.cost - 0.08f) < 1e-6f);
                 CHECK((ab.route == std::vector<std::uint8_t>{0x00, 4, 0, 0x40, 7, 0xff, 0x3f}));   // seven steps of z+1 (3)
-                CHECK(b->links.front().key == ((1 << 8) | 0));
+                CHECK(b->links.front().key == sc4::CellKey(1, 0));
                 CHECK((b->links.front().route == std::vector<std::uint8_t>{0x00, 4, 7, 0x40, 7, 0x55, 0x15}));   // z-1 (1)
                 CHECK(ferries.GetFerryRouteBetweenTiles(1, 0, 2, 7) == &ab.route);
             }

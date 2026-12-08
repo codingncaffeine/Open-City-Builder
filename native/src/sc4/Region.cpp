@@ -302,7 +302,7 @@ void cSC4Region::GetCityLocations(std::vector<cLocation>& out) {
 //---------------------------------------------------------------------------------------------------------------------
 
 // @ 0x1002a5630: reads the city locations out of config.bmp. Each city is a square of one pure
-// colour followed by 0xff in all three channels: 1 -> 1x1, 2 -> 2x2, 4 -> 4x4. Quirk: the bitmap
+// colour followed by 0xff in all three channels: 1 -> 1x1, 2 -> 2x2, 4 -> 4x4 (port: yellow -> 8x8). Quirk: the bitmap
 // area's left/top offsets are ignored.
 void cSC4Region::ParseCityLocations(cIGZBuffer* buffer) {
     locations_.clear();
@@ -321,7 +321,10 @@ void cSC4Region::ParseCityLocations(cIGZBuffer* buffer) {
             const std::uint32_t native = buffer->GetPixel(static_cast<std::uint32_t>(col), static_cast<std::uint32_t>(row));
             std::uint8_t r = 0, g = 0, b = 0;
             buffer->ConvertNativeValueToRGB(native, r, g, b);
-            const std::uint32_t size = (r == 0xff ? 1u : 0u) | (g == 0xff ? 2u : 0u) | (b == 0xff ? 4u : 0u);
+            std::uint32_t size = (r == 0xff ? 1u : 0u) | (g == 0xff ? 2u : 0u) | (b == 0xff ? 4u : 0u);
+            // Port (phase 14, the 512x512 Cities mod): yellow (red + green, which the original skips) = an 8x8 square,
+            // a 512-cell city. Read with the mod on or off, so such a city's save is never moved to the overflow list.
+            if (size == 3u && b == 0) size = 8u;
             if (size == 0 || (size & (size - 1)) != 0) continue;
             if (col + static_cast<int>(size) > width) continue;
             if (row + static_cast<int>(size) > height) continue;
@@ -332,7 +335,7 @@ void cSC4Region::ParseCityLocations(cIGZBuffer* buffer) {
             cLocation location;
             location.x = col;
             location.z = row;
-            location.size = static_cast<std::int32_t>(size >> 1);
+            location.size = static_cast<std::int32_t>(size == 8u ? 3u : size >> 1);   // 1, 2, 4 -> 0, 1, 2 as the original; 8 -> 3
             locations_.push_back(location);
         }
     }

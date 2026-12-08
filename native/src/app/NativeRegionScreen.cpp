@@ -6,6 +6,7 @@
 #include "app/NativeSnapshot.h"
 #include "app/NativeAudio.h"
 #include "app/NativeJobs.h"
+#include "app/NativeMods.h"
 #include "app/NativeRegionScreen.h"
 #include "sc4/SLString.h"
 #include "app/NativeKeyboard.h"
@@ -802,7 +803,11 @@ public:
         int x = 0, z = 0;
         adapter->GetPosition(x, z);
         cISC4Region* region = ActiveRegion();
-        return !path.empty() && g_services.loadCity(path, region ? region->GetCity(x, z) : nullptr) ? 1 : 0;
+        if (path.empty()) {   // no city file yet: a new city on the tile
+            if (std::getenv("SC4_DEBUG")) std::fprintf(stderr, "launch city: new city at %d,%d\n", x, z);
+            return region && g_services.newCity && g_services.newCity(region->GetCity(x, z)) ? 1 : 0;
+        }
+        return g_services.loadCity(path, region ? region->GetCity(x, z) : nullptr) ? 1 : 0;
     }
     void QuitToRegionSelect(bool) override {}
 
@@ -812,6 +817,24 @@ public:
         return image ? new BitmapBuffer(image) : nullptr;
     }
     IWinBuffer* CreateBlankDisplayBuffer() override { return new BitmapBuffer(); }
+    IWinBuffer* ScaleRegionScreenBuffer(IWinBuffer* source, int factor) override {
+        auto* from = dynamic_cast<BitmapBuffer*>(source);
+        if (!from || factor < 1) return nullptr;
+        cGZBuffer* pixels = from->Pixels();
+        const cRZRect* area = pixels->GetBufferArea();
+        const int width = area->right - area->left, height = area->bottom - area->top;
+        if (width <= 0 || height <= 0) return nullptr;
+        auto* scaled = new BitmapBuffer();
+        if (!scaled->Pixels()->Init(std::uint32_t(width * factor), std::uint32_t(height * factor), pixels->GetColorType())) {
+            scaled->Release();
+            return nullptr;
+        }
+        for (int y = 0; y < height * factor; ++y)
+            for (int x = 0; x < width * factor; ++x)
+                scaled->Pixels()->SetPixel(std::uint32_t(x), std::uint32_t(y), pixels->GetPixel(std::uint32_t(x / factor), std::uint32_t(y / factor)));
+        return scaled;
+    }
+    bool HugeCitiesOn() override { return native::BuiltinModOn("hugecities"); }
     // The pictures a city file carries for the region map: PNG records {0x8a2482b9, 0x4a2482bb, 0} (the city's block) and 2 (its mask).
     bool LoadCityThumbnails(int x, int z, IWinBuffer** image, IWinBuffer** mask, IWinBuffer** altImage, IWinBuffer** altMask) override {
         cISC4Region* region = ActiveRegion();

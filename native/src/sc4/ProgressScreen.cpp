@@ -1,5 +1,6 @@
 #include "sc4/ProgressScreen.h"
 
+#include <algorithm>
 #include <utility>
 
 #include "gz/RZDraw.h"
@@ -123,7 +124,8 @@ bool cSC4ProgressScreen::DoMessage(cIGZMessage2* message) {
     Assign(thumbnailMask_, nullptr);
     Assign(thumbnail_, nullptr);
     if (!host_->ReadCityThumbnails(&thumbnail_, &thumbnailMask_)) {
-        const int index = host_->BaseTerrainType() * 3 + host_->CitySizeType();
+        // Port (phase 14): a 512-cell city (size code 3) shows the large city's picture.
+        const int index = host_->BaseTerrainType() * 3 + std::min(host_->CitySizeType(), 2);
         if (index >= 0 && index < 6) {   // the original indexes the table unchecked
             cIGZBuffer* image = host_->LoadImage(kProgressImageGroup, kDefaultSnapInstances[index][0]);
             cIGZBuffer* mask = host_->LoadImage(kProgressImageGroup, kDefaultSnapInstances[index][1]);

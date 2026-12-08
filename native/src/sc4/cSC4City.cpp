@@ -1,3 +1,4 @@
+#include "sc4/CellKey.h"
 #include "sc4/CommonIIDs.h"
 #include "platform/LiveCount.h"
 #include "sc4/cSC4City.h"
@@ -279,6 +280,7 @@ bool cSC4City::SetSize(float sizeX, float sizeZ) {
     sizeZ_ = sizeZ;
     cellCountX_ = static_cast<int>(sizeX * kInverseCellWidth);
     cellCountZ_ = static_cast<int>(sizeZ * kInverseCellWidth);
+    SetWideCells(cellCountX_ > 256 || cellCountZ_ > 256);   // port (phase 14): a 512-cell city's records carry 16-bit cells
     return true;
 }
 
@@ -482,6 +484,7 @@ bool cSC4City::Read(cIGZIStream& stream) {
     stream.GetFloat32(invCellWidthZ_);
     stream.GetSint32(cellCountX_);
     stream.GetSint32(cellCountZ_);
+    SetWideCells(cellCountX_ > 256 || cellCountZ_ > 256);   // port (phase 14): the records read after this one carry 16-bit cells
     if (std::getenv("SC4_DEBUG")) std::fprintf(stderr, "city: read version %u established %d difficulty %u save-disable count %u cells %d x %d\n", version, int(established_), difficulty_, saveDisableCount_, cellCountX_, cellCountZ_);
     if (!established_) host_->LoadDefaultCityName(cityName_);
 
