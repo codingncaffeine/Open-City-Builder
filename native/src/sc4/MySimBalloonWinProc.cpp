@@ -4,6 +4,7 @@
 
 #include "gz/WinGen.h"
 #include "rz/cRZMessage2Standard.h"
+#include "platform/LiveCount.h"
 
 namespace sc4 {
 
@@ -23,9 +24,11 @@ void SetMySimBalloonHost(IMySimBalloonHost* host) { g_host = host; }
 cSC4MySimBalloonWinProc::cSC4MySimBalloonWinProc(cISC4MySim* sim) : sim_(sim) {
     if (sim_) sim_->AddRef();
     stop_balloon_sound(true);
+    OCB_LIVE_INC("cSC4MySimBalloonWinProc");
 }
 
 cSC4MySimBalloonWinProc::~cSC4MySimBalloonWinProc() {
+    OCB_LIVE_DEC("cSC4MySimBalloonWinProc");
     if (window_) window_->Release();
     if (sim_) sim_->Release();
 }
@@ -70,6 +73,11 @@ void cSC4MySimBalloonWinProc::tick_self(cIGZMessage2* message) {
 
 bool cSC4MySimBalloonWinProc::Shutdown() {
     if (initialized_) {
+        // Not in the original (Windows 0x00430530): its DoMessage posts the tick back to itself on every delivery, so
+        // after Shutdown the proc kept ticking and kept itself and its balloon icons alive for the rest of the session
+        // (six per city visit). Cancelling the pending tick lets the last reference go.
+        if (cIGZMessageServer2* server = g_host ? g_host->Messages() : nullptr)
+            server->CancelGeneralMessagePostsToTarget(static_cast<cIGZMessageTarget2*>(this));
         advice_ = nullptr;
         if (sim_) { sim_->Release(); sim_ = nullptr; }
         if (window_) {
