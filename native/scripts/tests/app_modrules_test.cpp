@@ -159,6 +159,19 @@ int main() {
         CHECK(low.empty());
         Apply({texture}, 0.6, source, low);
         CHECK(Values(low, opera, 0x691b42b3) == std::vector<double>{896});
+        // a proportional rule: the targets times the amount's ratio, rounded for whole types
+        Rule cost = capacity;
+        cost.property = 0xea54d286;
+        cost.valueType = kSint64;
+        cost.list = true;
+        cost.values = {400, 140};
+        cost.proportional = true;
+        std::map<Key, Record> scaled;
+        Apply({cost}, 0.1, source, scaled, nullptr, 0.4);
+        CHECK(Values(scaled, opera, 0xea54d286) == (std::vector<double>{160, 56}));
+        std::map<Key, Record> unscaled;
+        Apply({cost}, 0.1, source, unscaled);   // no ratio given: the targets
+        CHECK(Values(unscaled, opera, 0xea54d286) == (std::vector<double>{400, 140}));
         // a key the data does not hold is reported
         Rule lost = capacity;
         lost.select.instances = {0x99};
@@ -259,6 +272,13 @@ int main() {
             if (mod.with) CHECK(FindBuiltinMod(mod.with) != nullptr);
         }
         for (const auto& [key, n] : keys) CHECK(n == 1);
+        std::map<int, int> slots;   // every mod has its own fixed slot for the window's control ids
+        for (const BuiltinMod& mod : BuiltinMods()) {
+            CHECK(ModSlot(mod.key) >= 0);
+            ++slots[ModSlot(mod.key)];
+        }
+        for (const auto& [slot, n] : slots) CHECK(n == 1);
+        CHECK(ModSlot("lowbridges") == 12 && ModSlot("nosuchmod") == -1);
         FakeData industry;
         industry.records[factoryB] = data.records[factoryB];
         Choices pollutionOnly;
@@ -272,6 +292,19 @@ int main() {
         CHECK(Values(out, factoryB, 0x27812851) == (std::vector<double>{-3, 12, 7, 0}));   // the shared amount: x3
         Choices none;
         CHECK(BuildRecords(none, source).empty());                         // retail: every mod off, nothing patched
+        // the private school funding row takes its size from the Private School Fix's amount
+        FakeData schools;
+        const Key school{kExemplarType, 0x8a3858d8, 0x03180000};
+        schools.records[school] = MakeRecord("EQZB1###", {{0x8922041b, kUint32, false, {1000}}, {0x27812841, kUint32, true, {8208, 10, 6160, 10}}});
+        Choices funded;
+        funded.on = {"privateschool", "privateschoolfunding"};
+        funded.amounts["privateschool"] = 4000;
+        std::map<Key, Record> sized = BuildRecords(funded, schools.Source());
+        CHECK(Values(sized, school, 0x8922041b) == std::vector<double>{4000});
+        CHECK(Values(sized, school, 0xea54d286) == (std::vector<double>{160, 56}));
+        CHECK(Values(sized, school, 0x27812841) == (std::vector<double>{8208, 40, 6160, 40}));   // staff x4
+        funded.on = {"privateschoolfunding"};
+        CHECK(BuildRecords(funded, schools.Source()).empty());           // nothing without the fix
     }
 
     if (failures) std::printf("%d failure(s)\n", failures);

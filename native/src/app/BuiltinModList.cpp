@@ -2,6 +2,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <iterator>
 #include <sstream>
 
 namespace native::mods {
@@ -77,6 +78,33 @@ std::vector<Rule> PrivateSchools() {
         rules.push_back(Set(kCivicGroup, instance, 0x8922041b, kUint32, false, {10000}));   // capacity
         rules.push_back(Set(kCivicGroup, instance, 0x4aa60ebc, kUint32, false, {10000}));   // capacity at full funding
         rules.push_back(Fixed(Set(kCivicGroup, instance, 0x691b42b3, kFloat, false, {896})));   // reach in meters
+    }
+    return rules;
+}
+
+std::vector<Rule> PrivateSchoolFunding() {
+    // the shipped public schools' two budget items (school staff and school bus: the purposes the education simulator reads
+    // a school's funding by) and their query window with both sliders (script 0x8a554483); the staff in proportion to the
+    // students (x10 at 10,000) and a cost of 0.04 a student a month plus 140 for the buses at 10,000, both in proportion
+    std::vector<Rule> rules;
+    for (std::uint32_t instance : {0x03180000u, 0x03790000u, 0x037a0000u}) {
+        rules.push_back(Fixed(Set(kCivicGroup, instance, 0xea54d283, kUint32, true, {152604492, 1246989510})));   // departments
+        rules.push_back(Fixed(Set(kCivicGroup, instance, 0xea54d284, kUint32, true, {0, 1})));                   // line items
+        rules.push_back(Fixed(Set(kCivicGroup, instance, 0xea54d285, kUint32, true, {3931526326, 1247171770})));   // purposes
+        Rule cost = Set(kCivicGroup, instance, 0xea54d286, kSint64, true, {400, 140});
+        cost.proportional = true;
+        rules.push_back(cost);
+        rules.push_back(Fixed(Set(kCivicGroup, instance, 0x2a499f85, kUint32, false, {2320843907})));   // the query window
+        Rule staff;
+        staff.op = Rule::Scale;
+        staff.select.group = kCivicGroup;
+        staff.select.instances = {instance};
+        staff.property = kJobPairs;
+        staff.factor = 10.0;
+        staff.first = 1;
+        staff.stride = 2;
+        staff.onlyIfPresent = true;
+        rules.push_back(staff);
     }
     return rules;
 }
@@ -198,6 +226,12 @@ const std::vector<BuiltinMod>& BuiltinMods() {
          "Private schools hold more students and reach 896 m, so they stop crowding as the city grows (after RippleJet's "
          "Private Schools mod, 10,000 students). Bulldoze and rebuild an existing private school to use it.",
          kFixes, MakeAmount("Students per school", "%.0f", 2000, 20000, 1000, 10000, 1000, 10000, 0.001, true), PrivateSchools()},
+        {"privateschoolfunding", "Private School Funding Sliders",
+         "With the Private School Fix on, private schools get a funding slider and a bus slider like public schools: in "
+         "their query window and the education budget. Funding sets how well they teach, the buses how far they reach; "
+         "staff and costs follow the school's size (after RippleJet's Private Schools with Sliders). Bulldoze and rebuild "
+         "existing private schools to use it.",
+         kFixes, {}, PrivateSchoolFunding(), "privateschool"},
         {"crime", "Crime Doesn't Pay",
          "Police stations stop more of the crime in their reach, so a well-policed city stays safe as it grows (Crime "
          "Doesn't Pay).",
@@ -238,6 +272,15 @@ const BuiltinMod* FindBuiltinMod(const std::string& key) {
     for (const BuiltinMod& mod : BuiltinMods())
         if (key == mod.key) return &mod;
     return nullptr;
+}
+
+int ModSlot(const std::string& key) {
+    static const char* const slots[] = {"operahouse", "ihjobs", "hippotankdemand", "spaceport", "crime", "area51", "nokickout",
+                                        "lessabandonment", "privateschool", "industryjobs", "industrypollution", "gentleslopes",
+                                        "lowbridges", "privateschoolfunding"};
+    for (int i = 0; i < static_cast<int>(std::size(slots)); ++i)
+        if (key == slots[i]) return i;
+    return -1;
 }
 
 double Choices::AmountOf(const BuiltinMod& mod) const {
@@ -285,9 +328,12 @@ std::map<Key, Record> BuildRecords(const Choices& choices, const RecordSource& s
     for (const BuiltinMod& mod : BuiltinMods()) {
         if (!choices.on.count(mod.key) || (mod.with && !choices.on.count(mod.with))) continue;
         const BuiltinMod* amountSource = mod.with ? FindBuiltinMod(mod.with) : &mod;
-        const double strength = amountSource ? amountSource->amount.Strength(choices.AmountOf(mod)) : 1.0;
+        const double amount = choices.AmountOf(mod);
+        const double strength = amountSource ? amountSource->amount.Strength(amount) : 1.0;
+        const double ratio = amountSource && amountSource->amount.Present() && amountSource->amount.modded != 0
+                                 ? amount / amountSource->amount.modded : 1.0;
         std::vector<Key> missing;
-        Apply(mod.rules, strength, source, records, &missing);
+        Apply(mod.rules, strength, source, records, &missing, ratio);
         if (log) {
             for (const Key& key : missing) {
                 char text[160];

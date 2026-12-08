@@ -27,6 +27,10 @@ struct BuiltinMod {
 const std::vector<BuiltinMod>& BuiltinMods();
 const BuiltinMod* FindBuiltinMod(const std::string& key);
 
+// A mod's fixed number for the Mods window's control ids, in the order the mods were added (a row added between others
+// keeps every other row's ids); -1 for an unknown key.
+int ModSlot(const std::string& key);
+
 // The player's choices: the mods that are on, and the amounts picked on the sliders.
 struct Choices {
     std::set<std::string> on;

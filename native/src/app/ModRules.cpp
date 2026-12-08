@@ -47,7 +47,7 @@ void WriteValue(std::vector<std::uint8_t>& out, double v, std::uint16_t type) {
 bool IsInteger(std::uint16_t type) { return type != kFloat; }
 
 // One rule over one record.
-void ApplyRule(const Rule& rule, double strength, Record& record) {
+void ApplyRule(const Rule& rule, double strength, double ratio, Record& record) {
     Property* property = record.Find(rule.property);
     if (rule.op == Rule::Set) {
         if (!property) {
@@ -57,7 +57,8 @@ void ApplyRule(const Rule& rule, double strength, Record& record) {
         std::vector<double> values(rule.values.size());
         for (std::size_t i = 0; i < values.size(); ++i) {
             const double shipped = i < property->values.size() ? property->values[i] : 0.0;
-            values[i] = strength == 1.0 ? rule.values[i] : shipped + (rule.values[i] - shipped) * strength;
+            if (rule.proportional) values[i] = rule.values[i] * ratio;
+            else values[i] = strength == 1.0 ? rule.values[i] : shipped + (rule.values[i] - shipped) * strength;
             if (IsInteger(rule.valueType)) values[i] = std::round(values[i]);
         }
         property->values = std::move(values);
@@ -167,7 +168,7 @@ std::vector<std::uint8_t> Encode(const Record& record) {
 }
 
 void Apply(const std::vector<Rule>& rules, double strength, const RecordSource& source, std::map<Key, Record>& records,
-           std::vector<Key>* missing) {
+           std::vector<Key>* missing, double ratio) {
     for (const Rule& rule : rules) {
         const double t = rule.followsAmount ? strength : 1.0;
         if (strength < rule.minStrength) continue;
@@ -190,7 +191,7 @@ void Apply(const std::vector<Rule>& rules, double strength, const RecordSource& 
                 if (s.having && !it->second.Find(s.having)) continue;
                 if (rule.op == Rule::Scale && rule.onlyIfPresent && !it->second.Find(rule.property)) continue;
             }
-            ApplyRule(rule, t, it->second);
+            ApplyRule(rule, t, rule.followsAmount ? ratio : 1.0, it->second);
         }
     }
 }

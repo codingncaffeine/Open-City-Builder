@@ -243,6 +243,9 @@ std::vector<ModPlace> Places() {
     return places;
 }
 
+// The id of one of a mod's controls: the base plus the mod's fixed slot.
+std::uint32_t ControlId(std::uint32_t base, std::size_t m) { return base + static_cast<std::uint32_t>(mods::ModSlot(BuiltinMods()[m].key)); }
+
 int SliderValue(const BuiltinMod& mod, double amount) { return static_cast<int>(std::lround(mod.amount.Clamp(amount) * mod.amount.scale)); }
 double AmountFromSlider(const BuiltinMod& mod, int value) { return mod.amount.Clamp(value / mod.amount.scale); }
 std::string AmountCaption(const BuiltinMod& mod, double amount) {
@@ -304,21 +307,20 @@ bool BuildModsScript(const std::string& options, const std::string& slider, cons
                 }
                 for (std::size_t m = 0; m < BuiltinMods().size(); ++m) {
                     const BuiltinMod& mod = BuiltinMods()[m];
-                    const auto row = static_cast<std::uint32_t>(m);
                     const int top = kFirstLine + kLine * places[m].line;
                     const std::string visible = mod.category == 0 ? "yes" : "no";
                     std::string text = DropKey(SetKey(in[label], "caption", "\"" + Spaced(mod.name) + "\""), "captionres");
-                    text = SetKey(SetKey(SetKey(text, "id", Hex(kModsLabelBase + row)), "area", Area(0, top, 273, top + kLine)), "winflag_visible", visible);
+                    text = SetKey(SetKey(SetKey(text, "id", Hex(ControlId(kModsLabelBase, m))), "area", Area(0, top, 273, top + kLine)), "winflag_visible", visible);
                     lines.push_back(text);
                     std::string check = SetKey(in[box], "area", Area(279, top + 3, 295, top + 19));
-                    check = SetKey(SetKey(check, "id", Hex(kModsCheckBoxBase + row)), "winflag_visible", visible);
+                    check = SetKey(SetKey(check, "id", Hex(ControlId(kModsCheckBoxBase, m))), "winflag_visible", visible);
                     lines.push_back(SetKey(SetKey(check, "tips", "yes"), "tiptext", std::string("\"") + mod.tip + "\""));
                     if (!mod.amount.Present()) continue;
                     const int below = top + kLine;
                     std::string amount = DropKey(SetKey(in[label], "caption", "\"" + AmountCaption(mod, mod.amount.def) + "\""), "captionres");
-                    amount = SetKey(SetKey(SetKey(amount, "id", Hex(kModsAmountTextBase + row)), "area", Area(16, below, 175, below + kLine)), "winflag_visible", visible);
+                    amount = SetKey(SetKey(SetKey(amount, "id", Hex(ControlId(kModsAmountTextBase, m))), "area", Area(16, below, 175, below + kLine)), "winflag_visible", visible);
                     lines.push_back(amount);
-                    std::string bar = SetKey(SetKey(slider, "id", Hex(kModsSliderBase + row)), "area", Area(175, below + 1, 295, below + 19));
+                    std::string bar = SetKey(SetKey(slider, "id", Hex(ControlId(kModsSliderBase, m))), "area", Area(175, below + 1, 295, below + 19));
                     bar = SetKey(bar, "minmaxvalue", "(" + std::to_string(SliderValue(mod, mod.amount.min)) + "," + std::to_string(SliderValue(mod, mod.amount.max)) + ")");
                     bar = SetKey(SetKey(bar, "initvalue", std::to_string(SliderValue(mod, mod.amount.def))), "winflag_visible", visible);
                     lines.push_back(bar);
@@ -377,7 +379,8 @@ public:
         if (!dialog_ || dialog_->AsIGZWin() != window || message.type != kGZMsgCommand) return false;
         const auto id = static_cast<std::uint32_t>(message.param2);
         if (message.param1 == gz::kGZSliderValueChanged) {
-            if (id >= kModsSliderBase && id < kModsSliderBase + BuiltinMods().size()) ShowAmount(id - kModsSliderBase);
+            for (std::size_t m = 0; m < BuiltinMods().size(); ++m)
+                if (id == ControlId(kModsSliderBase, m)) ShowAmount(m);
             return true;
         }
         if (message.param1 != gz::kBtnCmdActivated) return false;
@@ -387,9 +390,9 @@ public:
             mods::Choices choices;
             for (std::size_t m = 0; m < BuiltinMods().size(); ++m) {
                 const BuiltinMod& mod = BuiltinMods()[m];
-                if (gz::cIGZWinBtn* box = Child<gz::cIGZWinBtn>(kModsCheckBoxBase + m, gz::kGZIID_cIGZWinBtn); box && box->IsOn())
+                if (gz::cIGZWinBtn* box = Child<gz::cIGZWinBtn>(ControlId(kModsCheckBoxBase, m), gz::kGZIID_cIGZWinBtn); box && box->IsOn())
                     choices.on.insert(mod.key);
-                if (gz::cIGZWinSlider* slider = Child<gz::cIGZWinSlider>(kModsSliderBase + m, gz::kGZIID_cIGZWinSlider))
+                if (gz::cIGZWinSlider* slider = Child<gz::cIGZWinSlider>(ControlId(kModsSliderBase, m), gz::kGZIID_cIGZWinSlider))
                     choices.amounts[mod.key] = AmountFromSlider(mod, slider->GetValue());
             }
             SaveChoices(choices);
@@ -416,10 +419,10 @@ public:
         const mods::Choices choices = LoadChoices();
         for (std::size_t m = 0; m < BuiltinMods().size(); ++m) {
             const BuiltinMod& mod = BuiltinMods()[m];
-            if (gz::cIGZWinBtn* box = Child<gz::cIGZWinBtn>(kModsCheckBoxBase + m, gz::kGZIID_cIGZWinBtn)) {
+            if (gz::cIGZWinBtn* box = Child<gz::cIGZWinBtn>(ControlId(kModsCheckBoxBase, m), gz::kGZIID_cIGZWinBtn)) {
                 if (choices.on.count(mod.key)) box->ToggleOn(); else box->ToggleOff();
             }
-            if (gz::cIGZWinSlider* slider = Child<gz::cIGZWinSlider>(kModsSliderBase + m, gz::kGZIID_cIGZWinSlider)) {
+            if (gz::cIGZWinSlider* slider = Child<gz::cIGZWinSlider>(ControlId(kModsSliderBase, m), gz::kGZIID_cIGZWinSlider)) {
                 slider->SetValue(SliderValue(mod, choices.AmountOf(mod)));
                 slider->AsIGZWin()->SetNotificationTarget(window);
                 ShowAmount(m);
@@ -452,8 +455,8 @@ private:
     // The value beside a mod's slider, as the slider stands.
     void ShowAmount(std::size_t m) {
         const BuiltinMod& mod = BuiltinMods()[m];
-        gz::cIGZWinSlider* slider = Child<gz::cIGZWinSlider>(kModsSliderBase + m, gz::kGZIID_cIGZWinSlider);
-        gz::cIGZWinText* text = Child<gz::cIGZWinText>(kModsAmountTextBase + m, gz::kGZIID_cIGZWinText);
+        gz::cIGZWinSlider* slider = Child<gz::cIGZWinSlider>(ControlId(kModsSliderBase, m), gz::kGZIID_cIGZWinSlider);
+        gz::cIGZWinText* text = Child<gz::cIGZWinText>(ControlId(kModsAmountTextBase, m), gz::kGZIID_cIGZWinText);
         if (!slider || !text) return;
         text->SetCaption(cRZString(AmountCaption(mod, AmountFromSlider(mod, slider->GetValue())).c_str()));
     }
@@ -467,7 +470,7 @@ private:
         for (std::size_t m = 0; m < BuiltinMods().size(); ++m) {
             const bool show = BuiltinMods()[m].category == category;
             for (std::uint32_t base : {kModsLabelBase, kModsCheckBoxBase, kModsAmountTextBase, kModsSliderBase})
-                if (cIGZWin* child = window->GetChildWindowFromIDRecursive(base + static_cast<std::uint32_t>(m))) {
+                if (cIGZWin* child = window->GetChildWindowFromIDRecursive(ControlId(base, m))) {
                     if (show) child->ShowWindow(); else child->HideWindow();
                 }
         }
