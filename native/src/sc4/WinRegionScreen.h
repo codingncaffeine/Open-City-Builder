@@ -275,6 +275,8 @@ public:
     virtual void SelectCity(int x, int y) = 0;                                  // @ 0x10075dd66
     virtual void GetRegionPlayfieldRect(RegionViewCity* city, cRZRect& out) = 0;   // @ 0x10075ddc0
     virtual void SetSignpostType(std::uint32_t type, std::uint32_t sub) = 0;    // @ 0x10075de92
+    // Port (phase 14): the selected city's signpost window (borrowed), null when it has none.
+    virtual cIGZWin* SelectedSignpost() { return nullptr; }
     // +0x1a8 (byte) = on; when on, vslot 0x2e0 is called too (0x10023a07d).
     virtual void SetScrollIndicator(bool on) = 0;
     virtual void SetRegionIndex(int index) = 0;                                 // view +0x158
@@ -452,6 +454,12 @@ public:
     virtual IWinBuffer* ScaleRegionScreenBuffer(IWinBuffer* source, int factor) { (void)source; (void)factor; return nullptr; }
     // Port (phase 14): whether the player turned the 512x512 Cities mod on; a 512-cell city opens only then.
     virtual bool HugeCitiesOn() { return false; }
+    // Port (phase 14, Combine / Split, app/NativeHugeTiles.h): whether the tile at (x, z) has no established city (no save, or a
+    // save never established); the 2x2 block of large tiles at (x, z) combined into one 512x512 tile; the 512x512 tile at (x, z)
+    // split back (its own save deleted). Both rebuild the region; false when nothing changed.
+    virtual bool TileUndeveloped(int x, int z) { (void)x, (void)z; return false; }
+    virtual bool CombineTiles(int x, int z) { (void)x, (void)z; return false; }
+    virtual bool SplitTile(int x, int z) { (void)x, (void)z; return false; }
 
     // --- tuning
     // SL::spRM lookup of {0x6534284a, 0x690f693f, 0xaa383bfe} with iid 0xa52160f5; returns the property holder with one
@@ -482,6 +490,10 @@ void SetRegionScreenHost(IRegionScreenHost* host);
 // ---------------------------------------------------------------------------------------------------------------
 // The screen.
 // ---------------------------------------------------------------------------------------------------------------
+// Port (phase 14): the Combine / Split button added to both signpost scripts (app/NativeHugeTiles.cpp), hidden unless the act is
+// possible.
+constexpr std::uint32_t kSignpostHugeTileButtonId = 0x4a560f14;
+
 class cSC4WinRegionScreen : public cGZWin, public cIGZWinMessageFilter, public cIGZMessageTarget2 {
 public:
     explicit cSC4WinRegionScreen(cIGZWinMgr* mgr);              // @ 0x100235b78 (+0x100235ed2 base alias)
@@ -531,6 +543,11 @@ public:
     bool LoadRegion(const cRZString& name);                        // @ 0x10023b130
     bool LaunchCity(const cRZString& name, std::uint32_t size, cRZString& out, bool empty);   // @ 0x10023b366
     bool LaunchRegionalCity(RegionCityRef* city);                  // @ 0x10023b63c
+    // Port (phase 14, the 512x512 Cities mod): the top-left of the 2x2 block of undeveloped large tiles `city` can combine into (the
+    // blocks with it at the north-west, north-east, south-west, south-east corner, in that order), false when there is none; and
+    // the Combine / Split button on the selected tile's signpost, shown with its caption when the act is possible.
+    bool HugeTileBlock(const RegionViewCity& city, int& blockX, int& blockZ) const;
+    void UpdateHugeTileButton(const RegionViewCity& city);
     static void SetUserPreferencesToCurrentRegion();               // @ 0x10023b7bc (a static member in the original)
     void SetUserPreferencesToCurrentPosition();                    // @ 0x10023b846
     void UpdatePopulation();                                       // @ 0x10023c54c

@@ -3107,6 +3107,27 @@ int RunScenario(const std::string& path) {
             }
             const bool launched = screen && found && screen->LaunchRegionalCity(found);
             std::printf("open-city %s: %s\n", want.c_str(), launched ? "launched" : (!screen ? "no region screen" : !found ? "no such city" : "refused"));
+        } else if (command == "region-click") {   // region-click @X,Z: the mouse onto that region tile and a left click, through the
+            // screen's own handlers, at the centroid of the window points the view's hit test answers with that tile (every 4th point)
+            std::string at;
+            words >> at;
+            int tileX = -1, tileZ = -1;
+            std::sscanf(at.c_str(), "@%d,%d", &tileX, &tileZ);
+            auto* screen = gAppWindow ? dynamic_cast<sc4::cSC4WinRegionScreen*>(gAppWindow->CurrentScreen()) : nullptr;
+            long sumX = 0, sumY = 0, hits = 0;
+            if (screen && screen->View())
+                for (int y = 0; y < int(screen->GetH()); y += 4)
+                    for (int x = 0; x < int(screen->GetW()); x += 4)
+                        if (sc4::RegionViewCity* city = screen->View()->GetCityAtPoint(x, y); city && city->x == tileX && city->z == tileZ) {
+                            sumX += x, sumY += y, ++hits;
+                        }
+            if (hits > 0) {   // the hover selects the tile (GZOnMouseMove), the press opens its signpost
+                screen->GZOnMouseMove(int(sumX / hits), int(sumY / hits), 0);
+                screen->GZOnMouseDownL(int(sumX / hits), int(sumY / hits), 0);
+            }
+            std::printf("region-click %d,%d: %s", tileX, tileZ, hits ? "clicked" : (screen ? "tile not on screen" : "no region screen"));
+            if (hits) std::printf(" at %ld,%ld (%ld points)", sumX / hits, sumY / hits, hits);
+            std::printf("\n");
         } else if (command == "pollutionfx") {   // pollutionfx [N]: the pollution effect slots (first N per kind) and the worst tracts
             int limit = 4;
             words >> limit;

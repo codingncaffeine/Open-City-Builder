@@ -4099,6 +4099,13 @@ bool cSTETerrain::Create() {
             std::fprintf(stderr, "terrain: obliterated template %s, %u x %u vertices, altitudes %.1f..%.1f\n", loadOk_ ? "loaded" : "NOT loaded", vertsX_, vertsZ_, lo, hi);
         }
         ResetWaterToSeaLevel(gridRect_);
+    } else if (const auto parts = host->NewCityCombinedTerrainSegments(); !parts.empty() && LoadCombined(parts)) {
+        // port (phase 14): a 512x512 tile's first city: the four large tiles' terrain as it was, no erosion (as an obliterated
+        // city's template)
+        EnsureMinAllowedHeight();
+        ResetWaterToSeaLevel(gridRect_);
+        FindMinAndMaxHeights();
+        if (std::getenv("SC4_DEBUG")) std::fprintf(stderr, "terrain: combined from four tiles, %u x %u vertices, altitudes %.1f..%.1f\n", vertsX_, vertsZ_, minHeight_, maxHeight_);
     } else {
         ITerrainHeightImage* image = host->NewCityHeightImage();
         bool fromImage = false;
@@ -4598,5 +4605,34 @@ void cSTETerrain::SaveObliterated(cIGZPersistDBSegment* segment) {
 }
 
 void cSTETerrain::LoadObliterated(cIGZPersistDBSegment* segment) { Load(segment); }
+
+bool cSTETerrain::LoadCombined(const std::vector<cIGZPersistDBSegment*>& parts) {
+    if (parts.size() != 4 || vertsX_ < 3 || vertsZ_ < 3 || (vertsX_ - 1) % 2 != 0 || (vertsZ_ - 1) % 2 != 0) return false;
+    const std::uint32_t halfX = (vertsX_ - 1) / 2, halfZ = (vertsZ_ - 1) / 2;
+    std::vector<float> altitudes(totalVerts_, 0.0f);
+    std::int32_t type = 0;
+    for (std::size_t p = 0; p < parts.size(); ++p) {
+        std::uint32_t partX = 0, partZ = 0;
+        {
+            AutoLoad in(parts[p], kTypeMisc, kGroupTerrain, kInstanceMisc);
+            if (!in.IsOpen()) return false;
+            in.Stream().GetFieldUint32(partX);
+            in.Stream().GetFieldUint32(partZ);
+            std::int32_t partType = 0;
+            in.Stream().GetFieldSint32(partType);
+            if (p == 0) type = in.Version() < 2 && partType > 0 ? 0 : partType;
+        }
+        if (partX != halfX + 1 || partZ != halfZ + 1) return false;
+        AutoLoad in(parts[p], kTypeAltitudes, kGroupTerrain, kInstanceAltitudes);
+        if (!in.IsOpen() || in.Version() != 2) return false;
+        const std::uint32_t left = (p & 1) ? halfX : 0, top = (p & 2) ? halfZ : 0;
+        for (std::uint32_t z = 0; z < partZ; ++z)
+            for (std::uint32_t x = 0; x < partX; ++x) in.Stream().GetFieldFloat32(altitudes[(top + z) * vertsX_ + left + x]);
+    }
+    if (vertices_.size() != totalVerts_) vertices_.assign(totalVerts_, Vertex{});
+    for (std::uint32_t i = 0; i < totalVerts_; ++i) vertices_[i].altitude = altitudes[i];
+    terrainType_ = type;
+    return true;
+}
 
 }  // namespace sc4

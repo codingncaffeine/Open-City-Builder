@@ -6,6 +6,8 @@
 #include "app/NativeSnapshot.h"
 #include "app/NativeAudio.h"
 #include "app/NativeJobs.h"
+#include "app/NativeHugeTiles.h"
+#include "rz/cRZFile.h"
 #include "app/NativeMods.h"
 #include "app/NativeRegionScreen.h"
 #include "sc4/SLString.h"
@@ -17,6 +19,7 @@
 #include <algorithm>
 #include <spawn.h>
 #include <string>
+#include <vector>
 #include <sys/wait.h>
 
 extern char** environ;
@@ -465,6 +468,10 @@ public:
     void SelectCity(int x, int y) override { view_->SelectCity(x, y); }
     void GetRegionPlayfieldRect(RegionViewCity* city, cRZRect& out) override { if (auto* m = MirrorOf(city->x, city->z)) view_->GetRegionPlayfieldRect(*m, out); }
     void SetSignpostType(std::uint32_t type, std::uint32_t sub) override { view_->SetSignpostType(type, sub); }
+    cIGZWin* SelectedSignpost() override {
+        sc4::cSC4RegionViewCity* city = view_->GetSelectedCity();
+        return city ? city->signpost : nullptr;
+    }
     void SetScrollIndicator(bool on) override { view_->SetScrollIndicator(on); }
     void SetRegionIndex(int index) override { view_->SetRegionIndex(index); }
     void SetLabelColours(std::uint32_t a, std::uint32_t b) override { view_->SetLabelColours(a, b); }
@@ -567,11 +574,13 @@ public:
             }
             return names;
         }
-        int AddNewRegion(const cIGZString& name, std::uint32_t baseTerrainType) override {
+        int AddNewRegion(const cIGZString& name, std::uint32_t baseTerrainType, bool hugeTiles) override {
             cISC4Nation* nation = Nation();
             if (!nation) return -1;
             const std::uint32_t index = nation->AddNewRegion(name);
             cISC4Region* region = nation->GetRegion(index);
+            // port (phase 14): every tile 512x512, painted over the region's config.bmp before the region reads it
+            if (region && hugeTiles) native::MakeHugeTileRegion(RegionDirectoryOf(region));
             if (region) {
                 region->Init();
                 region->SetBaseTerrainType(static_cast<cISC4Region::eBaseTerrainType>(baseTerrainType));
@@ -805,7 +814,26 @@ public:
         cISC4Region* region = ActiveRegion();
         if (path.empty()) {   // no city file yet: a new city on the tile
             if (std::getenv("SC4_DEBUG")) std::fprintf(stderr, "launch city: new city at %d,%d\n", x, z);
-            return region && g_services.newCity && g_services.newCity(region->GetCity(x, z)) ? 1 : 0;
+            // port (phase 14): a combined 512x512 tile's first city takes the four large tiles' terrain (cSTETerrain::Create)
+            std::vector<cIGZPersistDBSegment*> parts;
+            native::HugeTileParts saves;
+            int tilesX = 0, tilesZ = 0;
+            adapter->GetSize(tilesX, tilesZ);
+            if (tilesX == 8 && g_services.app && native::ReadHugeTileParts(ActiveRegionDirectory(), x, z, saves)) {
+                bool all = true;
+                for (const std::string& save : saves.saves) {
+                    cIGZPersistDBSegment* segment = save.empty() ? nullptr : sc4::SC4OpenSaveGame(cRZString(save.c_str()), false, true);
+                    if (!segment) all = false;
+                    parts.push_back(segment);
+                }
+                if (all) g_services.app->SetNewCityCombinedParts(parts);
+                if (std::getenv("SC4_DEBUG")) std::fprintf(stderr, "launch city: combined tile, %s\n", all ? "four saves" : "a save is missing: flat terrain");
+            }
+            const bool made = region && g_services.newCity && g_services.newCity(region->GetCity(x, z));
+            if (g_services.app) g_services.app->SetNewCityCombinedParts({});
+            for (cIGZPersistDBSegment* segment : parts)
+                if (segment) sc4::SC4CloseSaveGame(segment);
+            return made ? 1 : 0;
         }
         return g_services.loadCity(path, region ? region->GetCity(x, z) : nullptr) ? 1 : 0;
     }
@@ -835,6 +863,83 @@ public:
         return scaled;
     }
     bool HugeCitiesOn() override { return native::BuiltinModOn("hugecities"); }
+    // Combine / Split (phase 14, app/NativeHugeTiles.h): the region shut down around the file changes and read again, as MoveCity.
+    bool TileUndeveloped(int x, int z) override {
+        cISC4Region* region = ActiveRegion();
+        cRZAutoRefCount<cISC4RegionalCity>* holder = region ? region->GetCity(x, z) : nullptr;
+        if (!holder || !holder->get()) return true;
+        int atX = 0, atZ = 0;
+        Concrete(holder->get())->GetPosition(atX, atZ);
+        return atX == x && atZ == z && !Concrete(holder->get())->GetEstablished();
+    }
+    bool CombineTiles(int x, int z) override {
+        cISC4Region* region = ActiveRegion();
+        const std::string directory = ActiveRegionDirectory();
+        if (!region || directory.empty()) return false;
+        native::HugeTileParts parts;
+        for (int i = 0; i < 4; ++i) {
+            cRZAutoRefCount<cISC4RegionalCity>* holder = region->GetCity(x + (i & 1) * 4, z + (i >> 1) * 4);
+            if (!holder || !holder->get()) continue;
+            cRZString path;
+            Concrete(holder->get())->GetCitySaveFilePath(path);
+            if (path.Strlen() != 0 && cRZFile::FileExists(path)) parts.saves[std::size_t(i)] = path.ToChar();
+        }
+        region->Shutdown();
+        const bool combined = native::CombineHugeTile(directory, x, z, parts);
+        region->Init();
+        if (combined) MakeCombinedCity(x, z);
+        return combined;
+    }
+    bool SplitTile(int x, int z) override {
+        cISC4Region* region = ActiveRegion();
+        const std::string directory = ActiveRegionDirectory();
+        if (!region || directory.empty()) return false;
+        cRZAutoRefCount<cISC4RegionalCity>* holder = region->GetCity(x, z);
+        if (holder && holder->get()) {
+            cISC4RegionalCity* object = holder->get();
+            region->DeleteCity(holder);   // its save goes with it (the holder dangles from here)
+            g_adapters.erase(object);
+        }
+        region->Shutdown();
+        const bool split = native::SplitHugeTile(directory, x, z);
+        region->Init();
+        return split;
+    }
+    // The combined tile's city made at once from the four saves' terrain and saved (MakeWholeRegion's per-city step: new city,
+    // save, close), so the region shows the tile's own picture; without saves the tile stays empty (flat, as a new tile).
+    void MakeCombinedCity(int x, int z) {
+        native::HugeTileParts saves;
+        cISC4Region* region = ActiveRegion();
+        if (!region || !g_services.app || !native::ReadHugeTileParts(ActiveRegionDirectory(), x, z, saves)) return;
+        std::vector<cIGZPersistDBSegment*> parts;
+        bool all = true;
+        for (const std::string& save : saves.saves) {
+            cIGZPersistDBSegment* segment = save.empty() ? nullptr : sc4::SC4OpenSaveGame(cRZString(save.c_str()), false, true);
+            all = all && segment;
+            parts.push_back(segment);
+        }
+        RegionViewCity tile;
+        tile.x = x;
+        tile.z = z;
+        tile.size = 3;
+        if (all && FindOrCreateCity(tile, true)) {
+            g_services.app->SetNewCityCombinedParts(parts);
+            const bool made = native::NewRegionCityFromHeightField(*g_services.app, region->GetCity(x, z), nullptr);   // no picture
+            g_services.app->SetNewCityCombinedParts({});
+            if (std::getenv("SC4_DEBUG")) std::fprintf(stderr, "huge tiles: combined city %d,%d made and saved %d\n", x, z, made ? 1 : 0);
+        }
+        for (cIGZPersistDBSegment* segment : parts)
+            if (segment) sc4::SC4CloseSaveGame(segment);
+    }
+    static std::string ActiveRegionDirectory() { return RegionDirectoryOf(ActiveRegion()); }
+    static std::string RegionDirectoryOf(cISC4Region* region) {
+        IRegionHost* regionHost = RegionHost();
+        cIGZString* name = region ? region->GetDirectoryName() : nullptr;
+        if (!regionHost || !name || name->Strlen() == 0) return {};
+        cRZString path;
+        regionHost->GetRegionDirectory(path);
+        return std::string(path.ToChar()) + std::string(name->ToChar(), name->Strlen()) + "/";
+    }
     // The pictures a city file carries for the region map: PNG records {0x8a2482b9, 0x4a2482bb, 0} (the city's block) and 2 (its mask).
     bool LoadCityThumbnails(int x, int z, IWinBuffer** image, IWinBuffer** mask, IWinBuffer** altImage, IWinBuffer** altMask) override {
         cISC4Region* region = ActiveRegion();

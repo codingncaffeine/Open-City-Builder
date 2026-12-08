@@ -491,6 +491,10 @@ struct NativeTerrainHost final : ITerrainHost {
         cSC4App* app = BootApplication();
         return app ? app->ObliterationSegment() : nullptr;
     }
+    std::vector<cIGZPersistDBSegment*> NewCityCombinedTerrainSegments() override {   // port (phase 14): a combined 512x512 tile
+        cSC4App* app = BootApplication();
+        return app ? app->NewCityCombinedParts() : std::vector<cIGZPersistDBSegment*>{};
+    }
     bool NewCityBaseAltitude(float& out) override {   // cISC4App vslot 0x118 GetRegion() -> region vslot 0xa0 GetBaseTerrainHeight
         cSC4App* app = BootApplication();
         cISC4Region* region = app ? app->GetRegion() : nullptr;

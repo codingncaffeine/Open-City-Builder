@@ -536,6 +536,9 @@ public:
     virtual cRZString NewCityName() = 0;
     virtual ITerrainHeightImage* NewCityHeightImage() = 0;
     virtual cIGZPersistDBSegment* NewCityObliteratedTerrainSegment() = 0;
+    // Port (phase 14, the 512x512 Cities mod): the saves of the four large tiles a 512x512 tile was combined from, in the order
+    // north-west, north-east, south-west, south-east (open segments, borrowed); empty for any other new city.
+    virtual std::vector<cIGZPersistDBSegment*> NewCityCombinedTerrainSegments() { return {}; }
     // cISC4App vslot 0x118 GetRegion() -> region vslot 0xa0: the region's base terrain height (the terrain multiplies it by
     // kImageImportScaleFactor for a new city with no image and no name).
     virtual bool NewCityBaseAltitude(float& out) = 0;
@@ -919,6 +922,9 @@ public:
     bool ReadThunk(cIGZIStream& stream) { return Read(stream); }               // 0x10073f16c (this - 0x10)
     void SaveObliterated(cIGZPersistDBSegment* segment);             // 0x100740de0
     void LoadObliterated(cIGZPersistDBSegment* segment);             // 0x100740e12
+    // Port (phase 14): the altitudes of four saves of half this grid's size each (north-west, north-east, south-west, south-east),
+    // laid side by side; the shared edge lines come from the later part. False when a part is missing or not half the size.
+    bool LoadCombined(const std::vector<cIGZPersistDBSegment*>& parts);
     bool SaveEdgeAltitudes(int edge, cIGZPersistDBSegment* segment) const;    // 0x10073f3fc
     bool LoadEdgeAltitudes(int edge, cIGZPersistDBSegment* segment, std::vector<float>& out) const;  // 0x10073f85e
 

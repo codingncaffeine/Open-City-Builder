@@ -119,7 +119,7 @@ void cSC4NewRegionDialog::GZOnAttach() {
         edit->SetFlag(0x800);
         edit->SetSelection(0, edit->GetTextLength());
     }
-    for (std::uint32_t id : {0x1000u, 0x1001u})
+    for (std::uint32_t id : {0x1000u, 0x1001u, kNewRegionHugeTilesId})   // port: + the 512x512 tiles box (phase 14)
         if (cIGZWin* button = Window()->GetChildWindowFromIDRecursive(id)) button->SetNotificationTarget(Window());
     EnableControls();
     if (edit) edit->Release();
@@ -127,6 +127,11 @@ void cSC4NewRegionDialog::GZOnAttach() {
 
 // The two terrain buttons act as a radio pair.
 bool cSC4NewRegionDialog::GZOnButtonActivate(std::uint32_t id) {
+    if (id == kNewRegionHugeTilesId) {   // port (phase 14): a check box of its own (the button checks itself on a click, as a radio)
+        hugeTiles_ = !hugeTiles_;
+        if (gz::cIGZWinBtn* box = GetBtnControl(id)) box->SetChecked(hugeTiles_);
+        return true;
+    }
     if (id != 0x1000 && id != 0x1001) return cSC4DialogWinProcBase::GZOnButtonActivate(id);
     if (gz::cIGZWinBtn* flat = GetBtnControl(0x1000)) flat->SetChecked(id == 0x1000);
     if (gz::cIGZWinBtn* mountains = GetBtnControl(0x1001)) mountains->SetChecked(id == 0x1001);
@@ -144,7 +149,7 @@ void cSC4NewRegionDialog::GZOnOK() {
     }
     gz::cIGZWinBtn* mountains = GetBtnControl(0x1001);
     const std::uint32_t terrain = mountains && mountains->IsChecked() ? 1u : 0u;
-    const int index = nation_ ? nation_->AddNewRegion(name, terrain) : -1;
+    const int index = nation_ ? nation_->AddNewRegion(name, terrain, hugeTiles_) : -1;
     EndDialog(static_cast<std::uint32_t>(index));
 }
 

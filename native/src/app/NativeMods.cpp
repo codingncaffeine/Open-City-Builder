@@ -30,6 +30,7 @@
 #include "sc4/AppResources.h"
 #include "sc4/DialogWinProcs.h"
 #include "sc4/ServiceLocator.h"
+#include "sc4/WinRegionScreen.h"
 
 namespace native {
 
@@ -357,8 +358,61 @@ std::string ScriptLine(std::uint32_t group, std::uint32_t script, std::uint32_t 
     return line.substr(0, line.find_last_not_of("\r") + 1);
 }
 
+// The region signposts with the 512x512 Cities mod on (phase 14): the root one button row taller and, under the sign, the Play
+// Options dialog's Credits button line as the Combine / Split button (sc4::kSignpostHugeTileButtonId), hidden; the region screen
+// shows it with its caption when the selected tile can be combined or split. With the mod off the signposts stay as shipped.
+constexpr std::uint32_t kSignpostEmptyScript = 0x0a8cd184, kSignpostCityScript = 0xca539340;
+constexpr int kHugeTileRow = 30;
+bool PatchSignpostScript(std::uint32_t group, std::string& text) {
+    std::vector<std::string> lines = Lines(text);
+    const int root = FindLine(lines, "<LEGACY ");
+    const int close = [&] {
+        for (int i = static_cast<int>(lines.size()) - 1; i >= 0; --i)
+            if (lines[std::size_t(i)].find("</CHILDREN>") != std::string::npos) return i;
+        return -1;
+    }();
+    std::string button = ScriptLine(group, kOptionsScript, 0x0a57da65);   // Credits
+    int l = 0, t = 0, r = 0, b = 0;
+    if (root < 0 || close < 0 || button.empty() || FindLine(lines, Hex(sc4::kSignpostHugeTileButtonId)) >= 0) return false;
+    const std::string& rootLine = lines[std::size_t(root)];
+    const auto areaAt = rootLine.find(" area=(");
+    if (areaAt == std::string::npos || std::sscanf(rootLine.c_str() + areaAt, " area=(%d,%d,%d,%d)", &l, &t, &r, &b) != 4) return false;
+    lines[std::size_t(root)] = SetKey(rootLine, "area", Area(l, t, r, b + kHugeTileRow));
+    const int width = r - l, height = b - t;
+    button = SetKey(button, "id", Hex(sc4::kSignpostHugeTileButtonId));
+    button = SetKey(button, "caption", "\"Combine\"");
+    button = DropKey(button, "captionres");
+    button = SetKey(button, "area", Area(12, height + 2, width - 12, height + kHugeTileRow - 2));
+    button = SetKey(button, "winflag_visible", "no");
+    lines.insert(lines.begin() + close, button);
+    text = Join(lines);
+    return true;
+}
+
+// The new-region dialog with the 512x512 Cities mod on (phase 14): the Water button's line again under the terrain buttons, as
+// the "512x512 tiles" check box (sc4::kNewRegionHugeTilesId, unchecked) with the Play Options check boxes' picture.
+constexpr std::uint32_t kNewRegionScript = 0x8a5ab1cb;
+bool PatchNewRegionScript(std::string& text) {
+    std::vector<std::string> lines = Lines(text);
+    const int water = FindLine(lines, "id=0x00001001");
+    if (water < 0 || FindLine(lines, "id=0x00001002") >= 0) return false;
+    std::string box = lines[std::size_t(water)];
+    box = SetKey(box, "id", "0x00001002");
+    box = SetKey(box, "caption", "\"" + Spaced("512x512 tiles") + "\"");
+    box = DropKey(box, "captionres");
+    box = SetKey(box, "area", Area(14, 78, 239, 96));
+    box = SetKey(box, "toggle", "off");
+    box = SetKey(box, "image", "{1abe787d,14416245}");   // the Play Options dialog's check box picture
+    lines.insert(lines.begin() + water + 1, box);
+    text = Join(lines);
+    return true;
+}
+
 bool ScriptSource(std::uint32_t type, std::uint32_t group, std::uint32_t instance, bool found, std::string& text) {
     if (type != 0) return false;
+    if (instance == kNewRegionScript && found && BuiltinModOn("hugecities")) return PatchNewRegionScript(text);
+    if ((instance == kSignpostEmptyScript || instance == kSignpostCityScript) && found && BuiltinModOn("hugecities"))
+        return PatchSignpostScript(group, text);
     if (instance == kOptionsScript && found) return PatchOptionsScript(text);
     if (instance == kModsScript && !found) {
         std::vector<std::uint8_t> bytes;

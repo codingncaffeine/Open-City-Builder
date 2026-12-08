@@ -253,6 +253,10 @@ public:
     const char* NewCityHeightFieldPath() const { return reinterpret_cast<const char*>(newCitySpecification_); }
     cIGZBuffer* NewCityHeightImage() const { return newCityHeightImage_; }
     void SetNewCityHeightImage(cIGZBuffer* image);
+    // Port (phase 14): the four large tiles' saves a combined 512x512 tile's first city takes its terrain from (open segments,
+    // owned by the caller, set around RequestNewCity); empty otherwise.
+    const std::vector<cIGZPersistDBSegment*>& NewCityCombinedParts() const { return newCityCombinedParts_; }
+    void SetNewCityCombinedParts(std::vector<cIGZPersistDBSegment*> parts) { newCityCombinedParts_ = std::move(parts); }
     void GetAppDirectory(cIGZString& out) override { out.AssignFromCString(appDirectory_.ToChar()); }               // @ 0x10001236e
     void GetCDAppDirectory(cIGZString& out) override { out.AssignFromCString(cdAppDirectory_.ToChar()); }          // @ 0x1000123d6
     void GetDataDirectory(cIGZString& out, int language) override;       // @ 0x10001243e
@@ -491,6 +495,7 @@ private:
     // read through ObliterationSegment())
     cIGZPersistDBSegment* obliterationSegment_ = nullptr;
     cIGZBuffer* newCityHeightImage_ = nullptr;
+    std::vector<cIGZPersistDBSegment*> newCityCombinedParts_;   // port (phase 14): see NewCityCombinedParts
     static bool sMacQuitDialogIsShowing_;
     std::map<std::string, ServiceFactory> serviceFactories_;
     std::uint32_t requestedGraphicsDriver_ = 0;          // +0x7b8 (set by the -d switch)
