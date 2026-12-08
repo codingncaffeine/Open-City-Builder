@@ -1,3 +1,4 @@
+#include "sc4/CellKey.h"
 #include "sc4/WinMapView.h"
 #include "platform/Unwired.h"
 
@@ -686,7 +687,8 @@ void cSC4WinMapView::DrawTrafficRoutes(cIGZBuffer* buffer) {
                 for (int i = 0; i < count; ++i) {
                     if (!(0.0f < g_host->TrafficCapacity(travelTypes[i], x, z))) continue;
                     const int base = total != 0 ? total : ((steps + 0x17f) >> 8) & 0xffff;   // a floor the first type adds once
-                    const std::uint16_t* m = g_host->TrafficEdgeDensity(x & 0xff, z & 0xff, networkTypes_[i], rushHour);
+                    // the original masks the cell to bytes; a 512-cell city's goes whole
+                    const std::uint16_t* m = g_host->TrafficEdgeDensity(WideCells() ? x : (x & 0xff), WideCells() ? z : (z & 0xff), networkTypes_[i], rushHour);
                     if (!m) continue;
                     total = base + m[0x10];
                     for (int k = 0; k < 4; ++k) {   // what leaves each side less what enters it, x sides 0 / 2, z sides 1 / 3

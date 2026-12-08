@@ -9,6 +9,7 @@
 
 #include "app/NativeCity.h"
 #include "gz/cGZPersistResourceManager.h"
+#include "sc4/CellKey.h"
 #include "sc4/Exemplar.h"
 #include "sc4/ServiceLocator.h"
 #include "sc4/Simulator.h"
@@ -120,8 +121,10 @@ struct WeatherHost final : sc4::IWeatherHost {
         }
         const float sea = terrain->GetSeaLevel();
         static std::vector<std::uint8_t> taken;
-        taken.assign(256 * 256, 0);   // (the original clears [x0..W) x [x0..D): z starts at x0 there too)
-        const auto at = [&](std::uint32_t x, std::uint32_t z) -> std::uint8_t& { return taken[(x & 0xff) * 256 + (z & 0xff)]; };
+        // the original's table is 256 x 256 indexed by the cell bytes; a 512-cell city's is 512 a side
+        const std::uint32_t side = sc4::WideCells() ? std::uint32_t(sc4::kMaxCityCells) : 256u, mask = side - 1;
+        taken.assign(std::size_t(side) * side, 0);   // (the original clears [x0..W) x [x0..D): z starts at x0 there too)
+        const auto at = [&](std::uint32_t x, std::uint32_t z) -> std::uint8_t& { return taken[(x & mask) * side + (z & mask)]; };
         const auto dry = [&](std::uint32_t x, std::uint32_t z) {
             return sea < terrain->GetAltitude(static_cast<float>(x * static_cast<std::uint32_t>(cellWidth)),
                                               static_cast<float>(z * static_cast<std::uint32_t>(cellDepth)));

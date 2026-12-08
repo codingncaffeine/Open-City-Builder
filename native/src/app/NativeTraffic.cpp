@@ -24,6 +24,7 @@
 #include "gz/SimHostRegistry.h"
 #include "gz/cGZPersistResourceManager.h"
 #include "rz/cRZMessage2Standard.h"
+#include "sc4/CellKey.h"
 #include "sc4/Budget.h"
 #include "sc4/BudgetSimulator.h"
 #include "sc4/CommonIIDs.h"
@@ -615,8 +616,9 @@ void NativeTrafficTunnelReport() {
         return;
     }
     std::printf("traffic tunnels: %zu records\n", traffic->TunnelCount());
-    for (int x = 0; x < 256; ++x)
-        for (int z = 0; z < 256; ++z) {
+    const int side = sc4::WideCells() ? sc4::kMaxCityCells : 256;
+    for (int x = 0; x < side; ++x)
+        for (int z = 0; z < side; ++z) {
             const sc4::cSC4TrafficSimulator::TunnelInfo* tunnel = traffic->TunnelAt(x, z);
             if (!tunnel) continue;
             const sc4::NetworkInfo* here = traffic->GetNetworkInfo(1, x, z);

@@ -1,6 +1,7 @@
 // cSC4WinMiniMap — see WinMiniMap.h for the object layout, the vtable groups and the quirks kept.
 //
 // Compile without FMA contraction: every float operation below follows the original's single-precision order.
+#include "sc4/CellKey.h"
 #include "sc4/WinMiniMap.h"
 
 #include <algorithm>
@@ -493,8 +494,9 @@ void cSC4WinMiniMap::InvalidateTZMap() {
 void cSC4WinMiniMap::InvalidateTZMapRect(const cRZRect& rect) {   // 0x1005c56ea
     int x0 = rect.left >> 4, x1 = rect.right >> 4;
     int y0 = rect.top >> 4, y1 = rect.bottom >> 4;
-    if (x1 > 15) x1 = 15;
-    if (y1 > 15) y1 = 15;
+    const int lastBlock = WideCells() ? 31 : 15;   // the original's 15 (256 cells); 31 in a 512-cell city
+    if (x1 > lastBlock) x1 = lastBlock;
+    if (y1 > lastBlock) y1 = lastBlock;
     // The original clamps only the far edges and indexes with the near ones as they are (0x1005c56ea); a
     // negative rectangle corner would read before dirtyBlocks_, so the port drops such blocks.
     if (x0 < 0) x0 = 0;

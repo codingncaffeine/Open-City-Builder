@@ -1,3 +1,4 @@
+#include "sc4/CellKey.h"
 #include "sc4/ViewInputControlQuery.h"
 #include "platform/Unwired.h"
 
@@ -3171,8 +3172,8 @@ void cSC4ViewInputControlQuery::DescribeCell(std::uint32_t zoneType, const float
         for (int type = 1; type < 6; ++type) capacity[type] = debug->NetworkCapacity(type, x, z);
         float volume[9] = {};
         for (int travel = 0; travel < 9; ++travel)
-            volume[travel] = static_cast<float>(debug->EdgeDensity(x & 0xff, z & 0xff, travel, false) +
-                                                debug->EdgeDensity(x & 0xff, z & 0xff, travel, true));
+            volume[travel] = static_cast<float>(debug->EdgeDensity(WideCells() ? x : (x & 0xff), WideCells() ? z : (z & 0xff), travel, false) +
+                                                debug->EdgeDensity(WideCells() ? x : (x & 0xff), WideCells() ? z : (z & 0xff), travel, true));
         // roads carry cars and trucks, rail passengers and freight. DIVERGENCE: the original never fills the monorail entry
         // (it reads a stale stack word); the port shows 0 there.
         const float networkVolume[6] = {0.0f, volume[1] + volume[4], volume[3] + volume[5], volume[6], volume[7], 0.0f};
@@ -4615,10 +4616,10 @@ void cSC4ViewInputControlQuery::WriteDetailedDebugInfo(int x, int z) {
     QueryDebugOutput("| Traffic Volume: %d   Traffic Congestion: %d\n", volume, congestion);
     for (int travelType = 0; travelType < 10; ++travelType) {
         std::uint16_t forward[16], reverse[16], total = 0, reverseTotal = 0;
-        debug->EdgeDensityRecord(x & 0xff, z & 0xff, travelType, false, forward, total);
+        debug->EdgeDensityRecord(WideCells() ? x : (x & 0xff), WideCells() ? z : (z & 0xff), travelType, false, forward, total);
         QueryDebugOutput("| Edge Density Matrix for travel type %d (total = %d):\n", travelType, total);
         if (static_cast<float>(total) > 0.0f) {
-            debug->EdgeDensityRecord(x & 0xff, z & 0xff, travelType, true, reverse, reverseTotal);
+            debug->EdgeDensityRecord(WideCells() ? x : (x & 0xff), WideCells() ? z : (z & 0xff), travelType, true, reverse, reverseTotal);
             for (int row = 0; row < 4; ++row) {
                 const std::uint16_t* a = forward + row * 4;
                 const std::uint16_t* b = reverse + row * 4;

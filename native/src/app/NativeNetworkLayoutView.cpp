@@ -17,6 +17,7 @@
 #include "gz/GZCOM.h"
 #include "gz/GZCOMDirector.h"
 #include "gz/cGZPersistResourceManager.h"
+#include "sc4/CellKey.h"
 #include "sc4/CompressedRouteReader.h"
 #include "sc4/DrawContext.h"
 #include "sc4/Exemplar.h"
@@ -225,8 +226,12 @@ void NetworkLayoutView::RebuildMap() {
     const std::uint32_t cellsX = static_cast<std::uint32_t>(city->CellCountX());
     const std::uint32_t cellsZ = static_cast<std::uint32_t>(city->CellCountZ());
     // Four sides per cell (x * 256 + z): the colour code (1 + map index) | source x << 8 | source z << 16 of the network on that side.
-    std::vector<std::uint32_t> sides(0x40000);
-    auto cellSides = [&](std::uint32_t x, std::uint32_t z) { return &sides[(x * 0x100 + z) * 4]; };
+    // Port (phase 14): a 512-cell city's table is 512 a side and its codes hold x in bits 8-19 and z from bit 20.
+    const bool wide = sc4::WideCells();
+    const std::uint32_t tableSide = wide ? std::uint32_t(sc4::kMaxCityCells) : 0x100u;
+    std::vector<std::uint32_t> sides(std::size_t(tableSide) * tableSide * 4);
+    auto cellSides = [&](std::uint32_t x, std::uint32_t z) { return &sides[(x * tableSide + z) * 4]; };
+    auto sourceCode = [wide](std::uint32_t x, std::uint32_t z) { return wide ? (x << 8) | (z << 20) : z * 0x10000 + x * 0x100; };
     for (cISC4Occupant* occupant : pieces) {
         auto* network = dynamic_cast<cSC4NetworkOccupant*>(occupant);   // QueryInterface 0xa821ef94
         if (network) network->AddRef();
@@ -235,7 +240,7 @@ void NetworkLayoutView::RebuildMap() {
         if (network->HasAnyNetworkFlag(kLayoutNetworkMask)) {
             std::uint32_t x = 0, z = 0;
             network->GetOccupiedCell(x, z);
-            if (x < 0x100 && z < 0x100) {
+            if (x < tableSide && z < tableSide) {
                 std::uint32_t* slot = cellSides(x, z);
                 std::uint32_t types = network->GetNetworkFlag() & kLayoutNetworkMask;
                 if (types == 9) {   // a road and street piece with at most one side of each is drawn as a street
@@ -248,7 +253,7 @@ void NetworkLayoutView::RebuildMap() {
                 for (std::uint32_t i = 0; i < 9; ++i) {
                     const std::uint32_t networkType = kMapIndexToNetworkType[i];
                     if ((kFlagForNetworkType[networkType] & types) == 0) continue;
-                    const std::uint32_t code = i + 1 + z * 0x10000 + x * 0x100;
+                    const std::uint32_t code = i + 1 + sourceCode(x, z);
                     const std::uint32_t edges = network->GetEdgeTypesFlag(static_cast<std::uint8_t>(networkType));
                     if (edges == 0) {
                         if (network->HasNetworkFlag(kNetworkFlagNoLayout)) continue;
@@ -348,7 +353,8 @@ void NetworkLayoutView::RebuildMap() {
                 const std::uint32_t code = slot[side];
                 if ((code & 0xff) == 0) continue;
                 cISC4Occupant* found = nullptr;
-                if (!occupants->GetFirstOccupantByStandardCityCell(found, int((code >> 8) & 0xff), int(code >> 16), filter) || !found) continue;
+                const int sourceX = wide ? int((code >> 8) & 0xfff) : int((code >> 8) & 0xff), sourceZ = wide ? int(code >> 20) : int(code >> 16);
+                if (!occupants->GetFirstOccupantByStandardCityCell(found, sourceX, sourceZ, filter) || !found) continue;
                 auto* piece = dynamic_cast<cSC4NetworkOccupant*>(found);
                 if (piece) {
                     for (int k = 0; k < 3; ++k) {

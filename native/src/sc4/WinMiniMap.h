@@ -304,7 +304,7 @@ public:
     bool OccupantMessagesHooked() const { return occupantMessagesHooked_; }
     bool MarkerBlink() const { return markerBlink_; }
     float TickAccumulator() const { return tickAccumulator_; }
-    unsigned DirtyBlock(int block) const { return dirtyBlocks_[block & 15]; }
+    unsigned DirtyBlock(int block) const { return dirtyBlocks_[block & 31]; }
     std::uint32_t ZoneColor(int index) const { return zoneColors_[static_cast<std::size_t>(index)]; }
     std::uint32_t TerrainRampEntry(int index) const { return terrainRamp_[index & 0xff]; }
     std::uint32_t WaterRampEntry(int index) const { return waterRamp_[index & 0xff]; }
@@ -336,7 +336,7 @@ private:
     int zoomShift_ = 0;                        // +0x18c
     std::vector<std::uint32_t> zoneColors_;    // +0x190 (16)
     cTZMap map_;                               // +0x1a8
-    std::uint32_t dirtyBlocks_[16] = {};       // +0x1b8
+    std::uint32_t dirtyBlocks_[32] = {};       // +0x1b8: 16 rows of 16-cell blocks in the original; port: 32 for 512-cell cities
     std::uint32_t terrainRamp_[256] = {};      // +0x1f8
     std::uint32_t waterRamp_[256] = {};        // +0x5f8
     std::vector<std::uint32_t> cellFlags_;     // +0x9f8

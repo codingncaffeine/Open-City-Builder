@@ -5,6 +5,7 @@
 // address simply gets the same pass-through.
 #include <map>
 #include "platform/Unwired.h"
+#include "sc4/CellKey.h"
 #include "sc4/BuildingDevelopmentSimulator.h"
 #include "app/NativeCityView.h"
 #include <memory>
@@ -301,7 +302,8 @@ public:
         cSC4City* city = HostCity();
         auto* traffic = city ? dynamic_cast<cSC4TrafficSimulator*>(city->GetComponent(CityComponent::TrafficSimulator)) : nullptr;
         if (!traffic) return false;
-        const struct TrafficEdgeDensity& density = traffic->GetTrafficEdgeDensity(x & 0xff, z & 0xff, 1, false);
+        // the original masks the cell to bytes; a 512-cell city's goes whole
+        const struct TrafficEdgeDensity& density = traffic->GetTrafficEdgeDensity(sc4::WideCells() ? x : (x & 0xff), sc4::WideCells() ? z : (z & 0xff), 1, false);
         for (int i = 0; i < 16; ++i) out[i] = density.last[std::size_t(i)];
         return true;
     }

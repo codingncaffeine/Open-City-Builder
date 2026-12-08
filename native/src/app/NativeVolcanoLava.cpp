@@ -25,6 +25,7 @@
 #include "app/NativeModelMaker.h"
 #include "gz/cGZPersistResourceManager.h"
 #include "gz/cIGZMessage2.h"
+#include "sc4/CellKey.h"
 #include "sc4/DrawContext.h"
 #include "sc4/OverlayManager.h"
 #include "sc4/PackedRenderState.h"
@@ -332,8 +333,9 @@ private:
             if (Debug() && ticks_ % 150 == 0) {
                 int cityFlammable = 0, rectFlammable = 0;   // the flammability grid itself: the whole city, and the lava's rect
                 if (sc4::cSC4FlammabilitySimulator* flammability = Flammability()) {
-                    for (int z = 0; z < 256; ++z)
-                        for (int x = 0; x < 256; ++x)
+                    const int side = sc4::WideCells() ? sc4::kMaxCityCells : 256;
+                    for (int z = 0; z < side; ++z)
+                        for (int x = 0; x < side; ++x)
                             if (flammability->IsCellFlammable(x, z)) {
                                 ++cityFlammable;
                                 if (x >= lava_.Bounds().left && x <= lava_.Bounds().right && z >= lava_.Bounds().top && z <= lava_.Bounds().bottom)

@@ -765,7 +765,8 @@ void NativeCellConnectionReport(int x0, int z0, int x1, int z1) {
     }
     for (int z = z0; z <= z1; ++z)
         for (int x = x0; x <= x1; ++x) {
-            if (x < 0 || z < 0 || x > 255 || z > 255) continue;
+            const int last = sc4::WideCells() ? sc4::kMaxCityCells - 1 : 255;   // the connection table's side
+            if (x < 0 || z < 0 || x > last || z > last) continue;
             const auto& cell = simulator->CellConnections(x, z);
             const std::uint32_t id = simulator->SwitchIdAt(x, z);
             bool any = id != 0 || cell.wormhole != 0;
