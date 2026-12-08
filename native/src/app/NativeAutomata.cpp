@@ -51,7 +51,24 @@ constexpr std::uint32_t kGZIID_cIS3DResModel = 0x9ad0e7e3;
 sc4::cSC43DRender* g_render = nullptr;
 // The current city: SL::spCity, as the original asks (a pointer kept from an earlier city outlives it).
 sc4::cSC4City* CurrentCity() { return dynamic_cast<sc4::cSC4City*>(SL::spCity); }
-std::vector<sc4::cSC4Automaton*> g_automata;   // the started automata (one reference each)
+// The automata a save restored into the city's four automata managers, minus the ones flagged 0x8000: read from the
+// managers each time, without a reference (the managers own them; a held reference outlived the city).
+std::vector<sc4::cSC4Automaton*> RestoredAutomata(sc4::cSC4City* city, int* skipped = nullptr) {
+    std::vector<sc4::cSC4Automaton*> out;
+    if (!city) return out;
+    for (sc4::CityComponent component : {sc4::CityComponent::VehicleManager, sc4::CityComponent::PedestrianManager, sc4::CityComponent::AircraftManager,
+                                         sc4::CityComponent::WatercraftManager}) {
+        for (void* raw : LoadedAutomataOf(city->GetComponent(component))) {
+            auto* automaton = static_cast<sc4::cSC4Automaton*>(raw);
+            if (automaton->CheckAutomataFlag(0x8000)) {
+                if (skipped) ++*skipped;
+                continue;
+            }
+            out.push_back(automaton);
+        }
+    }
+    return out;
+}
 std::chrono::steady_clock::time_point g_lastTick = std::chrono::steady_clock::now();
 int g_zoom = 5, g_rotation = 0;
 std::vector<s3d::cIS3DModelInstance*> g_pending;   // models made before the renderer existed
@@ -392,18 +409,9 @@ void PostCityInitToAutomataManagers(sc4::cSC4City* city) {
     if (!city) return;
     if (const char* zoom = std::getenv("SC4_ZOOM")) g_zoom = std::atoi(zoom);
     g_lastTick = std::chrono::steady_clock::now();
-    int started = 0, skipped = 0;
-    for (sc4::CityComponent component : {sc4::CityComponent::VehicleManager, sc4::CityComponent::PedestrianManager, sc4::CityComponent::AircraftManager,
-                                         sc4::CityComponent::WatercraftManager}) {
-        for (void* raw : LoadedAutomataOf(city->GetComponent(component))) {
-            auto* automaton = static_cast<sc4::cSC4Automaton*>(raw);
-            if (automaton->CheckAutomataFlag(0x8000)) { ++skipped; continue; }
-            automaton->AddRef();
-            g_automata.push_back(automaton);
-            ++started;
-        }
-    }
-    std::fprintf(stderr, "automata: %d started, %d skipped\n", started, skipped);
+    int skipped = 0;
+    const std::size_t started = RestoredAutomata(city, &skipped).size();
+    std::fprintf(stderr, "automata: %zu started, %d skipped\n", started, skipped);
     // The managers keep their view rectangle from the camera's messages; none has come since they subscribed, so the camera
     // announces its zoom and rotation now (their HandleViewChanged reads the current view; without it every automaton counts as
     // offscreen). The camera's own message carries the previous and current zoom / rotation every other listener reads.
@@ -423,29 +431,33 @@ void AnnounceCameraScroll(bool begin) {
 }
 
 void TickAutomata() {
-    if (g_automata.empty()) return;
+    sc4::cSC4City* city = CurrentCity();
+    if (!city) return;
     const auto now = std::chrono::steady_clock::now();
     float ms = std::chrono::duration<float, std::milli>(now - g_lastTick).count();
     g_lastTick = now;
     if (ms > 100.0f) ms = 100.0f;
     (void)ms;   // the automata managers tick their automata (cSC4AutomataManager::DoAnimationTick through the animation ticks)
     static int ticks = 0;
-    if (std::getenv("SC4_AUTOMATADEBUG") && ticks++ % 60 == 0 && !g_automata.empty()) {
+    static const bool debug = std::getenv("SC4_AUTOMATADEBUG") != nullptr;
+    if (!debug || ticks++ % 60 != 0) return;
+    const std::vector<sc4::cSC4Automaton*> automata = RestoredAutomata(city);
+    if (!automata.empty()) {
         int alive = 0, moved = 0, inRenderer = 0;
         sc4::cSC4Automaton* sample = nullptr;
-        for (sc4::cSC4Automaton* a : g_automata) {
+        for (sc4::cSC4Automaton* a : automata) {
             if (a->IsFlagSet(sc4::kAutomatonOccupantInRenderer)) ++inRenderer;
             if (!a->Models().empty() && a->GetOpacity() > 0.0f) {
                 ++alive;
                 if (a->GetActualSpeed() > 0.0f) ++moved;
-                if (!sample || a == g_automata.front()) sample = a;
+                if (!sample || a == automata.front()) sample = a;
             }
         }
         std::fprintf(stderr, "automata: tick %d visible %d moving %d in renderer %d of %zu restored\n", ticks, alive, moved, inRenderer,
-                     g_automata.size());
+                     automata.size());
         if (ticks == 1) {
             std::map<std::uint32_t, std::pair<int, int>> byType;   // type -> (in renderer, total)
-            for (sc4::cSC4Automaton* a : g_automata) {
+            for (sc4::cSC4Automaton* a : automata) {
                 auto& entry = byType[a->GetType()];
                 ++entry.second;
                 if (a->IsFlagSet(sc4::kAutomatonOccupantInRenderer)) ++entry.first;
@@ -463,12 +475,12 @@ void TickAutomata() {
                          traffic ? static_cast<void*>(traffic->GetNetworkOccupant()) : nullptr, traffic ? traffic->GetPathKey() : 0u,
                          sample->GetState() ? sample->GetState()->stateId : 0u);
         }
-        for (std::size_t i = 0; i < g_automata.size() && i < 0; ++i) {
+        for (std::size_t i = 0; i < automata.size() && i < 0; ++i) {
             float p[3] = {};
-            g_automata[i]->GetPosition(p);
+            automata[i]->GetPosition(p);
             std::fprintf(stderr, "automata: tick %d #%zu type %08x pos %.1f %.1f %.1f speed %.2f models %zu opacity %.2f state %u\n", ticks, i,
-                         g_automata[i]->GetType(), p[0], p[1], p[2], g_automata[i]->GetActualSpeed(), g_automata[i]->Models().size(),
-                         g_automata[i]->GetOpacity(), g_automata[i]->GetState() ? g_automata[i]->GetState()->stateId : 0u);
+                         automata[i]->GetType(), p[0], p[1], p[2], automata[i]->GetActualSpeed(), automata[i]->Models().size(),
+                         automata[i]->GetOpacity(), automata[i]->GetState() ? automata[i]->GetState()->stateId : 0u);
         }
     }
 }
