@@ -10,3 +10,5 @@ void SetupPackedFileSegment(const cRZString& path, bool multiFile, bool onlyData
 // Native (phase 11): registers the built-in mods' packed file, called by cSC4App::SetupResources after the shipped data and
 // before the plugin folders. Header only, so SetupResources links without the code that sets it.
 inline void (*g_builtinModsHook)() = nullptr;
+// Native (phase 11): called at the end of cSC4App::SetupResources, every segment registered (the exemplar patch scan).
+inline void (*g_resourcesReadyHook)() = nullptr;

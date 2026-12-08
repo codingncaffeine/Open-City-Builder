@@ -692,6 +692,14 @@ bool cSCResExemplarFactoryBase::SerialRead(cIGZPersistResource& resource, cIGZPe
             property->Release();
         }
     }
+    // native: the exemplar patches that target this exemplar add their properties over the record's own
+    if (ok && g_exemplarPatchHook && ResourceType() == kResourceTypeExemplar) {
+        struct Target { cSCResExemplarFactoryBase* factory; cIGZPersistResource* resource; } target{this, &resource};
+        g_exemplarPatchHook(resource.GetKey(), [](cISCProperty* property, void* context) {
+            auto* t = static_cast<Target*>(context);
+            t->factory->AddLocalProperty(*t->resource, property);
+        }, &target);
+    }
     if (ok) Finish(resource);
     return ok;
 }

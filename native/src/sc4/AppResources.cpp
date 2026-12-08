@@ -148,6 +148,7 @@ bool cSC4App::SetupResources() {
         {0x496678fe, 0x296678f7}, {0xea5118b5, 0xea5118b0}, {0x42e411c2, 0xa2e3d533},
     };
     for (const auto& pair : kObjectFactories) manager->RegisterObjectFactory(pair[0], pair[1], nullptr);
+    if (g_resourcesReadyHook) g_resourcesReadyHook();   // native: every segment is registered (exemplar patches)
     return manager->GetSegmentCount() > 2;
 }
 

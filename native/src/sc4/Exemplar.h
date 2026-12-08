@@ -47,6 +47,12 @@ constexpr std::uint32_t kExemplarChangedMessage = 0xc53d10aa;
 constexpr std::uint32_t kCohortChangedMessage = 0x853d11f1;
 constexpr std::uint32_t kPropertyParentCohort = 0x6a871b82;   // "ParentCohort" key property (unused here)
 
+// Native (phase 11, exemplar patches): called as an exemplar finishes loading, with its key; the hook hands each property
+// a patch adds to `add`, which puts it into the exemplar (replacing one with the same id). Header only, so the factory
+// links without the code that sets it (app/NativeExemplarPatches.cpp).
+inline void (*g_exemplarPatchHook)(const cGZPersistResourceKey& key, void (*add)(cISCProperty* property, void* context),
+                                   void* context) = nullptr;
+
 // Change notifications go through this sink (SendMessageA(type, key, object) in the original).
 using ExemplarNotifyFn = void (*)(std::uint32_t message, const cGZPersistResourceKey& key, cIGZSerializable* object);
 void SetExemplarNotifier(ExemplarNotifyFn fn);
