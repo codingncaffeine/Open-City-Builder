@@ -1330,19 +1330,27 @@ bool cSC4NeighborsSimulator::ProposeDeals(DealList& out, bool fromUI) {
             // The sale side first, then the purchase side (the original's order).
             for (int side = 1; side >= 0; --side) {
                 const std::uint32_t dealType = side ? entry.odd : entry.even;
-                if (!FindConnectionSuitableForDeal(dealType, city)) continue;
+                // SC4_NEIGHBORDEBUG: why a deal is not proposed (the city's position, the deal type and the first failing test)
+                static const bool debug = std::getenv("SC4_NEIGHBORDEBUG") != nullptr;
+                int atX = 0, atZ = 0;
+                if (debug) h->CityPosition(city, atX, atZ);
+                const auto why = [&](const char* reason, double a = 0, double b = 0) {
+                    if (debug) std::fprintf(stderr, "neighbors: propose %08x to city at %d,%d: %s %.1f %.1f\n", dealType, atX, atZ, reason, a, b);
+                };
+                if (!FindConnectionSuitableForDeal(dealType, city)) { why("no suitable connection"); continue; }
                 DealList existing;
                 FindDeals(dealType, city, existing);
-                if (!existing.empty()) continue;
+                if (!existing.empty()) { why("a deal exists"); continue; }
                 const double budget = h->CityGetBudget(side ? city : current);
                 const double maxAmount = GetDealMaxAmount(dealType, city);
                 const double threshold = static_cast<double>(entry.threshold);
                 const double amount = maxAmount <= threshold ? maxAmount : threshold;
-                if (threshold > amount) continue;
+                if (threshold > amount) { why("amount below the threshold (max, threshold)", maxAmount, threshold); continue; }
                 const double cost = GetDealCost(dealType, amount, city);
-                if (!(cost < budget)) continue;
-                if (!(static_cast<double>(minBudget) < budget)) continue;
-                if (!(cost * static_cast<double>(budgetCostFactor) < budget)) continue;
+                if (!(cost < budget)) { why("cost over the budget", cost, budget); continue; }
+                if (!(static_cast<double>(minBudget) < budget)) { why("budget under the minimum", budget, minBudget); continue; }
+                if (!(cost * static_cast<double>(budgetCostFactor) < budget)) { why("cost x factor over the budget", cost, budget); continue; }
+                why("proposed (amount, cost)", amount, cost);
                 create_deal_proposition(dealType, 0, city, out, fromUI);
             }
         }

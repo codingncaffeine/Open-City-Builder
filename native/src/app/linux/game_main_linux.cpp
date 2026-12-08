@@ -2028,6 +2028,8 @@ int RunScenario(const std::string& path) {
             int x1 = 0, z1 = 0, x2 = 0, z2 = 0;
             words >> x1 >> z1 >> x2 >> z2;
             native::NativeLayPowerLine(x1, z1, x2, z2);
+        } else if (command == "powerplants") {   // powerplants: each plant's rated output, wear, condition, efficiency and output now
+            native::NativePowerPlantReport();
         } else if (command == "poles") {   // poles X0 Z0 X1 Z1: the poles and wires of a cell rectangle and the power grid there
             int x0 = 0, z0 = 0, x1 = 0, z1 = 0;
             words >> x0 >> z0 >> x1 >> z1;

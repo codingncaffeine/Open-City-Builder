@@ -503,3 +503,30 @@ void NativePowerCityClosed() { g_power.CityClosed(); }
 void NativePowerCityOpened() { g_power.EnsureSupplyGrid(); }
 
 }  // namespace native
+
+namespace native {
+// Kit verb `powerplants`: every plant of the power simulator with its rated output, wear, condition, efficiency (condition x the
+// funding curve) and what it produces now, then the last finished pass's totals (read only).
+void NativePowerPlantReport() {
+    sc4::cSC4PowerSimulator* simulator = NativePowerSimulator();
+    if (!simulator) {
+        std::printf("powerplants: no power simulator\n");
+        return;
+    }
+    for (sc4::PowerPlantEntry& entry : simulator->Plants()) {
+        if (!entry.occupant) continue;
+        std::uint32_t rated = 0;
+        float wear = 0.0f;
+        cSCPropertyHelp::GetPropertyValue(entry.occupant->AsPropertyHolder(), sc4::kPowerPlantMaxProduced, rated);
+        cSCPropertyHelp::GetPropertyValue(entry.occupant->AsPropertyHolder(), sc4::kPowerPlantWear, wear);
+        const sc4::PowerPlantBudgetEntry budget = NativePowerHost() ? NativePowerHost()->GetPlantBudgetEntry(entry.occupant) : sc4::PowerPlantBudgetEntry{};
+        std::printf("powerplants: plant %p state %d rated %u wear %.3f condition %.3f efficiency %.3f produces %u budget tracked %d funding %.3f "
+                    "local %d cost %lld\n",
+                    static_cast<void*>(entry.occupant), entry.state, rated, wear, simulator->GetCurrentPlantConditionPercent(entry.occupant),
+                    simulator->GetCurrentPlantEfficiencyPercent(entry.occupant), simulator->GetCurrentPowerProduced(entry.occupant),
+                    int(budget.tracked), budget.funding, int(budget.hasExplicitFunding), static_cast<long long>(budget.monthlyCost));
+    }
+    std::printf("powerplants: last pass produced %d consumed %d demand %d; this pass produced %d\n", simulator->last.produced,
+                simulator->last.consumed, simulator->last.demand, simulator->pass.produced);
+}
+}  // namespace native
