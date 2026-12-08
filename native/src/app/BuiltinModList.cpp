@@ -1,0 +1,303 @@
+#include "app/BuiltinModList.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <sstream>
+
+namespace native::mods {
+
+namespace {
+
+constexpr std::uint32_t kJobPairs = 0x27812841;        // building: jobs by wealth (purpose, count pairs)
+constexpr std::uint32_t kCapacities = 0x27812834;      // building: capacity pairs (purpose, count)
+constexpr std::uint32_t kPowerConsumed = 0x27812854;
+constexpr std::uint32_t kWaterConsumed = 0xc8ed2d84;
+constexpr std::uint32_t kAssessedValue = 0xe91a0b5f;   // the building value property taxes are figured from
+constexpr std::uint32_t kPollutionAtCenter = 0x27812851;   // air, water, garbage, radiation
+constexpr std::uint32_t kIndustryGroup = 0xa7bddf17;
+constexpr std::uint32_t kCivicGroup = 0x8a3858d8;
+constexpr std::uint32_t kPlacementGroup = 0x084344e0;  // the networks' placement tuning exemplars
+constexpr std::uint32_t kBridgeGroup = 0xa82ca30f;
+constexpr std::uint32_t kBridgeClearance = 0x482cb441;   // deck height over water
+
+Rule Set(std::uint32_t group, std::uint32_t instance, std::uint32_t property, std::uint16_t type, bool list, std::vector<double> values) {
+    Rule r;
+    r.select.group = group;
+    r.select.instances = {instance};
+    r.property = property;
+    r.valueType = type;
+    r.list = list;
+    r.values = std::move(values);
+    return r;
+}
+
+Rule Fixed(Rule r) {
+    r.followsAmount = false;
+    return r;
+}
+
+Rule Scale(std::uint32_t type, std::uint32_t group, std::uint32_t having, std::uint32_t property, double factor, int first = 0,
+           int stride = 1, int count = -1) {
+    Rule r;
+    r.op = Rule::Scale;
+    r.select.type = type;
+    r.select.group = group;
+    r.select.having = having;
+    r.property = property;
+    r.factor = factor;
+    r.first = first;
+    r.stride = stride;
+    r.count = count;
+    r.onlyIfPresent = true;
+    return r;
+}
+
+std::vector<Rule> OperaHouse() {
+    return {Set(kCivicGroup, 0x032b0000, 0x2a499f85, kUint32, false, {303174145}),
+            Set(kCivicGroup, 0x032b0000, 0x8922041b, kUint32, false, {25000}),
+            Set(kCivicGroup, 0x032b0000, 0xea54d283, kUint32, true, {152604492}),
+            Set(kCivicGroup, 0x032b0000, 0xea54d284, kUint32, true, {0}),
+            Set(kCivicGroup, 0x032b0000, 0xea54d285, kUint32, true, {3931526326}),
+            Set(kCivicGroup, 0x032b0000, 0xea54d286, kSint64, true, {6875})};
+}
+
+std::vector<Rule> LessAbandonment() {
+    // the desirability a building's wealth level needs: $$ 50 -> 90, $$$ 50 -> 120 (Bones1's values at full strength)
+    std::vector<Rule> rules;
+    for (std::uint32_t instance : {0x1020u, 0x3120u, 0x3320u, 0x4400u})
+        rules.push_back(Set(0x67cd5fa1, instance, 0x87cd6355, kSint32, false, {90}));
+    for (std::uint32_t instance : {0x1030u, 0x3130u, 0x3330u})
+        rules.push_back(Set(0x67cd5fa1, instance, 0x87cd6355, kSint32, false, {120}));
+    return rules;
+}
+
+std::vector<Rule> PrivateSchools() {
+    std::vector<Rule> rules;
+    for (std::uint32_t instance : {0x03180000u, 0x03790000u, 0x037a0000u}) {
+        rules.push_back(Set(kCivicGroup, instance, 0x8922041b, kUint32, false, {10000}));   // capacity
+        rules.push_back(Set(kCivicGroup, instance, 0x4aa60ebc, kUint32, false, {10000}));   // capacity at full funding
+        rules.push_back(Fixed(Set(kCivicGroup, instance, 0x691b42b3, kFloat, false, {896})));   // reach in meters
+    }
+    return rules;
+}
+
+std::vector<Rule> IndustryJobs() {
+    return {Scale(kExemplarType, kIndustryGroup, kCapacities, kCapacities, 2.0, 1, 2),   // the counts of the (purpose, count) pairs
+            // the cohorts' own capacities too (the Jobs Doubler's files double only 00004100's; the others are overridden by
+            // every building that uses them, but a plugin building that inherits one gets the scaled count)
+            Scale(kCohortType, kIndustryGroup, kCapacities, kCapacities, 2.0, 1, 2),
+            Scale(kCohortType, kIndustryGroup, 0, kPowerConsumed, 2.0),
+            Scale(kCohortType, kIndustryGroup, 0, kWaterConsumed, 2.0),
+            Scale(kCohortType, kIndustryGroup, 0, kAssessedValue, 2.0)};
+}
+
+std::vector<Rule> IndustryPollution() {
+    // air and water, of the buildings' cohorts and of the buildings and farm fields that carry their own. Every record is
+    // scaled alike; the Jobs Doubler's files differ in three places: two cohorts' water figures set by hand
+    // (80000029 16, 80000050 12) and the first farm field (00024100) left out.
+    return {Scale(kCohortType, kIndustryGroup, 0, kPollutionAtCenter, 2.0, 0, 1, 2),
+            Scale(kExemplarType, kIndustryGroup, 0, kPollutionAtCenter, 2.0, 0, 1, 2)};
+}
+
+std::vector<Rule> GentlerSlopes() {
+    // per network: the slopes the BRF Tunnel and Slope Mod settles on (0 = the property is left as shipped)
+    struct Network { std::uint32_t instance; float p07b36c71, p879d12e7, pc804dd87, pc804dd88, pc804dd9a; };
+    const Network networks[] = {
+        {0x0781214f, 40, 15, 12, 15, 1},   // Road
+        {0x0814e612, 40, 2, 12, 2, 1},     // Rail
+        {0x0be08c87, 40, 6, 16, 6, 1},     // Ground Highway
+        {0x2b730a17, 0, 10, 12, 10, 1},    // Avenue
+        {0x492a03a3, 0, 20, 12, 20, 1},    // Street
+        {0x8bda0c2b, 40, 15, 12, 15, 1},   // One Way Road
+        {0xa8433f6b, 40, 6, 16, 6, 1},     // Highway
+        {0xcb79e089, 40, 5, 14, 5, 1},     // Elevated Rail
+        {0xebe08882, 40, 5, 13, 5, 1},     // Monorail
+    };
+    std::vector<Rule> rules;
+    for (const Network& n : networks) {
+        if (n.p07b36c71 != 0) rules.push_back(Set(kPlacementGroup, n.instance, 0x07b36c71, kFloat, false, {n.p07b36c71}));
+        rules.push_back(Set(kPlacementGroup, n.instance, 0x879d12e7, kFloat, false, {n.p879d12e7}));
+        rules.push_back(Set(kPlacementGroup, n.instance, 0xc804dd87, kFloat, false, {n.pc804dd87}));   // the steepest slope
+        rules.push_back(Set(kPlacementGroup, n.instance, 0xc804dd88, kFloat, false, {n.pc804dd88}));
+        rules.push_back(Set(kPlacementGroup, n.instance, 0xc804dd9a, kFloat, false, {n.pc804dd9a}));
+    }
+    return rules;
+}
+
+std::vector<Rule> LowerBridges() {
+    std::vector<Rule> rules;
+    for (std::uint32_t instance : {0x00000001u, 0x00000003u, 0x00000004u, 0x00000005u, 0x00000006u, 0x00000007u, 0x00000008u,
+                                   0x00000009u, 0x0000000au, 0x02000002u, 0x02000003u, 0x02000004u, 0x02000005u, 0x02000006u,
+                                   0x02000007u, 0x02000008u, 0x02000009u, 0x0200000au, 0x0200000bu, 0x03000002u, 0x03000003u,
+                                   0x03000004u, 0x03000005u, 0x04000001u, 0x04000002u, 0x04000003u, 0x04000004u, 0x04000005u,
+                                   0x04000006u, 0x04000007u, 0x04000008u, 0x0a000002u, 0x0a000003u, 0x0a000004u, 0x0a000005u,
+                                   0x0a000006u, 0x0a000007u, 0x0a000008u, 0x0a000009u, 0x0a00000au, 0x0a00000bu})
+        rules.push_back(Set(kBridgeGroup, instance, kBridgeClearance, kFloat, false, {0}));
+    // the large suspension bridges: wire and hanger textures that suit a low deck, from half the height down
+    for (std::uint32_t instance : {0x02000003u, 0x0a000003u, 0x04000002u}) {
+        Rule wire = Fixed(Set(kBridgeGroup, instance, 0x482cb45c, kUint32, false, {2947526400}));
+        Rule hanger = Fixed(Set(kBridgeGroup, instance, 0x482cb45d, kUint32, false, {2947526144}));
+        wire.minStrength = hanger.minStrength = 0.5;
+        rules.push_back(wire);
+        rules.push_back(hanger);
+    }
+    return rules;
+}
+
+Amount MakeAmount(const char* label, const char* format, double min, double max, double step, double def, double shipped,
+                  double modded, double scale = 1, bool thousands = false) {
+    Amount a;
+    a.label = label;
+    a.format = format;
+    a.min = min;
+    a.max = max;
+    a.step = step;
+    a.def = def;
+    a.shipped = shipped;
+    a.modded = modded;
+    a.scale = scale;
+    a.thousands = thousands;
+    return a;
+}
+
+}  // namespace
+
+const char* CategoryName(Category category) {
+    switch (category) {
+        case kFixes: return "Fixes";
+        case kCity: return "City";
+        case kTransportation: return "Transportation";
+        default: return "";
+    }
+}
+
+const std::vector<BuiltinMod>& BuiltinMods() {
+    static const std::vector<BuiltinMod> mods = {
+        {"operahouse", "Opera House Fix",
+         "The Opera House's audience capacity is large enough that it stops limiting the city's growth (Opera House Fix by "
+         "Toroca). Bulldoze and rebuild an existing Opera House to use it.",
+         kFixes, {}, OperaHouse()},
+        {"ihjobs", "High-Tech Industry $$$ Jobs Fix",
+         "High-tech industry offers the high-wealth jobs it was designed to: its job mix becomes 10/78/12 instead of 10/80/10, "
+         "whose two equal shares made the game drop the $$$ jobs.",
+         kFixes, {}, {Set(0xc7bb4816, 0x00004401, 0x47bb3f30, kUint32, true, {8208, 10, 8224, 78, 8240, 12, 19456, 100, 18688, 100})}},
+        {"hippotankdemand", "Clinic and Power Plant Jobs Fix",
+         "The Medical Clinic, Solar Power Plant and Nuclear Power Plant employ every wealth level they ask for: their job "
+         "mixes lose the equal shares the game drops (HippoTank Demand Fix).",
+         kFixes, {},
+         {Set(0x07bddf1c, 0x03110000, kJobPairs, kUint32, true, {8208, 2, 8224, 5, 8240, 1, 6160, 2, 6176, 5, 6192, 1}),
+          Set(0xc8dbccba, 0x1f3f0000, kJobPairs, kUint32, true, {8208, 22, 8224, 18, 8240, 8, 6160, 22, 6176, 18, 6192, 8}),
+          Set(0xc8dbccba, 0x1f440000, kJobPairs, kUint32, true, {8208, 11, 8224, 12, 8240, 9, 6160, 11, 6176, 12, 6192, 9})}},
+        {"spaceport", "Space Port Fix",
+         "The Space Port supports the high-tech industry demand it promises (Space Port Fix).",
+         kFixes, {}, {Set(kCivicGroup, 0x03840000, 0x27812840, kUint32, true, {19456, 150000})}},
+        {"area51", "Area 5.1 and Air Force Base Together",
+         "Area 5.1 and the Air Force Base can be built in the same city (Area 5.1 exclusion fix).",
+         kFixes, {}, {Set(kCivicGroup, 0x03960000, 0xea2e078b, kUint32, false, {3806634496.0})}},
+        {"privateschool", "Private School Fix",
+         "Private schools hold more students and reach 896 m, so they stop crowding as the city grows (after RippleJet's "
+         "Private Schools mod, 10,000 students). Bulldoze and rebuild an existing private school to use it.",
+         kFixes, MakeAmount("Students per school", "%.0f", 2000, 20000, 1000, 10000, 1000, 10000, 0.001, true), PrivateSchools()},
+        {"crime", "Crime Doesn't Pay",
+         "Police stations stop more of the crime in their reach, so a well-policed city stays safe as it grows (Crime "
+         "Doesn't Pay).",
+         kCity, {}, {Set(0xe7e2c2db, 0xc8e8f6c5, 0x8a0cbaab, kFloat, true, {0.0, 0.0, 100.0, 0.5, 200.0, 0.75, 255.0, 1.0})}},
+        {"nokickout", "No Kickout of Lower Wealth",
+         "Wealthier development no longer replaces lower-wealth buildings on its own; bulldoze a lot to let it upgrade "
+         "(No Kickout Lower Wealth by Cori).",
+         kCity, {},
+         {Set(0xe7e2c2db, 0xe8da7677, 0x47e2c380, kUint32, true, {8192, 54576}),
+          Set(0xe7e2c2db, 0xe8da7677, 0x47e2c540, kBool, false, {0}),
+          Set(0xe7e2c2db, 0xe8da7677, 0x47e2c551, kSint32, false, {1})}},
+        {"lessabandonment", "Less Abandonment",
+         "Middle and high-wealth buildings only grow where the area is desirable enough to keep them, so fewer of them are "
+         "abandoned later (Less Abandonment by Bones1: 90 for middle wealth, 120 for high wealth). The slider sets the "
+         "middle-wealth figure; high wealth follows.",
+         kCity, MakeAmount("Desirability needed", "%.0f", 60, 120, 5, 90, 50, 90), LessAbandonment()},
+        {"industryjobs", "Industry Jobs Multiplier",
+         "Industrial buildings offer more jobs, and use power and water and pay taxes in proportion, so an industrial city "
+         "balances as before (Jobs Doubler by Bones1, x2). Bulldoze and rebuild existing industry to use it.",
+         kCity, MakeAmount("Jobs per building", "x%.1f", 1.5, 4, 0.5, 2, 1, 2, 10), IndustryJobs()},
+        {"industrypollution", "Industry Pollution Grows with Jobs",
+         "With the Industry Jobs Multiplier on, industrial buildings also make air and water pollution in proportion to "
+         "their jobs (the Jobs Doubler's pollution option).",
+         kCity, {}, IndustryPollution(), "industryjobs"},
+        {"gentleslopes", "Gentler Slopes",
+         "Roads, rails and highways climb hills at realistic grades and tunnel sooner, as with the BRF Tunnel and Slope Mod "
+         "(steepest road 12). Lower the figure for gentler slopes.",
+         kTransportation, MakeAmount("Steepest road", "%.0f", 12, 30, 1, 12, 35, 12), GentlerSlopes()},
+        {"lowbridges", "Lower Bridges",
+         "Bridges cross water at a lower height (Bridge Height Mod: deck at the water's level). The slider sets the height "
+         "as a share of the shipped one.",
+         kTransportation, MakeAmount("Bridge height", "%.0f%%", 0, 100, 10, 0, 100, 0, 0.1), LowerBridges()},
+    };
+    return mods;
+}
+
+const BuiltinMod* FindBuiltinMod(const std::string& key) {
+    for (const BuiltinMod& mod : BuiltinMods())
+        if (key == mod.key) return &mod;
+    return nullptr;
+}
+
+double Choices::AmountOf(const BuiltinMod& mod) const {
+    const BuiltinMod* source = mod.with ? FindBuiltinMod(mod.with) : &mod;
+    if (!source || !source->amount.Present()) return 0;
+    const auto it = amounts.find(source->key);
+    return source->amount.Clamp(it == amounts.end() ? source->amount.def : it->second);
+}
+
+Choices ParseChoices(const std::string& text) {
+    Choices choices;
+    std::istringstream in(text);
+    std::string line;
+    while (std::getline(in, line)) {
+        const auto eq = line.find('=');
+        if (eq == std::string::npos) continue;
+        const std::string name = line.substr(0, eq), value = line.substr(eq + 1);
+        const auto dot = name.find('.');
+        if (dot == std::string::npos) {
+            if (value == "1") choices.on.insert(name);
+        } else if (name.substr(dot + 1) == "amount") {
+            char* end = nullptr;
+            const double v = std::strtod(value.c_str(), &end);
+            if (end != value.c_str()) choices.amounts[name.substr(0, dot)] = v;
+        }
+    }
+    return choices;
+}
+
+std::string FormatChoices(const Choices& choices) {
+    std::string out;
+    char text[64];
+    for (const BuiltinMod& mod : BuiltinMods()) {
+        out += std::string(mod.key) + "=" + (choices.on.count(mod.key) ? "1" : "0") + "\n";
+        if (mod.amount.Present()) {
+            std::snprintf(text, sizeof text, "%g", choices.AmountOf(mod));
+            out += std::string(mod.key) + ".amount=" + text + "\n";
+        }
+    }
+    return out;
+}
+
+std::map<Key, Record> BuildRecords(const Choices& choices, const RecordSource& source, std::vector<std::string>* log) {
+    std::map<Key, Record> records;
+    for (const BuiltinMod& mod : BuiltinMods()) {
+        if (!choices.on.count(mod.key) || (mod.with && !choices.on.count(mod.with))) continue;
+        const BuiltinMod* amountSource = mod.with ? FindBuiltinMod(mod.with) : &mod;
+        const double strength = amountSource ? amountSource->amount.Strength(choices.AmountOf(mod)) : 1.0;
+        std::vector<Key> missing;
+        Apply(mod.rules, strength, source, records, &missing);
+        if (log) {
+            for (const Key& key : missing) {
+                char text[160];
+                std::snprintf(text, sizeof text, "%s: record %08x %08x %08x not found, skipped", mod.key, std::get<0>(key),
+                              std::get<1>(key), std::get<2>(key));
+                log->push_back(text);
+            }
+        }
+    }
+    return records;
+}
+
+}  // namespace native::mods

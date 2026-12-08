@@ -1,0 +1,280 @@
+// The built-in mods' rule engine (app/ModRules) and list (app/BuiltinModList): binary exemplars and cohorts parsed and
+// written back byte for byte; set rules at full and partial strength; scale rules over chosen list positions with integer
+// rounding; group selectors with a required property; rules that ignore the amount or need a minimum strength; the
+// slider amounts (clamped to the range and step, shown with their format); the player's choices file; and a mod that
+// shares another's amount and needs it on.
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "app/BuiltinModList.h"
+#include "app/ModRules.h"
+
+using namespace native::mods;
+
+static int failures = 0;
+#define CHECK(c) do { if (!(c)) { std::printf("FAIL line %d: %s\n", __LINE__, #c); ++failures; } } while (0)
+
+namespace {
+
+void Put(std::vector<std::uint8_t>& out, const void* data, std::size_t size) {
+    const auto* bytes = static_cast<const std::uint8_t*>(data);
+    out.insert(out.end(), bytes, bytes + size);
+}
+
+// A record as the game stores it: signature, parent cohort key, then the properties.
+std::vector<std::uint8_t> MakeRecord(const char* signature, const std::vector<Property>& properties) {
+    std::vector<std::uint8_t> out(signature, signature + 8);
+    const std::uint32_t parent[3] = {0x05342861, 0x11, 0x22};
+    Put(out, parent, 12);
+    const auto count = static_cast<std::uint32_t>(properties.size());
+    Put(out, &count, 4);
+    for (const Property& p : properties) {
+        const std::uint16_t keyType = p.list ? 0x80 : 0;
+        Put(out, &p.id, 4);
+        Put(out, &p.type, 2);
+        Put(out, &keyType, 2);
+        out.push_back(0);
+        if (p.list) {
+            const auto n = static_cast<std::uint32_t>(p.values.size());
+            Put(out, &n, 4);
+        }
+        for (double v : p.values) {
+            if (p.type == kFloat) { const float f = static_cast<float>(v); Put(out, &f, 4); }
+            else if (p.type == kSint64) { const auto i = static_cast<std::int64_t>(v); Put(out, &i, 8); }
+            else if (p.type == kBool || p.type == kUint8 || p.type == 0xc00) out.push_back(static_cast<std::uint8_t>(v));
+            else if (p.type == kUint16) { const auto i = static_cast<std::uint16_t>(v); Put(out, &i, 2); }
+            else { const auto i = static_cast<std::uint32_t>(static_cast<std::int64_t>(v)); Put(out, &i, 4); }
+        }
+    }
+    return out;
+}
+
+struct FakeData {
+    std::map<Key, std::vector<std::uint8_t>> records;
+    RecordSource Source() {
+        RecordSource s;
+        s.load = [this](const Key& key, std::vector<std::uint8_t>& bytes) {
+            auto it = records.find(key);
+            if (it == records.end()) return false;
+            bytes = it->second;
+            return true;
+        };
+        s.list = [this](std::uint32_t type, std::uint32_t group) {
+            std::vector<std::uint32_t> out;
+            for (const auto& [key, bytes] : records)
+                if (std::get<0>(key) == type && std::get<1>(key) == group) out.push_back(std::get<2>(key));
+            return out;
+        };
+        return s;
+    }
+};
+
+std::vector<double> Values(std::map<Key, Record>& records, const Key& key, std::uint32_t property) {
+    auto it = records.find(key);
+    if (it == records.end()) return {};
+    const Property* p = it->second.Find(property);
+    return p ? p->values : std::vector<double>{};
+}
+
+}  // namespace
+
+int main() {
+    // ---- parse and encode: every value type, a list, a string, an exemplar and a cohort, byte for byte
+    {
+        const std::vector<Property> props = {{0x20, 0xc00, true, {'N', 'a', 'm', 'e'}},
+                                             {0x27812834, kUint32, true, {16896, 9, 17152, 3}},
+                                             {0x27812851, kSint32, true, {-1, 4, 0, 0}},
+                                             {0x691b42b3, kFloat, false, {512.5}},
+                                             {0xea54d286, kSint64, true, {6875}},
+                                             {0x47e2c540, kBool, false, {1}},
+                                             {0x12345678, kUint16, false, {77}},
+                                             {0x12345679, kUint8, false, {200}}};
+        for (const char* signature : {"EQZB1###", "CQZB1###"}) {
+            const std::vector<std::uint8_t> bytes = MakeRecord(signature, props);
+            Record r;
+            CHECK(Parse(bytes, r));
+            CHECK(r.properties.size() == props.size());
+            CHECK(Encode(r) == bytes);
+            CHECK(r.Find(0x27812851) && r.Find(0x27812851)->values[0] == -1);
+            CHECK(r.Find(0x691b42b3) && r.Find(0x691b42b3)->values[0] == 512.5);
+        }
+        Record r;
+        std::vector<std::uint8_t> text = MakeRecord("EQZT1###", props);
+        CHECK(!Parse(text, r));                                       // a text exemplar is not read as binary
+        std::vector<std::uint8_t> cut = MakeRecord("EQZB1###", props);
+        cut.resize(cut.size() - 3);
+        CHECK(!Parse(cut, r));                                        // a cut record is refused, not overread
+    }
+
+    FakeData data;
+    const Key opera{kExemplarType, 0x8a3858d8, 0x032b0000};
+    data.records[opera] = MakeRecord("EQZB1###", {{0x8922041b, kUint32, false, {1200}}, {0x691b42b3, kFloat, false, {512}}});
+    const Key factoryA{kExemplarType, 0xa7bddf17, 1}, factoryB{kExemplarType, 0xa7bddf17, 2}, field{kExemplarType, 0xa7bddf17, 3};
+    data.records[factoryA] = MakeRecord("EQZB1###", {{0x27812834, kUint32, true, {16896, 9, 17152, 3}}});
+    data.records[factoryB] = MakeRecord("EQZB1###", {{0x27812834, kUint32, true, {16896, 5}}, {0x27812851, kSint32, true, {-1, 4, 7, 0}}});
+    data.records[field] = MakeRecord("EQZB1###", {{0x27812851, kSint32, true, {-1, 4, 0, 0}}});
+    const Key cohort{kCohortType, 0xa7bddf17, 0x80000001};
+    data.records[cohort] = MakeRecord("CQZB1###", {{0x27812854, kUint32, false, {5}}, {0xe91a0b5f, kUint32, false, {396}}});
+    const RecordSource source = data.Source();
+
+    // ---- set rules: full strength = the target; half strength = halfway from the shipped value; a new property is added
+    {
+        Rule capacity;
+        capacity.select.group = 0x8a3858d8;
+        capacity.select.instances = {0x032b0000};
+        capacity.property = 0x8922041b;
+        capacity.values = {25000};
+        Rule added = capacity;
+        added.property = 0xea54d286;
+        added.valueType = kSint64;
+        added.list = true;
+        added.values = {6875};
+        std::map<Key, Record> out;
+        Apply({capacity, added}, 1.0, source, out);
+        CHECK(Values(out, opera, 0x8922041b) == std::vector<double>{25000});
+        CHECK(Values(out, opera, 0xea54d286) == std::vector<double>{6875});
+        CHECK(out[opera].Find(0xea54d286)->type == kSint64 && out[opera].Find(0xea54d286)->list);
+        CHECK(Values(out, opera, 0x691b42b3) == std::vector<double>{512});   // untouched
+        std::map<Key, Record> half;
+        Apply({capacity}, 0.5, source, half);
+        CHECK(Values(half, opera, 0x8922041b) == std::vector<double>{13100});
+        // a rule that ignores the amount stays at its target
+        Rule reach = capacity;
+        reach.property = 0x691b42b3;
+        reach.valueType = kFloat;
+        reach.values = {896};
+        reach.followsAmount = false;
+        std::map<Key, Record> fixed;
+        Apply({reach}, 0.25, source, fixed);
+        CHECK(Values(fixed, opera, 0x691b42b3) == std::vector<double>{896});
+        // a minimum strength
+        Rule texture = reach;
+        texture.minStrength = 0.5;
+        std::map<Key, Record> low;
+        Apply({texture}, 0.4, source, low);
+        CHECK(low.empty());
+        Apply({texture}, 0.6, source, low);
+        CHECK(Values(low, opera, 0x691b42b3) == std::vector<double>{896});
+        // a key the data does not hold is reported
+        Rule lost = capacity;
+        lost.select.instances = {0x99};
+        std::vector<Key> missing;
+        std::map<Key, Record> none;
+        Apply({lost}, 1.0, source, none, &missing);
+        CHECK(missing.size() == 1 && std::get<2>(missing[0]) == 0x99 && none.empty());
+    }
+
+    // ---- scale rules: the counts of (purpose, count) pairs, records that have the property, the first two positions
+    {
+        Rule jobs;
+        jobs.op = Rule::Scale;
+        jobs.select.group = 0xa7bddf17;
+        jobs.select.having = 0x27812834;
+        jobs.property = 0x27812834;
+        jobs.factor = 2.0;
+        jobs.first = 1;
+        jobs.stride = 2;
+        jobs.onlyIfPresent = true;
+        Rule pollution;
+        pollution.op = Rule::Scale;
+        pollution.select.group = 0xa7bddf17;
+        pollution.property = 0x27812851;
+        pollution.factor = 2.0;
+        pollution.count = 2;
+        pollution.onlyIfPresent = true;
+        Rule power;
+        power.op = Rule::Scale;
+        power.select.type = kCohortType;
+        power.select.group = 0xa7bddf17;
+        power.property = 0x27812854;
+        power.factor = 2.0;
+        power.onlyIfPresent = true;
+        std::map<Key, Record> out;
+        Apply({jobs, pollution, power}, 1.0, source, out);
+        CHECK(Values(out, factoryA, 0x27812834) == (std::vector<double>{16896, 18, 17152, 6}));
+        CHECK(Values(out, factoryB, 0x27812834) == (std::vector<double>{16896, 10}));
+        CHECK(Values(out, factoryB, 0x27812851) == (std::vector<double>{-2, 8, 7, 0}));   // only air and water
+        CHECK(Values(out, field, 0x27812851) == (std::vector<double>{-2, 8, 0, 0}));
+        CHECK(!out[field].Find(0x27812834));                                             // the selector did not add it
+        CHECK(Values(out, cohort, 0x27812854) == std::vector<double>{10});
+        CHECK(Values(out, cohort, 0xe91a0b5f) == std::vector<double>{396});
+        // x1.5 (strength 0.5 of a doubling) rounds to whole jobs
+        std::map<Key, Record> half;
+        Apply({jobs}, 0.5, source, half);
+        CHECK(Values(half, factoryA, 0x27812834) == (std::vector<double>{16896, 14, 17152, 5}));
+        CHECK(half.count(field) == 0);                                                   // no capacities: not selected
+        // a second mod patches the first one's result, not the shipped record
+        Apply({jobs}, 1.0, source, out);
+        CHECK(Values(out, factoryA, 0x27812834) == (std::vector<double>{16896, 36, 17152, 12}));
+    }
+
+    // ---- amounts
+    {
+        Amount a;
+        a.min = 2000; a.max = 20000; a.step = 1000; a.def = 10000; a.shipped = 1000; a.modded = 10000; a.thousands = true;
+        CHECK(a.Clamp(25000) == 20000 && a.Clamp(-5) == 2000 && a.Clamp(4400) == 4000);
+        CHECK(a.Strength(10000) == 1.0 && std::fabs(a.Strength(4000) - 1.0 / 3) < 1e-12 && a.Strength(5500) == a.Strength(6000));
+        CHECK(a.Text(10000) == "10,000" && a.Text(2000) == "2,000" && a.Text(1e9) == "20,000");
+        Amount b;
+        b.min = 0; b.max = 100; b.step = 10; b.def = 0; b.shipped = 100; b.modded = 0; b.format = "%.0f%%";
+        CHECK(b.Text(40) == "40%" && b.Strength(40) == 0.6);
+        Amount none;
+        CHECK(!none.Present() && none.Strength(3) == 1.0);
+    }
+
+    // ---- the choices file
+    {
+        Choices c = ParseChoices("operahouse=1\ncrime=0\nprivateschool=1\nprivateschool.amount=5000\nlowbridges.amount=junk\nbad line\n");
+        CHECK(c.on.count("operahouse") && !c.on.count("crime") && c.on.count("privateschool"));
+        CHECK(c.amounts.count("privateschool") && c.amounts["privateschool"] == 5000 && !c.amounts.count("lowbridges"));
+        const BuiltinMod* school = FindBuiltinMod("privateschool");
+        const BuiltinMod* bridges = FindBuiltinMod("lowbridges");
+        CHECK(school && bridges);
+        if (school && bridges) {
+            CHECK(c.AmountOf(*school) == 5000 && c.AmountOf(*bridges) == bridges->amount.def);
+            c.amounts["privateschool"] = 999999;   // a hand-edited file is clamped
+            CHECK(c.AmountOf(*school) == school->amount.max);
+        }
+        const Choices back = ParseChoices(FormatChoices(c));
+        CHECK(back.on == c.on);
+        CHECK(school && back.amounts.at("privateschool") == school->amount.max);
+        CHECK(FormatChoices(back) == FormatChoices(c));
+    }
+
+    // ---- the list: unique keys, an amount whose default is in range, a "with" mod that needs its partner
+    {
+        std::map<std::string, int> keys;
+        for (const BuiltinMod& mod : BuiltinMods()) {
+            ++keys[mod.key];
+            CHECK(!mod.rules.empty());
+            CHECK(mod.category >= 0 && mod.category < kCategoryCount);
+            if (mod.amount.Present()) {
+                CHECK(mod.amount.Clamp(mod.amount.def) == mod.amount.def);
+                CHECK(mod.amount.modded != mod.amount.shipped);
+            }
+            if (mod.with) CHECK(FindBuiltinMod(mod.with) != nullptr);
+        }
+        for (const auto& [key, n] : keys) CHECK(n == 1);
+        FakeData industry;
+        industry.records[factoryB] = data.records[factoryB];
+        Choices pollutionOnly;
+        pollutionOnly.on = {"industrypollution"};
+        CHECK(BuildRecords(pollutionOnly, industry.Source()).empty());   // nothing without the jobs multiplier
+        Choices both;
+        both.on = {"industryjobs", "industrypollution"};
+        both.amounts["industryjobs"] = 3;
+        std::map<Key, Record> out = BuildRecords(both, industry.Source());
+        CHECK(Values(out, factoryB, 0x27812834) == (std::vector<double>{16896, 15}));
+        CHECK(Values(out, factoryB, 0x27812851) == (std::vector<double>{-3, 12, 7, 0}));   // the shared amount: x3
+        Choices none;
+        CHECK(BuildRecords(none, source).empty());                         // retail: every mod off, nothing patched
+    }
+
+    if (failures) std::printf("%d failure(s)\n", failures);
+    else std::printf("app_modrules: all checks passed\n");
+    return failures ? 1 : 0;
+}

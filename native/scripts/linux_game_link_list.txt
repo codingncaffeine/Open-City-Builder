@@ -147,6 +147,8 @@ src/sc4/TipOfTheDayWinProc.cpp
 src/app/NativeTips.cpp
 src/app/NativeCredits.cpp
 src/app/NativeMods.cpp
+src/app/BuiltinModList.cpp
+src/app/ModRules.cpp
 src/app/NativeGlyphTextures.cpp
 src/sc4/GlyphTextureManager.cpp
 src/app/NativeSignLabel.cpp
