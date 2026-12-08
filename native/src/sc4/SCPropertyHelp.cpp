@@ -97,7 +97,34 @@ bool cSCPropertyHelp::GetPropertyValue(const cISCPropertyHolder* h, std::uint32_
 }
 bool cSCPropertyHelp::GetPropertyValue(const cISCPropertyHolder* h, std::uint32_t id, std::vector<std::int64_t>& out) {
     out.clear();   // the 64-bit variant empties the destination first
-    return GetArray(h, id, out, [](cIGZVariant* v) { return v->RefSint64(); });
+    cIGZVariant* v = ValueOf(h, id);
+    if (!v) return false;
+    // The list as its elements are stored: the exemplars keep most integer lists as 32-bit values, and taking the 64-bit
+    // array pointer of one would read twice its size (the ambience layer's tuning lists did).
+    const std::uint32_t n = v->GetCount();
+    out.resize(n);
+    switch (v->GetType() & ~cIGZVariant::kTypeArrayFlag) {
+        case cIGZVariant::kTypeSint64: case cIGZVariant::kTypeUint64:
+            if (n) std::copy(v->RefSint64(), v->RefSint64() + n, out.begin());
+            break;
+        case cIGZVariant::kTypeUint32:
+            for (std::uint32_t i = 0; i < n; ++i) out[i] = v->RefUint32()[i];
+            break;
+        case cIGZVariant::kTypeSint32:
+            for (std::uint32_t i = 0; i < n; ++i) out[i] = v->RefSint32()[i];
+            break;
+        case cIGZVariant::kTypeUint8: case cIGZVariant::kTypeBool:
+            for (std::uint32_t i = 0; i < n; ++i) out[i] = v->RefUint8()[i];
+            break;
+        case cIGZVariant::kTypeFloat32:
+            for (std::uint32_t i = 0; i < n; ++i) out[i] = static_cast<std::int64_t>(v->RefFloat32()[i]);
+            break;
+        default:
+            out.clear();
+            return false;
+    }
+    out.shrink_to_fit();
+    return true;
 }
 
 bool cSCPropertyHelp::GetPropertyValue(const cISCPropertyHolder* h, std::uint32_t id, std::vector<bool>& out) {

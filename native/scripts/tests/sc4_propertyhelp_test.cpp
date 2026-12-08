@@ -57,6 +57,16 @@ int main() {
     cSCPropertyHelp::SetPropertyValue(ih, 13, lin);
     std::vector<std::int64_t> lout{5, 6, 7};
     CHECK(cSCPropertyHelp::GetPropertyValue(ih, 13, lout) && lout == lin);
+    // a list stored as 32-bit values read as 64-bit ones: converted element by element (taking the 64-bit pointer read
+    // twice the stored size; ASan saw it in the ambience layer's tuning lists)
+    const std::int32_t signedList[3] = {-3, 70000, 5};
+    cRZVariant signedValue;
+    signedValue.RefSint32(signedList, 3);
+    ih->AddProperty(16, &signedValue, true);
+    cSCPropertyHelp::SetPropertyValue(ih, 17, std::vector<std::uint32_t>{0xffffffffu, 2});
+    std::vector<std::int64_t> wide;
+    CHECK(cSCPropertyHelp::GetPropertyValue(ih, 16, wide) && wide == (std::vector<std::int64_t>{-3, 70000, 5}));
+    CHECK(cSCPropertyHelp::GetPropertyValue(ih, 17, wide) && wide == (std::vector<std::int64_t>{0xffffffffll, 2}));
 
     // key = three dwords of a uint32 array
     cSCPropertyHelp::SetPropertyValue(ih, 14, std::vector<std::uint32_t>{0xaaaa, 0xbbbb, 0xcccc});
