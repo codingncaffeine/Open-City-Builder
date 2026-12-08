@@ -494,6 +494,13 @@ bool cSC4Automaton::LoadModels() {
         }
         PositionModelInstance(model);
         model->SetOwner(static_cast<cISC4Occupant*>(this));
+        // Windows 0x0050ea12: properties 3 (instance vslot 0x38), then the view's zoom and rotation (0x007f66a0, animated
+        // vslot 0x20). An instance keeps its default properties (2) otherwise, which the renderer takes for a static model:
+        // every move of an automaton loaded from a save was drawn into the backing store and left a trail behind it.
+        model->SetProperties(3);
+        int zoom = 0, rotation = 0;
+        Host()->ViewZoomAndRotation(zoom, rotation);
+        model->SetZoomAndRotation(zoom, rotation);
         loaded = true;
     }
     if (!models_.empty()) {
