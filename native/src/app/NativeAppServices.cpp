@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <string>
 #include <utility>
 #include <vector>
@@ -22,6 +23,7 @@
 #include "rz/cRZIniFile.h"
 #include "rz/cRZString.h"
 #include "sc4/App.h"
+#include "sc4/AudioPreferencesWinProc.h"
 #include "sc4/AutoHelpers.h"
 #include "sc4/BusinessFeature.h"
 #include "sc4/DialogWinProcs.h"
@@ -125,6 +127,9 @@ void InstallAppServices(cSC4App& app) {
         return root ? root->GetChildWindowFromID(sc4::kWinSC4AppId) : nullptr;
     };
     clock.locationSaver = saver;
+    clock.now = [] { return std::time(nullptr); };   // the original calls time() itself
+    // The audio options read SL::spPreferences, as the original does; the dialog's host may hand in its own source.
+    sc4::GetAudioPreferencesServices().preferences = []() -> std::uint8_t* { return SL::spPreferences; };
     clock.preferences = []() -> std::uint8_t* { return native::BootApplication() ? native::BootApplication()->GetPreferences() : nullptr; };
     clock.formatTime = [](std::uint32_t hour, std::uint32_t minute) {
         cRZString text;
