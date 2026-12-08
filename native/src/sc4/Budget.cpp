@@ -1,5 +1,10 @@
 #include "sc4/Budget.h"
 
+#include <cstdio>
+#include <cstdlib>
+#if defined(__linux__)
+#include <dlfcn.h>
+#endif
 #include <algorithm>
 #include <cmath>
 
@@ -247,6 +252,15 @@ std::int64_t cSC4DepartmentBudget::GetTotalIncome() const {
 }
 
 void cSC4DepartmentBudget::SetFundingPercentage(float percentage, std::uint32_t messageData, bool recalculate) {
+    if (std::getenv("SC4_BUDGETDEBUG")) {   // with the caller's offset in the binary (addr2line)
+        std::uintptr_t caller = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0));
+#if defined(__linux__)
+        Dl_info info{};
+        if (dladdr(__builtin_return_address(0), &info) && info.dli_fbase) caller -= reinterpret_cast<std::uintptr_t>(info.dli_fbase);
+#endif
+        std::fprintf(stderr, "budget: department %08x SetFundingPercentage %.3f (was %.3f, fixed %d, recalculate %d) caller offset 0x%zx\n",
+                     departmentId_, percentage, fundingPercentage_, int(fixedFunding_), int(recalculate), static_cast<std::size_t>(caller));
+    }
     float clamped = percentage >= 0.0f ? percentage : 0.0f;
     if (clamped > maxAllowedFundingPercentage_) clamped = maxAllowedFundingPercentage_;
     if (fixedFunding_) return;
@@ -288,6 +302,9 @@ void cSC4DepartmentBudget::DoDepartmentFundingChanged() {
     }
     std::int32_t remaining = RoundHalfUp(funding * static_cast<float>(sumCost)) - sumAmount;
     std::int32_t open = static_cast<std::int32_t>(objects.size());
+    if (std::getenv("SC4_BUDGETDEBUG"))   // the spread's inputs (department, funding, objects, their cost and amount, the difference)
+        std::fprintf(stderr, "budget: department %08x spread funding %.3f over %d objects cost %d amount %d remaining %d\n", departmentId_,
+                     funding, open, sumCost, sumAmount, remaining);
     if (remaining != 0 && open != 0) {
         float ratio = static_cast<float>(remaining) / static_cast<float>(sumCost);
         do {
@@ -407,6 +424,20 @@ void cSC4DepartmentBudget::RecalculateAllLineItemCurrentExpenses() {
     }
     for (auto& total : totals)
         if (cSC4LineItem* line = GetLineItem(total.first)) line->SetCurrentExpenses(NonNegative(total.second / 100));
+    if (std::getenv("SC4_BUDGETDEBUG") && !locallyFunded_.empty()) {   // the month's recount: lines, then the funded objects' items
+        for (auto& entry : lineItems_)
+            std::fprintf(stderr, "budget: department %08x recount line %08x local %d type %d full %lld current %lld\n", departmentId_, entry.first,
+                         int(entry.second->IsLocalFundingItem()), int(entry.second->GetType()),
+                         static_cast<long long>(entry.second->GetFullExpenses()), static_cast<long long>(entry.second->GetCurrentExpenses()));
+        for (const auto& funded : locallyFunded_) {
+            std::vector<BudgetItem> items;
+            if (g_host) g_host->GetBudgetItemInfo(funded.first, items);
+            for (const BudgetItem& item : items)
+                std::fprintf(stderr, "budget: department %08x recount object %p purpose %u item department %08x line %08x cost %lld funding %.3f\n",
+                             departmentId_, static_cast<void*>(funded.first), funded.second, static_cast<std::uint32_t>(item.departmentId),
+                             static_cast<std::uint32_t>(item.lineItemId), static_cast<long long>(item.cost), item.localFunding);
+        }
+    }
     if (lineItems_.empty()) return;
     std::int64_t currentSum = 0, idealSum = 0;
     for (auto& entry : lineItems_) {

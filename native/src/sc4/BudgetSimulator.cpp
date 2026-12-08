@@ -2,6 +2,9 @@
 
 #include <cstdio>
 #include <cstdlib>
+#if defined(__linux__)
+#include <dlfcn.h>
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -578,11 +581,20 @@ bool cSC4BudgetSimulator::GetBudgetItemForPurpose(cISCPropertyHolder* holder, st
     return false;
 }
 
+// The four budget item writers below first give the object a property of its own (a new cSCProperty, holder vslot 0x3c
+// AddProperty), as Windows 0x00691050 / 0x00691100 / 0x00692d50 / 0x006911d0 do: the value then lands on the object, which saves
+// it, and not on the default exemplar the object shares with every other of its kind (which is not saved: a reopened city's power
+// plant lost its budget line and with it its funding at the first month's end).
+namespace {
+void AddOwnProperty(cISCPropertyHolder* holder, std::uint32_t id) { holder->AddProperty(new cSCProperty(id), false); }
+}  // namespace
+
 void cSC4BudgetSimulator::ChangeBudgetItemLine(cISCPropertyHolder* holder, int purpose, std::uint32_t lineItemId) {
     std::vector<std::uint32_t> lineItems;
     cSCPropertyHelp::GetPropertyValue(holder, kBudgetItemPropLineItems, lineItems);
     if (static_cast<std::size_t>(purpose) < lineItems.size()) {
         lineItems[purpose] = lineItemId;
+        AddOwnProperty(holder, kBudgetItemPropLineItems);
         cSCPropertyHelp::SetPropertyValue(holder, kBudgetItemPropLineItems, lineItems);
     }
 }
@@ -592,6 +604,7 @@ void cSC4BudgetSimulator::ChangeBudgetItemCost(cISCPropertyHolder* holder, std::
     cSCPropertyHelp::GetPropertyValue(holder, kBudgetItemPropCosts, costs);
     if (purpose < costs.size()) {
         costs[purpose] = cost;
+        AddOwnProperty(holder, kBudgetItemPropCosts);
         cSCPropertyHelp::SetPropertyValue(holder, kBudgetItemPropCosts, costs);
     }
 }
@@ -601,7 +614,19 @@ void cSC4BudgetSimulator::ChangeBudgetItemLocalFunding(cISCPropertyHolder* holde
     cSCPropertyHelp::GetPropertyValue(holder, kBudgetItemPropLocalFunding, values);
     if (values.size() <= purpose) values.resize(purpose + 1, 0.0f);
     values[purpose] = funding * 100.0f;
+    AddOwnProperty(holder, kBudgetItemPropLocalFunding);
     cSCPropertyHelp::SetPropertyValue(holder, kBudgetItemPropLocalFunding, values);
+    // SC4_BUDGETDEBUG: every local funding write, with the code address that asked (addr2line on the game binary)
+    if (std::getenv("SC4_BUDGETDEBUG")) {
+        void* caller = __builtin_return_address(0);
+        std::uintptr_t offset = reinterpret_cast<std::uintptr_t>(caller);
+#if defined(__linux__)
+        Dl_info info{};
+        if (dladdr(caller, &info) && info.dli_fbase) offset -= reinterpret_cast<std::uintptr_t>(info.dli_fbase);
+#endif
+        std::fprintf(stderr, "budget: local funding of %p item %u = %.3f (caller offset 0x%zx)\n", static_cast<void*>(holder), purpose,
+                     funding, static_cast<std::size_t>(offset));
+    }
 }
 
 // AddBudgetItemToBudget / RemoveBudgetItemFromBudget(holder, index): the item at `index` adds (removes) its cost to its line's full
@@ -626,14 +651,21 @@ cSC4LineItem* cSC4BudgetSimulator::GetLineItemFromBudgetItem(const BudgetItem& i
 void cSC4BudgetSimulator::CopyBudgetItemProperties(cISCPropertyHolder* from, cISCPropertyHolder* to) {
     std::vector<std::uint32_t> values;
     for (std::uint32_t id : {kBudgetItemPropDepartments, kBudgetItemPropLineItems, kBudgetItemPropReserved}) {
-        if (cSCPropertyHelp::GetPropertyValue(from, id, values)) cSCPropertyHelp::SetPropertyValue(to, id, values);
+        if (cSCPropertyHelp::GetPropertyValue(from, id, values)) {
+            AddOwnProperty(to, id);
+            cSCPropertyHelp::SetPropertyValue(to, id, values);
+        }
     }
     std::vector<std::int64_t> costs;
-    if (cSCPropertyHelp::GetPropertyValue(from, kBudgetItemPropCosts, costs))
+    if (cSCPropertyHelp::GetPropertyValue(from, kBudgetItemPropCosts, costs)) {
+        AddOwnProperty(to, kBudgetItemPropCosts);
         cSCPropertyHelp::SetPropertyValue(to, kBudgetItemPropCosts, costs);
+    }
     std::vector<float> funding;
-    if (cSCPropertyHelp::GetPropertyValue(from, kBudgetItemPropLocalFunding, funding))
+    if (cSCPropertyHelp::GetPropertyValue(from, kBudgetItemPropLocalFunding, funding)) {
+        AddOwnProperty(to, kBudgetItemPropLocalFunding);
         cSCPropertyHelp::SetPropertyValue(to, kBudgetItemPropLocalFunding, funding);
+    }
 }
 
 // ------------------------------------------------------------------------------------- monthly cycle
