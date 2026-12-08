@@ -12,6 +12,9 @@
 #include <vector>
 
 #include "app/NativeBoot.h"
+#include "sc4/StringDetokenizer.h"
+#include "gz/Cursor.h"
+#include "app/NativeWinMgr.h"
 #include "app/NativeGamePause.h"
 #include "gz/RZServices.h"
 #include "gz/cIGZFile.h"
@@ -98,6 +101,20 @@ void InstallAppServices(cSC4App& app) {
     // SL::spWinLocationSaver, where the dialogs and the game options put themselves back and remember their place.
     auto saver = [] { return static_cast<cSLWinLocationSaver*>(SL::spWinLocationSaver); };
     sc4::GetDialogServices().locationSaver = saver;
+    // cRZAutoCursor(0xf) around attaching a dialog's procedure: the window manager's cursor manager shows the wait cursor
+    // (PushAutoCursor) and puts the previous one back (PopAutoCursor).
+    sc4::GetDialogServices().busyCursor = [](bool begin) {
+        WinMgr* manager = ActiveWinMgr();
+        cIGZCursorManager* cursors = manager ? manager->GetCursorManager() : nullptr;
+        if (!cursors) return;
+        if (begin) cursors->PushAutoCursor(0xf);
+        else cursors->PopAutoCursor();
+    };
+    // TranslateTokensInCaption: the string detokenizer service (#City#, #Mayor# ... in a dialog caption).
+    sc4::GetDialogServices().detokenize = [](const cIGZString& in, cIGZString& out) {
+        if (sc4::cSCStringDetokenizer* detokenizer = NativeDetokenizer()) detokenizer->Detokenize(in, out);
+        else out.Copy(in);
+    };
     sc4::GetGamePreferencesServices().locationSaver = saver;
     // The wall clock window (the ShowTime cheat): under the app window, its place kept by the location saver, the time
     // formatted by the language utility (MakeTimeString(hour, minute, -1): no seconds).
