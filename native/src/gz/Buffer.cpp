@@ -95,6 +95,8 @@ const bool g_pictureHooksSet = [] {
 }  // namespace
 
 cGZBuffer::~cGZBuffer() {
+    OCB_LIVE_DEC("cGZBuffer");
+    OCB_LIVE_UNTRACK("cGZBuffer", this);
     if (gz::g_pictureHooks.gone) gz::g_pictureHooks.gone(this);
     bits_.reset();
     ready_ = false;

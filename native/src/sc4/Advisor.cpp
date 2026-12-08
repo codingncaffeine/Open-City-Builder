@@ -6,6 +6,7 @@
 #include "rz/cRZMessage2Standard.h"
 #include "sc4/DBSegment.h"
 #include "sc4/TablePropertyReader.h"
+#include "platform/LiveCount.h"
 
 namespace sc4 {
 
@@ -61,9 +62,9 @@ void SetAdvisorHost(IAdvisorHost* host) { g_host = host; }
 
 // The original constructor sets the four vtables, the table row, the two name strings, the counters, the two maps,
 // the three vectors, the head animation state (index -1, list 1), the event list and the subscription flag.
-cSC4Advisor::cSC4Advisor() = default;
+cSC4Advisor::cSC4Advisor() { OCB_LIVE_INC("cSC4Advisor"); }
 
-cSC4Advisor::~cSC4Advisor() = default;
+cSC4Advisor::~cSC4Advisor() { OCB_LIVE_DEC("cSC4Advisor"); }
 
 bool cSC4Advisor::QueryInterface(std::uint32_t iid, void** out) {
     if (iid == kGZIID_cIGZMessageTarget2) {

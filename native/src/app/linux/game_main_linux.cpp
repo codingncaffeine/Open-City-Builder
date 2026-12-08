@@ -485,6 +485,7 @@ cGZBuffer* DecodeBmpBytes(const std::vector<std::uint8_t>& b) {
 // matches it to scripts/install_desktop_entry.sh's desktop entry of the same name, whose Icon= it shows.
 constexpr const char* kAppId = "io.github.codingncaffeine.OpenCityBuilder";
 #include "app_icon.inc"   // build/generated: art/logo-256.png
+#include "platform/LiveCount.h"
 
 // The window's own icon (the title bar, X11 taskbars, and Wayland compositors with xdg-toplevel-icon).
 void SetWindowIconFromLogo(SDL_Window* window) {
@@ -3000,6 +3001,22 @@ int RunScenario(const std::string& path) {
             const bool before = city && city->GetEstablished();
             if (city) city->SetEstablished(true);
             std::printf("establish: %s\n", !city ? "no city" : before ? "already established" : "established");
+        } else if (command == "live") {   // live [LABEL]: the live-object counts (platform/LiveCount.h) and the resident memory, one line
+            long pages = 0, resident = 0;
+            if (FILE* statm = std::fopen("/proc/self/statm", "r")) {
+                if (std::fscanf(statm, "%ld %ld", &pages, &resident) != 2) resident = 0;
+                std::fclose(statm);
+            }
+            std::string label;
+            words >> label;
+            std::printf("live: %s rss_mb=%ld", label.empty() ? "-" : label.c_str(), resident * 4 / 1024);
+            for (const auto& entry : platform::LiveCountSnapshot()) std::printf(" %s=%ld", entry.first.c_str(), entry.second);
+            std::printf("\n");
+            std::fflush(stdout);
+        } else if (command == "livesites") {   // livesites [N]: the N most common creation stacks of the objects SC4_LIVESITES counts that are still alive
+            int limit = 12;
+            words >> limit;
+            platform::PrintLiveSites(stdout, limit);
         } else if (command == "regionview") {   // regionview: back to the region without the save question (RequestGoToRegionView(false), after a savecity)
             cSC4App* app = native::BootApplication();
             std::printf("regionview: %s\n", app && app->RequestGoToRegionView(false) ? "done" : "refused");

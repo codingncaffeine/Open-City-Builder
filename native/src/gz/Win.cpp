@@ -9,6 +9,7 @@
 #include "gz/DrawContext.h"
 #include "gz/SmallObjects.h"   // kDialogEndCode
 #include "rz/cRZVariant.h"
+#include "platform/LiveCount.h"
 
 static IWinGraphics* g_graphics = nullptr;
 static WinClockFn g_clock = nullptr;
@@ -35,9 +36,11 @@ constexpr std::uint32_t kFadeAlphaKey = 0xe6e998fb, kFadeStartKey = 0xe6e998fc, 
 cGZWin::cGZWin(cIGZWinMgr* mgr, cIGZKeyboard* keyboard)
     : mgr_(mgr), keyboard_(keyboard), children_(new ChildList) {
     if (mgr_) mgr_->AddWindowToValidList(this);
+    OCB_LIVE_INC("cGZWin");
 }
 
 cGZWin::~cGZWin() {
+    OCB_LIVE_DEC("cGZWin");
     ChildDeleteAll();
     Shutdown();
     mgr_->CleanUpWindowReferences(this);

@@ -12,6 +12,7 @@
 #include "rz/cRZMessage2Standard.h"
 #include "sc4/GeometryUtilities.h"
 #include "sc4/SCPropertyHelp.h"
+#include "platform/LiveCount.h"
 
 namespace sc4 {
 namespace {
@@ -116,9 +117,11 @@ cSC4MySimDispatch::cSC4MySimDispatch(IMySimDispatchOwner* owner) : owner_(owner)
     // The cLocation members are default-constructed to the cLocation ctor values (x/z = -1000, cells = -1,
     // hasOccupant = true). The ctor also pre-sets the tuning values the original stores (0xa/0xa/5/0/5).
     if (owner_) owner_->AddRef();
+    OCB_LIVE_INC("cSC4MySimDispatch");
 }
 
 cSC4MySimDispatch::~cSC4MySimDispatch() {
+    OCB_LIVE_DEC("cSC4MySimDispatch");
     // Original order: owner (+0x170) first, then the route/model/destination containers, then path finder (+0x180),
     // clock (+0x178), the (now null) owner test, the automaton occupant (+0x168), the label string, the tracked
     // occupant (+0x130) and the four locations.

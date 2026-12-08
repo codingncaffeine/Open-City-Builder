@@ -7,6 +7,7 @@
 #include "rz/StringConversion.h"
 #include "sc4/DBSegment.h"
 #include "sc4/TablePropertyReader.h"
+#include "platform/LiveCount.h"
 
 namespace sc4 {
 
@@ -21,9 +22,10 @@ const char kMissingTextPrefix[] = "***_NOT_IN_TEXT_DATABASE_*** ";
 IAdviceHost* AdviceHost() { return g_host; }
 void SetAdviceHost(IAdviceHost* host) { g_host = host; }
 
-cSC4Advice::cSC4Advice() { sessionId_ = ++g_nextSessionId; }
+cSC4Advice::cSC4Advice() { sessionId_ = ++g_nextSessionId; OCB_LIVE_INC("cSC4Advice"); }
 
 cSC4Advice::~cSC4Advice() {
+    OCB_LIVE_DEC("cSC4Advice");
     if (eventSubject_) eventSubject_->Release();
 }
 

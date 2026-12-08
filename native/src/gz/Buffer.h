@@ -18,6 +18,7 @@
 #include "gz/StreamOps.h"
 #include "gz/cIGZUnknown.h"
 #include "rz/cRZPoint.h"
+#include "platform/LiveCount.h"
 
 constexpr std::uint32_t kGZCLSID_cGZBuffer = 0xc470d325;
 constexpr std::uint32_t kGZIID_cIGZBuffer = 0x20732180;
@@ -131,7 +132,7 @@ PixelBlitterFn GetPixelBlitterColorKey(const cGZBufferColorType& dst, const cGZB
 
 class cGZBuffer : public cIGZBuffer, public cIGZBufferShade {
 public:
-    cGZBuffer() = default;
+    cGZBuffer() { OCB_LIVE_INC("cGZBuffer"); OCB_LIVE_TRACK("cGZBuffer", this); }
     virtual ~cGZBuffer();
 
     bool QueryInterface(std::uint32_t iid, void** out) override;
