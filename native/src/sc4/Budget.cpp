@@ -410,8 +410,20 @@ void cSC4DepartmentBudget::RecalculateAllLineItemCurrentExpenses() {
         for (const auto& funded : locallyFunded_) {
             std::vector<BudgetItem> items;
             g_host->GetBudgetItemInfo(funded.first, items);
-            for (const BudgetItem& item : items) {
+            for (BudgetItem& item : items) {
                 if (static_cast<std::uint32_t>(item.departmentId) != departmentId_) continue;
+                // port: a save from a port build before 3cc03288 lost the object's line (IBudgetHost::BuildingTypeOf); retail data
+                // always has it, so this never runs on it
+                if (item.lineItemId == 0 && static_cast<std::uint32_t>(item.reserved8) == funded.second) {
+                    const std::uint32_t type = g_host->BuildingTypeOf(funded.first);
+                    if (type != 0 && totals.count(type)) {
+                        g_host->ChangeBudgetItemLine(funded.first, static_cast<int>(item.purpose), type);
+                        item.lineItemId = static_cast<std::int32_t>(type);
+                        if (std::getenv("SC4_BUDGETDEBUG"))
+                            std::fprintf(stderr, "budget: department %08x repaired the lost line of %p: %08x\n", departmentId_,
+                                         static_cast<void*>(funded.first), type);
+                    }
+                }
                 auto it = totals.find(static_cast<std::uint32_t>(item.lineItemId));
                 if (it == totals.end()) continue;
                 // the Mac build forms localFunding * 100 first (0x100245113); the Windows build multiplies

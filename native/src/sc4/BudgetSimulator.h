@@ -248,7 +248,8 @@ public:
     // IBudgetHost (spBudgetSim facing the department budgets); `purpose` indexes the object's budget item arrays
     bool GetBudgetItemForPurpose(cISCPropertyHolder* holder, std::uint32_t purpose, BudgetItem& item) override;
     bool GetBudgetItemInfo(cISCPropertyHolder* holder, std::vector<BudgetItem>& items) override;
-    void ChangeBudgetItemLine(cISCPropertyHolder* holder, int purpose, std::uint32_t lineItemId);
+    void ChangeBudgetItemLine(cISCPropertyHolder* holder, int purpose, std::uint32_t lineItemId) override;
+    std::uint32_t BuildingTypeOf(cISCPropertyHolder* holder) override;
     void ChangeBudgetItemCost(cISCPropertyHolder* holder, std::uint32_t purpose, std::int64_t cost) override;
     void ChangeBudgetItemLocalFunding(cISCPropertyHolder* holder, std::uint32_t purpose, float funding) override;
     void AddBudgetItemToBudget(cISCPropertyHolder* holder, int purpose);

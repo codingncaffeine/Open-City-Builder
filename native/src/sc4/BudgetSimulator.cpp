@@ -11,6 +11,7 @@
 #include <cstring>
 
 #include "gz/StreamOps.h"
+#include "sc4/BuildingOccupant.h"
 #include "sc4/DBSegment.h"
 
 namespace sc4 {
@@ -526,6 +527,15 @@ void cSC4BudgetSimulator::FundingPercentageChanged(cSC4DepartmentBudget* departm
 void cSC4BudgetSimulator::PostBudgetMessage(std::uint32_t type, cSC4DepartmentBudget* department, std::uint32_t id,
                                             std::uint32_t extra) {
     if (g_environment) g_environment->PostBudgetMessage(type, department, id, extra);
+}
+
+std::uint32_t cSC4BudgetSimulator::BuildingTypeOf(cISCPropertyHolder* holder) {
+    void* raw = nullptr;
+    if (!holder || !holder->QueryInterface(kGZIID_cISC4BuildingOccupant, &raw) || !raw) return 0;
+    auto* building = static_cast<cISC4BuildingOccupant*>(raw);
+    const std::uint32_t type = building->GetBuildingType();
+    building->Release();
+    return type;
 }
 
 void cSC4BudgetSimulator::NotifyLocalFundingChanged(cISCPropertyHolder* holder) {

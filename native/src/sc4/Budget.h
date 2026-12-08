@@ -60,6 +60,11 @@ public:
     virtual void PostBudgetMessage(std::uint32_t type, cSC4DepartmentBudget* department, std::uint32_t id, std::uint32_t extra) = 0;
     // a funded object that answers interface 0x26bb767e is told its local funding changed (message 0x6a5fd3fd)
     virtual void NotifyLocalFundingChanged(cISCPropertyHolder* holder) = 0;
+    // Port: the repair of saves port builds wrote before the budget item writers gave the object its own property (3cc03288): such
+    // an object came back with budget line 0. Every writer gives an object without a line its building's type, so the recount
+    // puts that back (BuildingTypeOf: 0 when the holder is no building).
+    virtual std::uint32_t BuildingTypeOf(cISCPropertyHolder* holder) { (void)holder; return 0; }
+    virtual void ChangeBudgetItemLine(cISCPropertyHolder* holder, int purpose, std::uint32_t lineItemId) { (void)holder, (void)purpose, (void)lineItemId; }
     virtual std::string LoadLocalizedString(std::uint32_t group, std::uint32_t instance) = 0;                         // cSLString
     virtual std::string BuildingName(std::uint32_t buildingType) = 0;                                                 // building dev sim 0x130
 };
