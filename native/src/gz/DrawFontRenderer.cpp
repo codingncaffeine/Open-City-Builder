@@ -88,6 +88,8 @@ bool cGZDrawFontRenderer::DrawBegin(cIGZFont* font, void* surface, eRenderingMod
     static const bool trace = std::getenv("SC4_FONTDEBUG") != nullptr;
     direct_ = true;
     originX_ = originY_ = 0;
+    directScaleX_ = directScaleY_ = 1.0f;   // native (phase 9): set below only for a buffer drawn at a larger detail
+    directPixels_ = nullptr;
     cIGZBufferDrawTarget* target = nullptr;
     auto* unknown = static_cast<cIGZUnknown*>(static_cast<cIGZBuffer*>(surface));
     void* queried = nullptr;
@@ -109,8 +111,6 @@ bool cGZDrawFontRenderer::DrawBegin(cIGZFont* font, void* surface, eRenderingMod
             const cRZPoint origin = context->GetOrigin();   // vslot 0x70
             originX_ = origin.x;
             originY_ = origin.y;
-            directScaleX_ = directScaleY_ = 1.0f;
-            directPixels_ = nullptr;
             // native (phase 9): a buffer drawn at a larger detail
             auto* detail = dynamic_cast<gz::IDetailTarget*>(static_cast<cIGZBuffer*>(surface));
             if (float sx, sy; detail && detail->DetailPixels() && detail->DetailScale(sx, sy)) {
