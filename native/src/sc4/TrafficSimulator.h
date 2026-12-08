@@ -798,6 +798,7 @@ private:
     bool initialized_ = false;
     std::uint32_t cycleState_ = 0;
     int unitsPerSlice_ = 64;
+    int sliceUnitsLeft_ = 0;   // port (phase 14): the searches left of a slice a timer stopped (SplitSearchSlices)
     int cellsX_ = 0, cellsZ_ = 0;
     cSC4SimGrid<std::uint8_t>* airMap_ = nullptr;           // 0x89d5c3a2
     cSC4SimGrid<float>* peakVolume_ = nullptr;              // 0x69d5c3ac
@@ -845,7 +846,9 @@ private:
     void EnterState(std::uint32_t state);
     void ResetSources();
     bool ConfirmTripsPhase(int& units);              // state 16
-    bool SearchPhase(bool reRoute, int& units);      // states 17 / 18
+    // states 17 / 18; port (phase 14): `timer` also ends a slice in a city larger than 256 cells (see the definition)
+    bool SearchPhase(bool reRoute, int& units, const cSC4LimitTimer* timer = nullptr);
+    bool SplitSearchSlices() const;
     void ConfirmSourceTrips(ITrafficLot& source);    // 0x0071D920
     int PerformPathSearch(ITrafficLot& source, cSC4TripData& trip);   // 0x0071C6C0: 1 found, 0 not found
     void SetupTripFor(ITrafficLot& source, cSC4TripData& trip);       // 0x0070EC40

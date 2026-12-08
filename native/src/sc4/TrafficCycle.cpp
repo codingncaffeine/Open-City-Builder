@@ -1233,8 +1233,12 @@ bool cSC4TrafficSimulator::WorkOnSimCycle(const cSC4LimitTimer& timer) {
     switch (cycleState_) {
         case 0: StartRecalc(); break;
         case 16: finished = ConfirmTripsPhase(units); break;
-        case 17: finished = SearchPhase(true, units); break;
-        case 18: finished = SearchPhase(false, units); break;
+        case 17:
+        case 18:
+            if (SplitSearchSlices() && sliceUnitsLeft_ > 0) units = sliceUnitsLeft_;   // the rest of a slice a timer stopped
+            finished = SearchPhase(cycleState_ == 17, units, &timer);
+            sliceUnitsLeft_ = !finished && SplitSearchSlices() && units > 0 ? units : 0;
+            break;
         case 15: finished = FinishTripMap(timer); break;
         case 2: finished = CreateMaps(timer); break;
         case 4: finished = CreateFinalMap(timer); break;
@@ -1319,9 +1323,12 @@ bool cSC4TrafficSimulator::DoDailySimulation() {
             if (s == 2 || s == 11) { result = true; break; }
             continue;
         }
+        if (sliceUnitsLeft_ > 0) continue;   // port: a split slice is finished before the day's quota is looked at (the timer ends the call)
         if (cycleState_ >= 16 && cycleState_ <= 18 && dayIndex_ < days_ &&
             std::uint64_t(processed_) >= std::uint64_t(total_) * (dayIndex_ + 1) / days_) {
             ++dayIndex_;
+            if (Debug()) std::fprintf(stderr, "traffic: day %u state %u: %u of %u searched (day %u of %u)\n", host_->SimDateNumber(), cycleState_,
+                                      processed_, total_, dayIndex_, days_);
             result = true;
             break;
         }
@@ -1522,7 +1529,18 @@ int cSC4TrafficSimulator::PerformPathSearch(ITrafficLot& source, cSC4TripData& t
 }
 
 // ReRouteTrips (17) and FullTrips (18): the source's status-1 (re-route) or status-0 (full search) trips.
-bool cSC4TrafficSimulator::SearchPhase(bool reRoute, int& units) {
+// Port (phase 14, the 512x512 Cities mod): a slice is unitsPerSlice_ (64) path searches. In a 512-cell city one slice took 22 ms
+// on average and up to 98 ms (a 256-cell control: 12 ms at most), holding the frame. There a slice may stop when the daily call's
+// timer runs out (after at least one search) and is finished by the next calls (SplitSearchSlices, DoDailySimulation): every day
+// does the same searches in the same order as the original, spread over more calls. A city up to 256 cells is unchanged.
+bool cSC4TrafficSimulator::SplitSearchSlices() const {
+    static const bool unitsOnly = std::getenv("SC4_TRAFFICUNITSONLY") != nullptr;   // dev: the original's slices in every city
+    return WideCells() && !unitsOnly;
+}
+
+bool cSC4TrafficSimulator::SearchPhase(bool reRoute, int& units, const cSC4LimitTimer* timer) {
+    const bool timed = timer && SplitSearchSlices();
+    bool searched = false;
     while (sourceIndex_ < sources_.size()) {
         ITrafficLot& source = *sources_[sourceIndex_];
         std::list<cSC4TripData>* trips = source.TripList(source.TrafficSource());
@@ -1530,7 +1548,9 @@ bool cSC4TrafficSimulator::SearchPhase(bool reRoute, int& units) {
             for (auto it = trips->begin(); it != trips->end(); ++it) {
                 cSC4TripData& trip = *it;
                 if (trip.kind != (reRoute ? 1 : 0)) continue;
+                if (timed && searched && timer->Expired()) return false;
                 if (units-- <= 0) return false;
+                searched = true;
                 if (reRoute && !CapacityStillAvailable(trip)) {
                     trip.kind = 0;
                     ++toSearch_;
@@ -1586,6 +1606,8 @@ bool cSC4TrafficSimulator::SearchPhase(bool reRoute, int& units) {
         continueSearch_ = false;
     }
     if (!reRoute) std::swap(typeCountsBuilding_, typeCountsPublished_);
+    if (Debug()) std::fprintf(stderr, "traffic: search phase %s done at day %u: %u searched, %zu sources\n", reRoute ? "re-route" : "new",
+                              host_->SimDateNumber(), processed_, sources_.size());
     return true;
 }
 
