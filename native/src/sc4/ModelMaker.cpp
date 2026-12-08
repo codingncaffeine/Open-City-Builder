@@ -852,6 +852,10 @@ void cSC4ModelMaker::UpdateModelLoadRect() {
     if (loadRect_.z0 < 0) loadRect_.z0 = 0;
     if (citySizeX_ <= loadRect_.x1) loadRect_.x1 = citySizeX_ - 1;
     if (citySizeZ_ <= loadRect_.z1) loadRect_.z1 = citySizeZ_ - 1;
+    static const bool rectDebug = std::getenv("SC4_LOADRECTDEBUG") != nullptr;
+    if (rectDebug)
+        std::fprintf(stderr, "ModelMaker: load rect %d,%d..%d,%d focus %d,%d (ground %.0f,%.0f..%.0f,%.0f) zoom %d\n", loadRect_.x0, loadRect_.z0,
+                     loadRect_.x1, loadRect_.z1, focusX_, focusZ_, rect[0], rect[1], rect[2], rect[3], viewZoom);
 }
 
 void cSC4ModelMaker::DoZoomAndRotationChange(int oldZoom, int oldRotation, int zoom, int rotation) {
