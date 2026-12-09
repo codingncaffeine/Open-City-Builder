@@ -30,6 +30,7 @@ void NativeOneWayReport(int x0, int z0, int x1, int z1);   // kit verb `oneway` 
 void NativeBridgeChooser(std::uint32_t type, int x1, int z1, int x2, int z2, int row);   // kit verb `bridgechoose` (NativeNetworkTool.cpp)
 void NativeTunnelParams(std::uint32_t type);                 // kit verb `tunnelparams` (NativeNetworkTool.cpp)
 void NativeTerrainLine(int x1, int z1, int x2, int z2);     // kit verb `heights`
+void NativeCellScreen(int x, int z);                         // kit verb `cellscreen`
 void NativeTunnelReport();                                  // kit verb `tunnels`
 void NativeConstructionCrewReport(int x0, int z0, int x1, int z1);   // kit verb `crews [X0 Z0 X1 Z1]` (NativeNetworkCrewReport.cpp)
 void NativeTrafficTunnelReport();                           // kit verb `tunnels`, the traffic simulator's half (NativeTraffic.cpp)

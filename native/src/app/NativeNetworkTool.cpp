@@ -1006,6 +1006,23 @@ void NativeTerrainLine(int x1, int z1, int x2, int z2) {
     std::printf("\n");
 }
 
+// Kit verb `cellscreen X Z`: the viewport point of a cell's center at its mean terrain height under the current camera
+// (read only), to drive the same cells in another build by mouse.
+void NativeCellScreen(int x, int z) {
+    sc4::cSTETerrain* terrain = Terrain();
+    sc4::cSC43DRender* render = CityRenderer();
+    SC4ViewUtilities* view = render ? render->GetViewUtilities() : nullptr;
+    if (!terrain || !view) {
+        std::printf("cellscreen: no city view\n");
+        return;
+    }
+    float c[4];
+    terrain->GetCellCornerAltitudes(static_cast<std::uint32_t>(x), static_cast<std::uint32_t>(z), c);
+    float point[3] = {x * 16.0f + 8.0f, (c[0] + c[1] + c[2] + c[3]) * 0.25f, z * 16.0f + 8.0f};
+    view->ProjectPointToViewportCoordinates2D(point);
+    std::printf("cellscreen %d,%d: %.1f,%.1f\n", x, z, point[0], point[1]);
+}
+
 // Kit verb `tunnels`: every tunnel portal occupant of the city: its cell, network flags, portal model, the portal at the
 // other end, and its paths (how many end at the other portal's first path points, as MakeTunnelPaths links them).
 void NativeTunnelReport() {
