@@ -128,7 +128,8 @@ public:
     void ReadWaterRecord(cIGZIStream& stream);                                // the body of LoadWaterInfo
     void ResetWaterToSeaLevel(const TerrainRect& rect);                       // @ 0x10072e648
     void UpdateBodiesOfWater();                                               // @ 0x10072f50a
-    void FloodFillBodyOfWater(int x, int z, std::uint16_t id);                // @ 0x100730d26
+    // @ 0x100730d26; `navigable` (port): per cell -1 not asked yet, 0 / 1 IsNavigable's answer, kept for the whole rebuild
+    void FloodFillBodyOfWater(int x, int z, std::uint16_t id, std::vector<std::int8_t>& navigable);
     void AnimateWater();                                                      // @ 0x10072f5f0
     void EndBrushScrub(std::uint32_t brushType, std::uint32_t arg);           // @ 0x10072f696
     void CreateSpring(int vertex) { info_[static_cast<std::size_t>(vertex)].flow[0] += 1.0f; }   // @ 0x100730b16
