@@ -2297,6 +2297,161 @@ bool cSC4NetworkTool::GetCrossSections(const cSC4NetworkCellInfo& cell, std::uin
     return true;
 }
 
+// NAM.dll's network slopes (nam-dll 1.4.2 NetworkSlopes.cpp, LGPL-3.0; our own code): on-slope transition pieces get a
+// slope allowance of their level height, 45-degree curves and diagonals get constraints of their own, two-network pieces
+// that are not intersections keep the slope of their main network, and straight pieces next to an on-slope piece skip the
+// constraints that would hold it level.
+namespace nam_slopes {
+
+enum Corner : std::uint8_t { NW = 0, SW = 1, SE = 2, NE = 3 };
+enum Side : std::uint8_t { West = 0, North = 1, East = 2, South = 3 };
+
+constexpr Corner RotateCorner(Corner corner, std::uint8_t rf) {
+    return static_cast<Corner>(((corner - (rf & 0x3)) & 0x3) ^ (rf >> 6 | rf >> 7));
+}
+constexpr Side RotateSide(Side side, std::uint8_t rf) {
+    const std::uint8_t x = static_cast<std::uint8_t>((side + rf) & 0x3);
+    return static_cast<Side>((rf & 0x80) ? (x * 3 + 2) & 0x3 : x);
+}
+constexpr std::uint8_t RotateRf(std::uint8_t x, std::uint32_t rotation) {
+    return static_cast<std::uint8_t>((x + (0x1 | (x >> 6)) * (rotation & 0x3)) & 0x83);
+}
+constexpr std::uint32_t Mask(int a, int b) { return (1u << a) | (1u << b); }
+constexpr std::uint32_t Rotl(std::uint32_t v, int n) { return (v << n) | (v >> (32 - n)); }
+constexpr int kRoad = 0, kRail = 1, kAvenue = 6, kLightRail = 8, kMonorail = 9, kOneWay = 10, kDirt = 11;
+constexpr std::uint32_t kAllNetworks = 0x1fff;
+
+struct Key {
+    std::uint32_t types, edges1, edges2;
+    bool operator==(const Key&) const = default;
+};
+struct KeyHash {
+    std::size_t operator()(const Key& k) const noexcept {
+        std::size_t h = 5381;
+        h = ((h << 5) + h) + k.types;
+        h = ((h << 5) + h) + k.edges1;
+        h = ((h << 5) + h) + k.edges2;
+        return h;
+    }
+};
+struct Onslope {
+    Side ground;
+    float height;
+    bool firstIsMain;
+    int variableCorner;   // -1: none (diagonal transitions name the corner that moves)
+};
+constexpr float kRoadL1 = 7.5f, kRoadL2 = 15.0f, kRailL1 = 7.5f, kRailL2 = 15.5f;
+
+const std::unordered_map<Key, Onslope, KeyHash>& OnslopePieces() {
+    static const std::unordered_map<Key, Onslope, KeyHash> table = [] {
+        struct Row { Key key; Onslope spec; };
+        const Row rows[] = {
+            // viaducts
+            {{Mask(kRoad, kDirt), 0x00040004, 0x00020001}, {West, kRoadL1, true, -1}},
+            {{Mask(kRoad, kDirt), 0x00040004, 0x00020003}, {West, kRoadL2, true, -1}},
+            {{Mask(kRail, kOneWay), 0x00040000, 0x00020002}, {West, kRoadL1, false, -1}},
+            {{Mask(kLightRail, kOneWay), 0x00040000, 0x00020002}, {West, kRoadL2, false, -1}},
+            {{Mask(kAvenue, kDirt), 0x04040004, 0x00020001}, {West, kRoadL1, true, -1}},
+            {{Mask(kAvenue, kDirt), 0x00040404, 0x00020003}, {West, kRoadL1, true, -1}},
+            {{Mask(kAvenue, kDirt), 0x04040004, 0x00010002}, {West, kRoadL2, true, -1}},
+            {{Mask(kAvenue, kDirt), 0x00040404, 0x00030002}, {West, kRoadL2, true, -1}},
+            // RHW
+            {{Mask(kRail, kDirt), 0x00040000, 0x00020002}, {West, kRoadL1, false, -1}},
+            {{Mask(kMonorail, kDirt), 0x00040000, 0x00020002}, {West, kRoadL2, false, -1}},
+            {{Mask(kRail, kDirt), 0x00000004, 0x00000401}, {West, kRoadL1, false, SE}},
+            {{Mask(kRail, kDirt), 0x00000004, 0x04000003}, {West, kRoadL1, false, NE}},
+            {{Mask(kRail, kDirt), 0x04040400, 0x04010000}, {West, kRoadL1, false, NW}},
+            {{Mask(kRail, kDirt), 0x04040400, 0x00030400}, {West, kRoadL1, false, SW}},
+            {{Mask(kRail, kDirt), 0x00040000, 0x00000401}, {West, kRoadL2, false, SE}},
+            {{Mask(kRail, kDirt), 0x00040000, 0x04000003}, {West, kRoadL2, false, NE}},
+            {{Mask(kRail, kDirt), 0x00040004, 0x04010000}, {West, kRoadL2, false, NW}},
+            {{Mask(kRail, kDirt), 0x00040004, 0x00030400}, {West, kRoadL2, false, SW}},
+            // viaducts / RHW legacy
+            {{Mask(kLightRail, kDirt), 0x00040400, 0x00000002}, {West, kRoadL1, false, -1}},
+            {{Mask(kLightRail, kDirt), 0x00040404, 0x00000002}, {West, kRoadL2, false, -1}},
+            // rail
+            {{Mask(kRail, kMonorail), 0x00020404, 0x00000002}, {West, kRailL1, true, -1}},
+            {{Mask(kRail, kMonorail), 0x00040402, 0x00020000}, {West, kRailL2, true, -1}},
+            {{Mask(kRail, kMonorail), 0x00000304, 0x03010000}, {West, kRailL1, true, SE}},
+            {{Mask(kRail, kMonorail), 0x01000004, 0x00030100}, {West, kRailL1, true, NE}},
+            {{Mask(kRail, kMonorail), 0x04010400, 0x03040000}, {West, kRailL1, true, NW}},
+            {{Mask(kRail, kMonorail), 0x04030400, 0x00040100}, {West, kRailL1, true, SW}},
+            {{Mask(kRail, kMonorail), 0x00040301, 0x03010000}, {West, kRailL2, true, SE}},
+            {{Mask(kRail, kMonorail), 0x01040003, 0x00030100}, {West, kRailL2, true, NE}},
+            {{Mask(kRail, kMonorail), 0x03040004, 0x00010000}, {West, kRailL2, true, NW}},
+            {{Mask(kRail, kMonorail), 0x00040104, 0x00030000}, {West, kRailL2, true, SW}},
+            // rail legacy
+            {{Mask(kRail, kDirt), 0x00040404, 0x00020002}, {West, kRailL1, true, -1}},
+            {{Mask(kRail, kDirt), 0x00040400, 0x00020002}, {West, kRailL2, true, -1}},
+            {{Mask(kRail, kDirt), 0x00000004, 0x03010000}, {West, kRailL1, true, SE}},
+            {{Mask(kRail, kDirt), 0x00000004, 0x00030100}, {West, kRailL1, true, NE}},
+            {{Mask(kRail, kDirt), 0x04040400, 0x03010000}, {West, kRailL1, true, NW}},
+            {{Mask(kRail, kDirt), 0x04040400, 0x00030100}, {West, kRailL1, true, SW}},
+            {{Mask(kRail, kDirt), 0x00040000, 0x03010000}, {West, kRailL2, true, SE}},
+            {{Mask(kRail, kDirt), 0x00040000, 0x00030100}, {West, kRailL2, true, NE}},
+            {{Mask(kRail, kDirt), 0x00040004, 0x03010000}, {West, kRailL2, true, NW}},
+            {{Mask(kRail, kDirt), 0x00040004, 0x00030100}, {West, kRailL2, true, SW}},
+        };
+        std::unordered_map<Key, Onslope, KeyHash> all;
+        for (const Row& row : rows) {   // later rotations overwrite, as the DLL's map assignment does
+            for (std::uint32_t r = 0; r < 4; ++r) {
+                const int n = static_cast<int>(r) * 8;
+                const Key key = r == 0 ? row.key : Key{row.key.types, Rotl(row.key.edges1, n), Rotl(row.key.edges2, n)};
+                Onslope spec = row.spec;
+                spec.ground = RotateSide(row.spec.ground, static_cast<std::uint8_t>(r));
+                if (spec.variableCorner >= 0)
+                    spec.variableCorner = RotateCorner(static_cast<Corner>(spec.variableCorner), static_cast<std::uint8_t>(r));
+                all[key] = spec;
+            }
+        }
+        return all;
+    }();
+    return table;
+}
+
+enum CurveType : std::uint8_t { Curve45Diag, Curve45Orth, Curve45Kink, Diagonal, Curve45DoubleKink };
+struct Curve {
+    CurveType type;
+    std::uint8_t rf;
+};
+constexpr std::uint32_t Octal(std::uint8_t w, std::uint8_t n, std::uint8_t e, std::uint8_t s) {
+    return std::uint32_t(s) << 24 | std::uint32_t(e) << 16 | std::uint32_t(n) << 8 | std::uint32_t(w);
+}
+const std::unordered_map<std::uint32_t, Curve>& CurvePieces() {
+    static const std::unordered_map<std::uint32_t, Curve> table = [] {
+        const std::pair<std::uint32_t, Curve> rows[] = {
+            {Octal(000, 000, 001, 013), {Curve45Diag, 0}},       {Octal(003, 000, 000, 011), {Curve45Diag, 0x80}},
+            {Octal(000, 002, 000, 011), {Curve45Orth, 0}},       {Octal(000, 002, 000, 013), {Curve45Orth, 0x80}},
+            {Octal(000, 000, 002, 013), {Curve45Kink, 0}},       {Octal(002, 000, 000, 011), {Curve45Kink, 0x80}},
+            {Octal(000, 000, 011, 013), {Curve45DoubleKink, 0}}, {Octal(013, 000, 000, 011), {Curve45DoubleKink, 0x80}},
+            {Octal(000, 000, 001, 003), {Diagonal, 0}},
+        };
+        std::unordered_map<std::uint32_t, Curve> all;
+        for (const auto& [key, curve] : rows) {
+            all[key] = curve;
+            for (std::uint32_t r = 1; r < 4; ++r) all[Rotl(key, static_cast<int>(r) * 8)] = {curve.type, RotateRf(curve.rf, r)};
+        }
+        return all;
+    }();
+    return table;
+}
+
+std::uint32_t CountConnections(std::uint32_t edges, std::uint8_t mask) {
+    const std::uint32_t m = mask;
+    return ((edges & m << 24) != 0) + ((edges & m << 16) != 0) + ((edges & m << 8) != 0) + ((edges & m) != 0);
+}
+bool IsMultiType(std::uint32_t flags) { return (flags & (flags - 1) & kAllNetworks) != 0; }
+bool IsPureDiag(std::uint32_t e) { return e == 0x03010000 || e == 0x00030100 || e == 0x00000301 || e == 0x01000003; }
+bool IsPureOrth(std::uint32_t e) { return (e & ~0x00040004u) == 0x02000200 || (e & ~0x04000400u) == 0x00020002; }
+// A falsie (two networks sharing a tile without an intersection) whose first network is the straight one.
+bool IsFalsieFirst(std::uint32_t e1, std::uint32_t e2, bool diag) {
+    if (!(diag ? IsPureDiag(e1) : IsPureOrth(e1))) return false;
+    const std::uint32_t n2 = CountConnections(e2, 0xff);
+    return n2 >= 3 || (n2 == 2 && !IsPureOrth(e2) && !IsPureDiag(e2));
+}
+
+}  // namespace nam_slopes
+
 // i386 0x001440c2. A piece with three or four sides (other than a straight crossing of one type), or a two-sided piece
 // of a type with special pieces (+0xf0) whose edges carry a special bit, gets one height for all four corners. The
 // others get, per crossed edge, level cross sections, the slope limit between consecutive sections and the smoothness
@@ -2304,6 +2459,10 @@ bool cSC4NetworkTool::GetCrossSections(const cSC4NetworkCellInfo& cell, std::uin
 void cSC4NetworkTool::InsertSlopeAndSmoothnessConstraintsForCell(std::uint32_t cellKey) {
     const cSC4NetworkCellInfo* cell = GetCellInfo(cellKey);
     if (!cell || cell->unknown5a || cell->solvedOrImmovable || !constraintA_) return;            // i386 +0x52 / +0x53
+    if (const native::NamSettings* nam = native::NamOn(); nam && nam->networkSlopes) {   // NAM.dll's hook at Windows 006366c5
+        InsertSlopeAndSmoothnessConstraintsForCellNam(*cell);
+        return;
+    }
     INetworkConstraintSatisfier* satisfier = constraintA_;
     const std::int32_t own = cell->buildable ? kLotConnectionVertexOffset : 0;
     const std::uint32_t flags = cell->networkFlags;
@@ -2340,6 +2499,198 @@ void cSC4NetworkTool::InsertSlopeAndSmoothnessConstraintsForCell(std::uint32_t c
         if (before.a >= 0 && here.a >= 0 && here.a != before.a) satisfier->InsertSlopeConstraint(before.a, here.a, slope);
         if (here.a >= 0 && after.a >= 0 && after.a != here.a) satisfier->InsertSlopeConstraint(here.a, after.a, slope);
         InsertSmoothnessConstraint(before.a, here.a, after.a, smoothness);
+    }
+}
+
+// NAM.dll's InsertSlopeAndSmoothnessConstraintsForCell (its hook over Windows 006366c5..00636907; nam-dll 1.4.2
+// insertSlopeAndSmoothnessConstraints). The caller has already left out a null, immovable or held cell.
+void cSC4NetworkTool::InsertSlopeAndSmoothnessConstraintsForCellNam(const cSC4NetworkCellInfo& cell) {
+    using namespace nam_slopes;
+    INetworkToolHost* host = GetNetworkToolHost();
+    static const cSC4NetworkSlopeLimits kDefaultLimits;
+    const auto limitsOf = [host](int type) -> const cSC4NetworkSlopeLimits& {
+        const INetworkTypeInfo* info = host ? host->NetworkTypeInfo(static_cast<std::uint32_t>(type)) : nullptr;
+        return info ? info->SlopeLimits() : kDefaultLimits;
+    };
+    const auto eq = [this](std::int32_t a, std::int32_t b) {   // the tool's own wrapper (Windows 00636000)
+        if (a != b && a >= 0 && b >= 0 && constraintA_) constraintA_->InsertEqualityConstraint(static_cast<std::uint32_t>(a), static_cast<std::uint32_t>(b));
+    };
+    const auto slope = [this](std::int32_t a, std::int32_t b, float limit) {
+        if (a >= 0 && b >= 0 && a != b && constraintA_) constraintA_->InsertSlopeConstraint(a, b, limit);
+    };
+    const auto smooth = [this](std::int32_t a, std::int32_t b, std::int32_t c, float limit) { InsertSmoothnessConstraint(a, b, c, limit); };
+    const std::int32_t* v = cell.vertexBaseHeights;
+    const std::uint32_t flags = cell.networkFlags;
+    int type = GetFirstNetworkTypeFromFlags(flags);
+    const std::uint32_t basicConnections = CountConnections(cell.compact54, 0x03);
+    const bool multi = IsMultiType(flags);
+    const bool lot = cell.buildable;
+
+    // on-slope transition or falsie (two networks on the tile)
+    bool falsie = false;
+    const Onslope* onslope = nullptr;
+    if (multi && !lot) {
+        int type2 = GetFirstNetworkTypeFromFlags(flags & (flags - 1));
+        std::uint32_t e1 = cell.tileNeighborhoods[type], e2 = cell.tileNeighborhoods[type2];
+        const auto& table = OnslopePieces();
+        if (auto it = table.find(nam_slopes::Key{flags & kAllNetworks, e1, e2}); it != table.end()) {
+            onslope = &it->second;
+            if (!onslope->firstIsMain) std::swap(type, type2);
+        } else if (IsFalsieFirst(e1, e2, false)) {
+            falsie = true;
+        } else if (IsFalsieFirst(e2, e1, false)) {
+            falsie = true;
+            std::swap(type, type2);
+        } else if (IsFalsieFirst(e1, e2, true)) {
+            falsie = true;
+        } else if (IsFalsieFirst(e2, e1, true)) {
+            falsie = true;
+            std::swap(type, type2);
+        }
+    }
+    // 45-degree curves (not light rail or monorail: their pillars would cross the sloped track)
+    const Curve* curve = nullptr;
+    if (!multi && !lot && (flags & Mask(kLightRail, kMonorail)) == 0) {
+        const auto& table = CurvePieces();
+        if (auto it = table.find(cell.compact54); it != table.end()) curve = &it->second;
+    }
+    const cSC4NetworkSlopeLimits& limits = limitsOf(type);
+    static const bool trace = std::getenv("SC4_NAMDEBUG") != nullptr;
+    if (trace)
+        std::fprintf(stderr, "NAM slopes: cell %u,%u flags %04x edges %08x: %s\n", cell.x, cell.z, flags & kAllNetworks, cell.compact54,
+                     onslope ? "on-slope" : curve ? "curve" : falsie ? "falsie" : "straight or intersection");
+
+    if (onslope) {
+        const float allowance = limits.maxSlope + onslope->height;   // the slope tolerance grows by the level height
+        if (onslope->ground == West || onslope->ground == East) {   // x axis
+            if (onslope->variableCorner >= 0) {
+                const Corner c = static_cast<Corner>(onslope->variableCorner);
+                eq(v[RotateCorner(c, 0x80)], v[RotateCorner(c, 0x02)]);
+                slope(v[c], v[RotateCorner(c, 0x82)], allowance);
+                slope(v[c], v[RotateCorner(c, 0x80)], allowance);
+                slope(v[RotateCorner(c, 0x82)], v[RotateCorner(c, 0x02)], allowance);
+            } else {
+                eq(v[NW], v[SW]);
+                eq(v[NE], v[SE]);
+                slope(v[SW], v[SE], allowance);
+            }
+        } else {   // z axis
+            if (onslope->variableCorner >= 0) {
+                const Corner c = static_cast<Corner>(onslope->variableCorner);
+                eq(v[RotateCorner(c, 0x82)], v[RotateCorner(c, 0x02)]);
+                slope(v[c], v[RotateCorner(c, 0x80)], allowance);
+                slope(v[c], v[RotateCorner(c, 0x82)], allowance);
+                slope(v[RotateCorner(c, 0x80)], v[RotateCorner(c, 0x02)], allowance);
+            } else {
+                eq(v[SE], v[SW]);
+                eq(v[NE], v[NW]);
+                slope(v[SE], v[NE], allowance);
+            }
+        }
+        return;
+    }
+    if (curve) {
+        const auto adjacent = [this, &cell](Side dir) -> cSC4NetworkCellInfo* {
+            const std::uint32_t x = static_cast<std::uint32_t>(kNextX[dir]) + cell.x;
+            const std::uint32_t z = static_cast<std::uint32_t>(kNextZ[dir]) + cell.z;
+            if (x < static_cast<std::uint32_t>(cityWidth_) && z < static_cast<std::uint32_t>(cityHeight_)) return GetCellInfo(x, z);
+            return nullptr;
+        };
+        const std::uint8_t rf = curve->rf;
+        const std::int32_t vNW = v[RotateCorner(NW, rf)], vSW = v[RotateCorner(SW, rf)];
+        const std::int32_t vSE = v[RotateCorner(SE, rf)], vNE = v[RotateCorner(NE, rf)];
+        switch (curve->type) {
+            case Diagonal:   // the constraints of a pure diagonal stay within its own cell
+            case Curve45DoubleKink:
+                eq(vNW, vSE);
+                slope(vNW, vNE, limits.maxSlopeDiagonal);
+                slope(vNW, vSW, limits.maxSlopeDiagonal);
+                smooth(vNE, vNW, vSW, limits.maxSmoothnessDiagonal);
+                break;
+            case Curve45Diag:   // no level pairs: every corner may differ, held by more slope limits
+                slope(vNE, vNW, limits.maxSlopeDiagonal / 2);
+                slope(vNW, vSW, limits.maxSlopeDiagonal / 2);
+                slope(vNE, vSE, limits.maxSlopeDiagonal);
+                slope(vSE, vSW, limits.maxSlopeDiagonal);
+                smooth(vNE, vNW, vSW, limits.maxSmoothnessDiagonal);
+                break;
+            case Curve45Orth:
+                eq(vNW, vNE);
+                eq(vSW, vSE);
+                slope(vNW, vSW, limits.maxSlope);
+                if (cSC4NetworkCellInfo* orth = adjacent(RotateSide(North, rf)); orth && !orth->buildable)
+                    smooth(vSW, vNW, orth->vertexBaseHeights[RotateCorner(NW, rf)], limits.maxSmoothness);
+                if (cSC4NetworkCellInfo* blend = adjacent(RotateSide(South, rf)); blend && !blend->buildable) {
+                    const bool flipped = (rf & 0x80) != 0;   // the outside of the curve
+                    smooth(flipped ? vNE : vNW, flipped ? vSE : vSW, blend->vertexBaseHeights[RotateCorner(flipped ? SE : SW, rf)],
+                           limits.maxSmoothness);
+                }
+                break;
+            case Curve45Kink:
+                eq(vNE, vSE);
+                slope(vNE, vNW, limits.maxSlopeDiagonal / 2);
+                slope(vNW, vSW, limits.maxSlopeDiagonal / 2);
+                smooth(vNE, vNW, vSW, limits.maxSmoothnessDiagonal);
+                if (cSC4NetworkCellInfo* orth = adjacent(RotateSide(East, rf)); orth && !orth->buildable)
+                    smooth(vSW, vSE, orth->vertexBaseHeights[RotateCorner(SE, rf)], limits.maxSmoothness);
+                break;
+        }
+        return;
+    }
+    const INetworkTypeInfo* info = host ? host->NetworkTypeInfo(static_cast<std::uint32_t>(type)) : nullptr;
+    const bool pylons = info && !info->PlacementParams().listD0.empty();   // +0xf0
+    const bool intersection = (basicConnections == 0 || basicConnections > 2) &&
+                              (multi || (cell.compact54 != 0x3010301u && cell.compact54 != 0x1030103u));
+    const bool specialPiece = pylons && (cell.compact54 & 0xf8f8f8f8u) != 0 && basicConnections == 2;
+    if (!falsie && (intersection || specialPiece)) {   // one height for the four corners
+        const std::int32_t own = lot ? kLotConnectionVertexOffset : 0;
+        eq(v[NW] + own, v[SW] + own);
+        eq(v[SW] + own, v[SE] + own);
+        eq(v[SE] + own, v[NE] + own);
+        return;
+    }
+    // straight pieces: per crossed edge, as the game does, without the constraints that would hold an on-slope neighbour level
+    std::unordered_map<std::uint32_t, bool> onslopeCache{{cell.x + (cell.z << 16), false}};
+    const auto cellIsOnslope = [this, &onslopeCache](std::uint32_t key) {
+        if (auto it = onslopeCache.find(key); it != onslopeCache.end()) return it->second;
+        bool result = false;
+        const cSC4NetworkCellInfo* other = GetCellInfo(key);
+        if (other && !other->buildable && IsMultiType(other->networkFlags)) {
+            const int a = GetFirstNetworkTypeFromFlags(other->networkFlags);
+            const int b = GetFirstNetworkTypeFromFlags(other->networkFlags & (other->networkFlags - 1));
+            result = OnslopePieces().count(nam_slopes::Key{other->networkFlags & kAllNetworks, other->tileNeighborhoods[a], other->tileNeighborhoods[b]}) != 0;
+        }
+        onslopeCache[key] = result;
+        return result;
+    };
+    // the cell holding a diagonal cross section's two vertices (an orthogonal one is made diagonal first)
+    const auto sectionCell = [this](std::int32_t v1, std::int32_t v2, std::uint32_t& key) {
+        const std::int32_t total = widthPlusOne_ * (cityHeight_ + 1);
+        if (v1 < 0 || v1 >= total || v2 < 0 || v2 >= total) return false;
+        const std::div_t d1 = std::div(v1, widthPlusOne_), d2 = std::div(v2, widthPlusOne_);
+        key = static_cast<std::uint32_t>(std::min(d1.rem, d2.rem)) + (static_cast<std::uint32_t>(std::min(d1.quot, d2.quot)) << 16);
+        return true;
+    };
+    for (int side = 0; side < 4; ++side) {
+        tCrossSection here, before, after;
+        bool diagonal = false;
+        if (!GetCrossSections(cell, static_cast<std::uint32_t>(type), side, here, before, after, diagonal)) continue;
+        const float maxSlope = diagonal ? limits.maxSlopeDiagonal : limits.maxSlope;
+        const float smoothness = diagonal ? limits.maxSmoothnessDiagonal : limits.maxSmoothness;
+        eq(here.a, here.b);
+        std::uint32_t keyB = 0, keyC = 0;
+        bool onslopeB = false, onslopeC = false;
+        if (diagonal ? sectionCell(before.a, before.b, keyB) : sectionCell(here.a, before.b, keyB)) onslopeB = cellIsOnslope(keyB);
+        if (diagonal ? sectionCell(after.a, after.b, keyC) : sectionCell(here.a, after.b, keyC)) onslopeC = cellIsOnslope(keyC);
+        if (!onslopeB) {
+            eq(before.a, before.b);
+            slope(before.a, here.a, maxSlope);
+        }
+        if (!onslopeC) {
+            eq(after.a, after.b);
+            slope(here.a, after.a, maxSlope);
+        }
+        if (!onslopeB && !onslopeC) smooth(before.a, here.a, after.a, smoothness);
     }
 }
 

@@ -950,6 +950,7 @@ public:
     void ComputeInitialSmoothingSet(int pad);
     void InsertConstraintsForCellsToBeSmoothed(const std::unordered_set<std::uint32_t>& cells);
     void InsertSlopeAndSmoothnessConstraintsForCell(std::uint32_t cellKey);
+    void InsertSlopeAndSmoothnessConstraintsForCellNam(const cSC4NetworkCellInfo& cell);   // NAM.dll network slopes
     void InsertSmoothnessConstraint(int vertexA, int vertexB, int vertexC, float limit);
     // cSC4NetworkTool::tCrossSection: the two vertex ids across an edge (-1 = none).
     struct tCrossSection {
