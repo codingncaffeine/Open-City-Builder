@@ -789,6 +789,7 @@ struct StubView3DWin final : IView3DWinHost {
     bool PopupModalDialogsSafe() override { return ActiveWinMgr() && ActiveWinMgr()->modalDialogs; }
     bool PopupModalDialogsEnabled() override { return ActiveWinMgr() && ActiveWinMgr()->modalDialogs; }
     bool KeepSimulatorRunningWhileViewMoves() override { return native::BuiltinModOn("viewmovesim"); }
+    bool MayorModeTerraforming() override { return native::BuiltinModOn("mayorterraform"); }
     std::uint32_t SimulationFrameCounter() override { return {}; }
     bool FilterUiCommandMessage(cGZMessage& message) override { return native::NativeTutorialFilterUiCommand(message); }
     void TutorialCatalogOpened(cISC4WinCatalogView* catalog) override { native::NativeTutorialCatalogOpened(catalog); }

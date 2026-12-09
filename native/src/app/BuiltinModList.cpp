@@ -303,6 +303,10 @@ const std::vector<BuiltinMod>& BuiltinMods() {
          "The treasury never drops below $1,000,000: what you spend still shows on the budget, and the balance is topped "
          "back up.",
          kCheats, {}, {}, nullptr, true},
+        {"mayorterraform", "Terraforming in Mayor Mode",
+         "The God Mode button opens the whole god panel in a city that has been founded, terraforming tools included, "
+         "as a Shift + Ctrl + Alt click on it does in the shipped game.",
+         kCheats, {}, {}, nullptr, true},
     };
     return mods;
 }
@@ -318,7 +322,7 @@ int ModSlot(const std::string& key) {
                                         "lessabandonment", "privateschool", "industryjobs", "industrypollution", "gentleslopes",
                                         "lowbridges", "privateschoolfunding", "viewmovesim", "hugecities",
                                         "nodemolitionanim", "noplopsmoke", "quietcrews", "gamblingincome",
-                                        "nopower", "nowater", "unlimitedmoney"};
+                                        "nopower", "nowater", "unlimitedmoney", "mayorterraform"};
     for (int i = 0; i < static_cast<int>(std::size(slots)); ++i)
         if (key == slots[i]) return i;
     return -1;

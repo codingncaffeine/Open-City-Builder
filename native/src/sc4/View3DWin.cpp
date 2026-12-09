@@ -3051,7 +3051,7 @@ void cSC4View3DWin::DoPanelCommandGUI(std::uint32_t command) {
             // panel the city allows (4 = the disappearance panel when zoning is allowed, else 0).
             const bool alt = host_ && host_->IsKeyDownNow(0x10) && host_->IsKeyDownNow(0x11) &&
                              host_->IsKeyDownNow(0x12) && (unknown1c8_ >> 8) != 0;
-            if (alt) panel = 0;
+            if (alt || (host_ && host_->MayorModeTerraforming())) panel = 0;
             else panel = (host_ && host_->CanInvokeZoningTool()) ? 4u : 0u;
             break;
         }
@@ -3080,6 +3080,7 @@ void cSC4View3DWin::DoPanelCommandGUI(std::uint32_t command) {
             return;
     }
     CloseSecondaryMenu();                                               // vslot 0x1d8
+    if (std::getenv("SC4_DEBUG")) std::fprintf(stderr, "panel command %08x: panel %u, %s\n", command, panel, toggle ? "show" : "hide");
     if (!toggle) {
         if (currentPanel_ == static_cast<int>(panel)) {
             currentPanel_ = -1;

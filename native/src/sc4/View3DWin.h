@@ -785,6 +785,9 @@ public:
     // Port: the built-in mod "viewmovesim" is on: a scroll or a camera move leaves the simulator running (zooming and
     // rotating still pause it).
     virtual bool KeepSimulatorRunningWhileViewMoves() { return false; }
+    // native: the "Terraforming in Mayor Mode" Cheats row: the God Mode button opens the whole god panel in an established
+    // city, as the shipped Shift + Ctrl + Alt click does
+    virtual bool MayorModeTerraforming() { return false; }
     virtual bool PopupModalDialogsEnabled() = 0;                      // SC4GetPopupModalDialogsEnabled
     virtual std::uint32_t SimulationFrameCounter() = 0;               // (+0x170) vslot 0x48
     virtual bool FilterUiCommandMessage(cGZMessage& message) = 0;     // nsSC4TutorialSystem @ 0x10006008e (true = keep it)
