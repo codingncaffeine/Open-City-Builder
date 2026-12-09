@@ -10,6 +10,7 @@
 // Port note: the original's sets are __gnu_cxx::hash_set; std::unordered_set walks them in another order. Where the
 // walk order matters (which unsolved cell ApplyNetworkRules picks first) a different but equally valid order results.
 #include "sc4/NetworkTool.h"
+#include "sc4/NamSettings.h"
 #include "sc4/Occupant.h"
 #include "sc4/NetworkConstructionCrew.h"
 
@@ -25,6 +26,7 @@
 #include <list>
 #include <deque>
 #include <unordered_map>
+#include <unordered_set>
 
 #include "sc4/NetworkOccupant.h"
 #include "sc4/NetworkBridgeOccupant.h"
@@ -821,6 +823,175 @@ struct tTileVerificationEntry {
 };
 std::multimap<std::uint32_t, std::vector<tTileVerificationEntry>> g_tileVerifyRules;
 
+// NAM.dll's RUL2 engine (nam-dll 1.4.2 Rul2Engine.cpp / RuleEquivalence.cpp, LGPL-3.0; our own code): with it on, every
+// override goes into a set that finds a rule from any of the four symmetric ways of writing it (turned 180 degrees, mirrored
+// either way), instead of the multimap by first piece; AdjustTileSubsets is replaced by AdjustTileSubsetsNam below.
+namespace nam_rul2 {
+
+struct Tile {
+    std::uint32_t id = 0;
+    std::uint8_t rf = 0;   // rotation | flip << 7
+};
+struct Rule {
+    Tile t1, t2, t3, t4;
+};
+
+// The rotation-flip arithmetic of RotFlip.h.
+constexpr std::uint8_t Rotate(std::uint8_t x, std::uint32_t rotation) {
+    return static_cast<std::uint8_t>((x + (0x1 | (x >> 6)) * (rotation & 0x3)) & 0x83);
+}
+constexpr std::uint8_t RelativeToAbsolute(std::uint8_t rf, std::uint32_t dir) { return Rotate(rf, 2 + dir); }
+constexpr std::uint8_t AbsoluteToRelative(std::uint8_t rf, std::uint32_t dir) { return Rotate(rf, 6 - dir); }
+constexpr std::uint8_t Rotate180(std::uint8_t rf) { return static_cast<std::uint8_t>(rf ^ 0x2); }
+constexpr std::uint8_t FlipVertically(std::uint8_t rf) { return static_cast<std::uint8_t>(rf ^ 0x82); }
+constexpr std::uint8_t FlipHorizontally(std::uint8_t rf) { return static_cast<std::uint8_t>(rf ^ 0x80); }
+constexpr std::uint8_t kRotFlips[8] = {0, 1, 2, 3, 0x80, 0x81, 0x82, 0x83};
+
+// The equivalence classes of a rule's two left tiles' rotation-flips under the four symmetries (memo33's metarules
+// EquivRule ordering, as nam-dll's RuleEquivalence.cpp).
+constexpr std::size_t kRfHash[8][8] = {
+    {0, 1, 2, 3, 4, 5, 6, 7},          {8, 9, 3, 11, 7, 13, 14, 15},     {16, 17, 0, 8, 6, 21, 22, 14},
+    {17, 25, 1, 9, 5, 29, 21, 13},     {22, 21, 6, 14, 0, 17, 16, 8},    {14, 13, 7, 15, 3, 9, 8, 11},
+    {6, 5, 4, 7, 2, 1, 0, 3},          {21, 29, 5, 13, 1, 25, 17, 9}};
+constexpr bool kSwapped[8][8] = {
+    {false, false, false, false, false, false, false, false}, {false, false, true, false, true, false, false, false},
+    {false, false, true, true, true, false, false, true},     {true, false, true, true, true, false, true, true},
+    {false, false, true, true, true, false, false, true},     {false, false, true, false, true, false, false, false},
+    {false, false, false, false, false, false, false, false}, {true, false, true, true, true, false, true, true}};
+constexpr std::uint32_t kClassSize[32] = {4, 4, 2, 4, 2, 4, 4, 4, 4, 4, 0, 2, 0, 4, 4, 2, 2, 4, 0, 0, 0, 4, 2, 0, 0, 2, 0, 0, 0, 2, 0, 0};
+constexpr std::uint8_t Ordinal(std::uint8_t rf) { return static_cast<std::uint8_t>(((rf & 3) ^ ((rf << 1) & (rf >> 6))) | (rf >> 5)); }
+static_assert(Ordinal(0x81) == 7 && Ordinal(0x83) == 5 && Ordinal(0x80) == 4, "metarules ordinals");
+std::size_t RfHash(const Rule& r) { return kRfHash[Ordinal(r.t1.rf)][Ordinal(r.t2.rf)]; }
+bool Swapped(const Rule& r) { return kSwapped[Ordinal(r.t1.rf)][Ordinal(r.t2.rf)]; }
+bool Weird(std::size_t rfh) { return kClassSize[rfh] != 4; }
+
+struct Hash {
+    std::size_t operator()(const Rule& r) const noexcept {
+        const std::size_t rfh = RfHash(r);
+        const std::size_t a = r.t1.id, b = r.t2.id;
+        constexpr std::size_t prime = 66403;
+        if (Swapped(r) || (Weird(rfh) && b < a)) return ((prime + b) * prime + a) * prime + rfh;
+        return ((prime + a) * prime + b) * prime + rfh;
+    }
+};
+struct Equal {
+    bool operator()(const Rule& p, const Rule& q) const noexcept {
+        const std::size_t rfh = RfHash(p);
+        if (rfh != RfHash(q)) return false;
+        if (Weird(rfh)) return (p.t1.id == q.t1.id && p.t2.id == q.t2.id) || (p.t1.id == q.t2.id && p.t2.id == q.t1.id);
+        if (Swapped(p) == Swapped(q)) return p.t1.id == q.t1.id && p.t2.id == q.t2.id;
+        return p.t1.id == q.t2.id && p.t2.id == q.t1.id;
+    }
+};
+std::unordered_set<Rule, Hash, Equal> g_rules;
+
+// The DLL's addRuleOverride: a rule with a second tile of 0 (next to a bridge, say) goes in under all eight rotation-flips
+// of that tile, so the lookup needs no special case.
+void Add(const Rule& rule) {
+    if (rule.t2.id != 0) {
+        g_rules.insert(rule);
+        return;
+    }
+    for (std::uint8_t rf : kRotFlips) {
+        Rule copy = rule;
+        copy.t2.rf = rf;
+        g_rules.insert(copy);
+    }
+}
+
+enum Result { kNoMatch, kMatched, kPrevent };
+
+// The DLL's PatchTilePair2: the pair turned into RUL2's frame (dir 2 = cell2 east of cell1), the rule found in any of its
+// four forms, its right side turned back the same way; a rule whose third tile is 0 forbids the pair.
+Result PatchPair(tSolvedCell& c1, tSolvedCell& c2, int dir) {
+    Rule probe;
+    probe.t1 = {c1.pieceType, AbsoluteToRelative(c1.rotationFlip, static_cast<std::uint32_t>(dir))};
+    probe.t2 = {c2.pieceType, AbsoluteToRelative(c2.rotationFlip, static_cast<std::uint32_t>(dir))};
+    const auto it = g_rules.find(probe);
+    if (it == g_rules.end()) return kNoMatch;
+    const Rule& rule = *it;
+    if (rule.t3.id == 0) return kPrevent;
+    const Tile& a = probe.t1;
+    const Tile& b = probe.t2;
+    const auto d = static_cast<std::uint32_t>(dir);
+    const auto set = [&](const Tile& n1, std::uint8_t r1, const Tile& n2, std::uint8_t r2) {
+        c1.pieceType = n1.id;
+        c1.rotationFlip = RelativeToAbsolute(r1, d);
+        c2.pieceType = n2.id;
+        c2.rotationFlip = RelativeToAbsolute(r2, d);
+    };
+    if (a.id == rule.t1.id && a.rf == rule.t1.rf && (b.rf == rule.t2.rf || b.id == 0)) {   // as written
+        set(rule.t3, rule.t3.rf, rule.t4, rule.t4.rf);
+    } else if (a.id == rule.t1.id && a.rf == FlipVertically(rule.t1.rf) && (b.rf == FlipVertically(rule.t2.rf) || b.id == 0)) {
+        set(rule.t3, FlipVertically(rule.t3.rf), rule.t4, FlipVertically(rule.t4.rf));
+    } else if (a.id == rule.t2.id && a.rf == Rotate180(rule.t2.rf) && (b.rf == Rotate180(rule.t1.rf) || b.id == 0)) {
+        set(rule.t4, Rotate180(rule.t4.rf), rule.t3, Rotate180(rule.t3.rf));
+    } else if (a.id == rule.t2.id && a.rf == FlipHorizontally(rule.t2.rf) && (b.rf == FlipHorizontally(rule.t1.rf) || b.id == 0)) {
+        set(rule.t4, FlipHorizontally(rule.t4.rf), rule.t3, FlipHorizontally(rule.t3.rf));
+    } else {
+        return kNoMatch;
+    }
+    return kMatched;
+}
+
+// The surrogate tiles the DLL puts between two pieces that no rule pairs directly: one orthogonal network piece, or two
+// diagonal ones, each pair of the chain matched by its own rule (adjacencies written against the surrogate).
+constexpr Tile kOrthogonalSurrogates[] = {
+    {0x00004B00, 1}, {0x57000000, 1}, {0x05004B00, 1}, {0x5D540000, 1}, {0x08031500, 1},
+    {0x09004B00, 1}, {0x04006100, 1}, {0x0D031500, 1}, {0x02001500, 0}, {0x0A001500, 0}};
+constexpr Tile kDiagonalSurrogates[][2] = {
+    {{0x00000A00, 1}, {0x00000A00, 3}}, {{0x57000200, 1}, {0x57000200, 3}}, {{0x5F500200, 1}, {0x5F500200, 3}},
+    {{0x5D540100, 1}, {0x5D540100, 3}}, {{0x08001A00, 1}, {0x08001A00, 3}}, {{0x09000A00, 1}, {0x09000A00, 3}},
+    {{0x04000200, 2}, {0x04003800, 0}}, {{0x04003800, 0}, {0x04000200, 0}}, {{0x0D001A00, 1}, {0x0D001A00, 3}},
+    {{0x02002200, 1}, {0x02002100, 1}}, {{0x02002100, 1}, {0x02002200, 3}}, {{0x0A002200, 1}, {0x0A002100, 1}},
+    {{0x0A002100, 1}, {0x0A002200, 3}}};
+
+bool Same(const tSolvedCell& x, const tSolvedCell& y) {
+    return x.pieceType == y.pieceType && x.rotationFlip == y.rotationFlip;
+}
+
+Result TryAdjacencies(tSolvedCell& cell1, tSolvedCell& cell2, int dir) {
+    const auto d = static_cast<std::uint32_t>(dir);
+    for (const Tile& surrogate : kOrthogonalSurrogates) {
+        for (bool opposite : {false, true}) {
+            tSolvedCell a = cell1, b{}, c = cell2;
+            b.pieceType = surrogate.id;
+            b.rotationFlip = RelativeToAbsolute(surrogate.rf, opposite ? d + 2 : d);
+            b.cellKey = 0xffffffff;
+            if (PatchPair(a, b, dir) != kMatched || !Same(a, cell1) || a.pieceType == b.pieceType) continue;
+            const tSolvedCell bBefore = b;
+            if (PatchPair(b, c, dir) != kMatched || !Same(b, bBefore) || b.pieceType == c.pieceType || Same(c, cell2)) continue;
+            cell1 = a;
+            cell2 = c;
+            return kMatched;
+        }
+    }
+    for (const auto& pair : kDiagonalSurrogates) {
+        for (bool southBound : {true, false}) {
+            tSolvedCell a = cell1, b{}, c{}, e = cell2;
+            b.pieceType = pair[0].id;
+            b.rotationFlip = RelativeToAbsolute(pair[0].rf, southBound ? d : d + 1);
+            b.cellKey = 0xffffffff;
+            c.pieceType = pair[1].id;
+            c.rotationFlip = RelativeToAbsolute(pair[1].rf, southBound ? d : d + 1);
+            c.cellKey = 0xffffffff;
+            if (PatchPair(a, b, dir) != kMatched || !Same(a, cell1) || a.pieceType == b.pieceType) continue;
+            const tSolvedCell bBefore = b;
+            if (PatchPair(b, c, (dir + (southBound ? 1 : -1)) & 3) != kMatched || !Same(b, bBefore) || Same(c, cell1)) continue;
+            const tSolvedCell cBefore = c;
+            if (PatchPair(c, e, dir) != kMatched || !Same(c, cBefore) || c.pieceType == e.pieceType || b.pieceType == e.pieceType ||
+                Same(e, cell2))
+                continue;
+            cell1 = a;
+            cell2 = e;
+            return kMatched;
+        }
+    }
+    return kNoMatch;
+}
+
+}  // namespace nam_rul2
+
 // (anonymous namespace)::AddRuleOverrides (i386 0x00152142): "piece1,rotation1,flip1,piece2,rotation2,flip2" =
 // the same six for the new pair; a line that does not read six numbers on both sides is skipped.
 void AddRuleOverrides(const cRZString& key, const cRZString& value, void*) {
@@ -837,6 +1008,11 @@ void AddRuleOverrides(const cRZString& key, const cRZString& value, void*) {
     rule.newRotation1 = rotation(b[1], b[2]);
     rule.newPiece2 = static_cast<std::uint32_t>(b[3]);
     rule.newRotation2 = rotation(b[4], b[5]);
+    if (const native::NamSettings* nam = native::NamOn(); nam && nam->rul2Engine) {   // NAM.dll's hook at Windows 0063d316
+        nam_rul2::Add({{rule.piece1, rule.rotation1}, {rule.piece2, rule.rotation2}, {rule.newPiece1, rule.newRotation1},
+                       {rule.newPiece2, rule.newRotation2}});
+        return;
+    }
     g_tileConflictRules.emplace(rule.piece1, rule);
 }
 
@@ -1085,12 +1261,13 @@ void cSC4NetworkTool::ReloadRules() {
         if (cIGZFile* file = host->OpenResourceFile(cGZPersistResourceKey{kNetworkRulesType, kNetworkRulesGroup, 0x10000002})) {
             cRZIniFile ini(file);
             g_tileConflictRules.clear();   // cSC4NetworkTypeInfo::LoadTileConflictRules (i386 0x00151bc0)
+            nam_rul2::g_rules.clear();
             ini.EnumEntries(cRZString("RuleOverrides"), AddRuleOverrides, &g_tileConflictRules);
             file->Release();
         }
         if (std::getenv("SC4_NETDEBUG"))
-            std::fprintf(stderr, "network rules: %zu tile conflict rules, %zu tile verifier patterns\n", g_tileConflictRules.size(),
-                         g_tileVerifyRules.size());
+            std::fprintf(stderr, "network rules: %zu tile conflict rules, %zu NAM RUL2 rules, %zu tile verifier patterns\n",
+                         g_tileConflictRules.size(), nam_rul2::g_rules.size(), g_tileVerifyRules.size());
         if (cIGZFile* file = host->OpenResourceFile(cGZPersistResourceKey{kNetworkRulesType, kNetworkRulesGroup, 0x10000000})) {
             cRZIniFile ini(file);
             ReloadIntersectionRules(ini);
@@ -1361,6 +1538,7 @@ int cSC4NetworkTool::PatchTilePair(std::uint32_t firstPiece, tSolvedCell& first,
 // again; more patches than max(100, 8 x pieces) fail. A forbidden pair fails, or with `retry` drops the piece (its cell goes
 // back to the unsolved set) and starts over.
 bool cSC4NetworkTool::AdjustTileSubsets(std::vector<tSolvedCell>& cells, bool retry) {
+    if (const native::NamSettings* nam = native::NamOn(); nam && nam->rul2Engine) return AdjustTileSubsetsNam(cells);
     if (g_tileConflictRules.empty()) return true;
     const int count8 = static_cast<int>(cells.size()) * 8;
     int budget = count8 < 0x65 ? 100 : count8;
@@ -1434,6 +1612,82 @@ bool cSC4NetworkTool::AdjustTileSubsets(std::vector<tSolvedCell>& cells, bool re
         }
         if (restart) continue;
         if (!changed) return true;
+    }
+}
+
+// NAM.dll's AdjustTileSubsets (its hook over Windows 00634d79..00635282; nam-dll 1.4.2 AdjustTileSubsets2): each solved piece
+// against its four neighbours through the symmetric rule set, then through surrogate adjacencies (from the neighbour's side
+// too when the neighbour is not solved yet); a patched piece is checked again from its first side, at most 101 times; a pass
+// that patched anything runs again. A forbidden pair, more patches than max(100, 8 x pieces), or more than 768 queued cells
+// fails the drag (no dropping and retrying, unlike the game's own).
+bool cSC4NetworkTool::AdjustTileSubsetsNam(std::vector<tSolvedCell>& cells) {
+    constexpr int kMaxRepetitions = 100;
+    constexpr std::size_t kMaxCells = 256 * 3;
+    int budget = static_cast<int>(cells.size()) * 8;
+    if (budget <= kMaxRepetitions) budget = kMaxRepetitions;
+    if (cells.empty()) return true;
+    const auto cellAt = [this](std::uint32_t key) { return worldCache_ ? worldCache_->GetCell(key) : nullptr; };
+    std::size_t index = 0;
+    bool foundMatch = false;
+    int patchesHere = 0;
+    for (;;) {
+        bool patched = false;
+        if (patchesHere <= kMaxRepetitions) {
+            for (int dir = 0; dir < 4 && !patched; ++dir) {
+                const std::uint32_t key = cells[index].cellKey;
+                const std::uint32_t z = key >> 16, x = key & 0xffff;
+                const std::uint32_t next = (static_cast<std::uint32_t>(kNextZ[dir]) + z) * 0x10000 + (static_cast<std::uint32_t>(kNextX[dir]) + x);
+                cSC4NetworkCellInfo* info = cellAt(next);
+                if (!info) continue;
+                tSolvedCell temp;
+                tSolvedCell* cell2 = nullptr;
+                bool local = false;
+                if (info->solvedCellIndex < 0) {
+                    if (!info->occupant) continue;
+                    temp.cellKey = next;
+                    temp.pieceType = info->occupant->PieceId();
+                    temp.rotationFlip = info->occupant->GetRotationAndFlip();
+                    cell2 = &temp;
+                    local = true;
+                } else {
+                    cell2 = &cells[static_cast<std::size_t>(info->solvedCellIndex)];
+                }
+                if (info->solvedOrImmovable || info->buildable) {   // +0x53 / +0x56: the neighbour counts as piece 0
+                    if (!local) temp = *cell2;
+                    cell2 = &temp;
+                    temp.pieceType = 0;
+                    local = true;
+                }
+                nam_rul2::Result result = nam_rul2::PatchPair(cells[index], *cell2, dir);
+                if (result == nam_rul2::kNoMatch) {
+                    result = nam_rul2::TryAdjacencies(cells[index], *cell2, dir);
+                    if (result != nam_rul2::kMatched) {   // a Prevent from an adjacency is not one
+                        if (local) result = nam_rul2::TryAdjacencies(*cell2, cells[index], (dir - 2) & 3);
+                        if (result != nam_rul2::kMatched) continue;
+                    }
+                }
+                if (result == nam_rul2::kPrevent) return false;
+                if (--budget < 0) return false;
+                foundMatch = true;
+                if (local) {
+                    if (cells.size() >= kMaxCells) {
+                        std::fprintf(stderr, "network tool: RUL2 queue of %zu cells, the drag fails (NAM.dll's limit)\n", cells.size());
+                        return false;
+                    }
+                    info->solvedCellIndex = static_cast<std::int32_t>(cells.size());
+                    cells.push_back(*cell2);
+                }
+                ++patchesHere;
+                patched = true;
+            }
+        }
+        if (patched) continue;   // the same piece again from its first side
+        ++index;
+        patchesHere = 0;
+        if (index != cells.size()) continue;
+        if (!foundMatch) return true;
+        index = 0;
+        foundMatch = false;
     }
 }
 

@@ -937,6 +937,7 @@ public:
     void ApplyNetworkRules(std::unordered_set<std::uint32_t>& padded, std::unordered_set<std::uint32_t>& toSolve,
                            std::unordered_set<std::uint32_t>& unsolved, const cSC4TileEvaluator& evaluator, std::uint32_t networkType);
     bool AdjustTileSubsets(std::vector<tSolvedCell>& cells, bool retry);
+    bool AdjustTileSubsetsNam(std::vector<tSolvedCell>& cells);   // NAM.dll's RUL2 engine (NetworkToolSolve.cpp)
     bool VerifyTileSubsets(std::vector<tSolvedCell>& cells);
     int PatchTilePair(std::uint32_t firstPiece, tSolvedCell& first, tSolvedCell& second, int side);   // i386 0x001459f2
     // --- the height solve (i386 0x001444ae SmoothenNetwork and its helpers, 0x00145306 / 0x001454d0) ---
