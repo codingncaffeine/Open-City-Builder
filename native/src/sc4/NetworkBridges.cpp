@@ -5,6 +5,7 @@
 // +0x54 dragged steps, +0x60 dragged cells, +0x74 straight steps, +0x78 valid steps, +0x7c direction, +0xd8 bridges,
 // +0x21c possible bridges, +0x228 preferred bridge, +0x22c bridge altitude override, +0x2d0 the placement block,
 // +0x37c / +0x388 water / land bridge types, +0x398 the type info, +0x3a4 the network OR filter).
+#include "sc4/NamSettings.h"
 #include "sc4/NetworkTool.h"
 
 #include <algorithm>
@@ -53,8 +54,18 @@ bool cSC4NetworkTool::IsStepGoodForBridge(int step) {
     const tDraggedStep& s = steps_[static_cast<std::size_t>(step)];
     const SC4PointU& a = cells_[s.firstCell];
     const SC4PointU& b = cells_[s.lastCell];
-    const int x0 = static_cast<int>(std::min(a.x, b.x)) - 1, z0 = static_cast<int>(std::min(a.z, b.z)) - 1;
-    const int x1 = static_cast<int>(std::max(a.x, b.x)) + 1, z1 = static_cast<int>(std::max(a.z, b.z)) + 1;
+    int x0 = static_cast<int>(std::min(a.x, b.x)) - 1, z0 = static_cast<int>(std::min(a.z, b.z)) - 1;
+    int x1 = static_cast<int>(std::max(a.x, b.x)) + 1, z1 = static_cast<int>(std::max(a.z, b.z)) + 1;
+    // NAM.dll's parallel bridges (its hook at Windows 0062fe87): no margin at the drag's sides, only at its front and back.
+    if (const native::NamSettings* nam = native::NamOn(); nam && nam->parallelBridges) {
+        if (g_penDirIsX) {
+            ++x0;
+            --x1;
+        } else {
+            ++z0;
+            --z1;
+        }
+    }
     INetworkToolHost* host = GetNetworkToolHost();
     return !host || !host->NetworkOccupantInRect(x0, z0, x1, z1, placementFlagMask_);
 }
@@ -260,16 +271,30 @@ bool cSC4NetworkTool::SelectBridgeStartAndEnd(int step, int& start, int& end, in
     start = step - 1;
     if (start < 0) return refuse("no step before", start);
     if (steps_[static_cast<std::size_t>(start)].direction != 0 || !CheckBridgeStepEdgeTypes(start, networkType)) return refuse("bank step not straight or its edges forbid", start);
+    // NAM.dll's bridge patches (nam-dll 1.4.2 BridgePatches.cpp, LGPL-3.0): with the shore abutment, a drag may end on the
+    // first dry step past the water (the original's two "validSteps - 1" tests lose their decrement at Windows 006305b2 /
+    // 006306b2), that step stays a plain network tile and the far abutment moves back onto the shore; with the far abutment
+    // clearance, the far abutment step is not held to the "no network within one cell" test (the near one never was).
+    const native::NamSettings* nam = native::NamOn();
+    const bool shore = nam && nam->bridgeShoreAbutment;
+    const bool farClearance = nam && nam->bridgeFarAbutmentClearance;
+    const auto waterStep = [&](int at) {
+        const tDraggedStep& s = steps_[static_cast<std::size_t>(at)];
+        for (std::uint32_t c = s.firstCell; c <= s.lastCell; ++c)
+            if (CellHasWater(host, cells_[c].x, cells_[c].z)) return true;
+        return false;
+    };
+    const auto shoreStub = [&](int at) { return shore && host && at == validSteps_ - 1 && !waterStep(at); };
     end = step;
     for (;;) {
         ++end;
-        if (validSteps_ - 1 <= end || steps_[static_cast<std::size_t>(end)].direction != 0) return refuse("the drag ends over the water or turns", end);
-        if (!IsStepGoodForBridge(end)) return refuse("a step not good for a bridge", end);
-        if (!CheckBridgeStepEdgeTypes(end, networkType)) return refuse("a step's edges forbid a bridge", end);
-        const tDraggedStep& s = steps_[static_cast<std::size_t>(end)];
-        bool water = false;
-        for (std::uint32_t c = s.firstCell; c <= s.lastCell && !water; ++c) water = CellHasWater(host, cells_[c].x, cells_[c].z);
-        if (water) continue;
+        if ((shore ? validSteps_ : validSteps_ - 1) <= end || steps_[static_cast<std::size_t>(end)].direction != 0)
+            return refuse("the drag ends over the water or turns", end);
+        const bool farAbutment = farClearance && host && (!waterStep(end) || shoreStub(end + 1));
+        if (!farAbutment && !IsStepGoodForBridge(end)) return refuse("a step not good for a bridge", end);
+        if (!shoreStub(end) && !CheckBridgeStepEdgeTypes(end, networkType)) return refuse("a step's edges forbid a bridge", end);
+        if (waterStep(end)) continue;
+        if (shore && end == validSteps_ - 1) --end;   // the shore stub stays a network tile: the abutment is on the shore
         if (straightSteps_ <= end) return refuse("the far bank is past the straight part", end);
         float depth = 0.0f;
         AdjustBridgeSpan(start, end, depth, altitude, networkType);

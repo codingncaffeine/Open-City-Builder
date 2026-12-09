@@ -368,6 +368,9 @@ class cSC4NetworkOccupant;
 class cSC4UndergroundNetworkTool;
 class cSC4PowerLineTool;
 
+// tStepBound::sbPenDirIsX (Windows 00b464f0): the last drag's pen direction, true when it runs along z.
+inline bool g_penDirIsX = false;
+
 struct tSolvedCell {
     std::uint32_t pieceType = 0;              // +0x00 (cISC4NetworkOccupant vtable +0xb8 at creation time)
     std::uint8_t rotationFlip = 0;            // +0x04 (the same call's +0xd0)

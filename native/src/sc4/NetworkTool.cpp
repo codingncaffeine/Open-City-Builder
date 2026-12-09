@@ -957,6 +957,7 @@ void cSC4NetworkTool::ComputeDraggedCells(SC4PointU& start, SC4PointU& end, int 
     const std::uint32_t penX = info ? static_cast<std::uint32_t>(info->PenWidthX()) : 1;
     const std::uint32_t penZ = info ? static_cast<std::uint32_t>(info->PenWidthZ()) : 1;
     const bool penDirIsX = zMajor != 0;   // tStepBound::sbPenDirIsX
+    g_penDirIsX = penDirIsX;              // kept, as the original's global is (NAM.dll's parallel bridges read it)
     std::vector<StepBound> bounds(static_cast<std::size_t>(totalSteps_) + 1, StepBound{0, 0});
     bounds[0] = StepBound{100000, -100000};
     int x = static_cast<int>(start.x), z = static_cast<int>(start.z);
