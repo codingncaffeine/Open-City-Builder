@@ -368,7 +368,7 @@ bool BuildModsScript(const std::string& options, const std::string& slider, cons
                 }
                 // the list frame (as shipped: buffered, filled with the page's own color 218,224,229) and the list it scrolls
                 const std::string frame = SetKey(SetKey(frameModel, "id", Hex(kModsListFrame)), "area", Area(0, kModsListTop, kModsListWidth, kModsListBottom));
-                const std::string list = SetKey(SetKey(listModel, "id", Hex(kModsList)), "area", Area(0, 0, kModsListWidth, kLine * CategoryLines(0)));
+                const std::string list = SetKey(SetKey(listModel, "id", Hex(kModsList)), "area", Area(0, 0, kModsListWidth, std::max(kLine * CategoryLines(0), kModsVisibleLines * kLine)));
                 lines.push_back(frame);
                 lines.push_back("<CHILDREN>");
                 lines.push_back(list);
@@ -633,14 +633,15 @@ private:
         list->GZWinMoveTo(0, -row * kLine);
         frame->InvalidateSelfAndParents();
     }
-    // Shows one category's rows and lights its button; the list takes the category's height, back at its top, and the
+    // Shows one category's rows and lights its button; the list takes the category's height (at least the frame's, as it
+    // fills the frame's buffer under the rows: a shorter one leaves the last category's rows below it), back at its top, and the
     // scroll bar shows when the rows do not fit the frame (its range = the hidden part, a line per step of the arrows).
     void SelectCategory(int category) {
         cIGZWin* window = dialog_->AsIGZWin();
         if (cIGZWin* list = window->GetChildWindowFromIDRecursive(kModsList)) {
             cRZRect area = list->GetArea();
             area.top = 0;
-            area.bottom = kLine * CategoryLines(category);
+            area.bottom = std::max(kLine * CategoryLines(category), kModsVisibleLines * kLine);   // it paints the frame's whole buffer
             list->SetArea(area);
         }
         if (gz::cIGZWinSlider* scroll = Child<gz::cIGZWinSlider>(kModsScroll, gz::kGZIID_cIGZWinSlider)) {

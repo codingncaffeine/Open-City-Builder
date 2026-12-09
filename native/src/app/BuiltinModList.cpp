@@ -195,6 +195,7 @@ const char* CategoryName(Category category) {
         case kFixes: return "Fixes";
         case kCity: return "City";
         case kTransportation: return "Transportation";
+        case kCheats: return "Cheats";
         default: return "";
     }
 }
@@ -290,6 +291,18 @@ const std::vector<BuiltinMod>& BuiltinMods() {
          "Bridges cross water at a lower height (Bridge Height Mod: deck at the water's level). The slider sets the height "
          "as a share of the shipped one.",
          kTransportation, MakeAmount("Bridge height", "%.0f%%", 0, 100, 10, 0, 100, 0, 0.1), LowerBridges()},
+        {"nopower", "No Power Needed",
+         "Buildings grow and work without power, as with the FightThePower cheat. Unlike the typed cheat, which stays in "
+         "a city for good, turning this off brings the need for power back.",
+         kCheats, {}, {}, nullptr, true},
+        {"nowater", "No Water Needed",
+         "Buildings grow and work without water, as with the HowDryIAm cheat. Unlike the typed cheat, which stays in a city "
+         "for good, turning this off brings the need for water back.",
+         kCheats, {}, {}, nullptr, true},
+        {"unlimitedmoney", "Unlimited Money",
+         "The treasury never drops below $1,000,000: what you spend still shows on the budget, and the balance is topped "
+         "back up.",
+         kCheats, {}, {}, nullptr, true},
     };
     return mods;
 }
@@ -304,7 +317,8 @@ int ModSlot(const std::string& key) {
     static const char* const slots[] = {"operahouse", "ihjobs", "hippotankdemand", "spaceport", "crime", "area51", "nokickout",
                                         "lessabandonment", "privateschool", "industryjobs", "industrypollution", "gentleslopes",
                                         "lowbridges", "privateschoolfunding", "viewmovesim", "hugecities",
-                                        "nodemolitionanim", "noplopsmoke", "quietcrews", "gamblingincome"};
+                                        "nodemolitionanim", "noplopsmoke", "quietcrews", "gamblingincome",
+                                        "nopower", "nowater", "unlimitedmoney"};
     for (int i = 0; i < static_cast<int>(std::size(slots)); ++i)
         if (key == slots[i]) return i;
     return -1;

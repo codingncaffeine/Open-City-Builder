@@ -95,6 +95,8 @@ public:
     virtual void UnregisterGameDataNodes(cSC4BudgetSimulator* sim) = 0;
     virtual void ResetHistory(std::uint32_t id, std::uint32_t days) = 0;   // history warehouse vslot 0x68
     virtual bool CityCheatsEnabled() = 0;                             // city vslot 0xb0
+    // native: the Mods window's "Unlimited Money" row: the treasury is kept at this much at least (none: the lowest value)
+    virtual std::int64_t MinimumFunds() { return INT64_MIN; }
     virtual double RandomDouble() = 0;                                // sRandom.RandomDoubleUniform
     virtual void CityCellSize(float& x, float& z) = 0;                // city vslots 0x2c8 / 0x2d0
     virtual bool SpawnDisasterAt(int x, int z) = 0;                   // disaster layer object 0x42963812 vslot 0x38
@@ -243,6 +245,7 @@ public:
     void DoMonthlySimulation();
     void DoDailyHistory();
     void PostFundsChangedMessage();
+    void KeepMinimumFunds();   // native: the Unlimited Money row
     void PostBondMessage(std::uint32_t type);
 
     // IBudgetHost (spBudgetSim facing the department budgets); `purpose` indexes the object's budget item arrays

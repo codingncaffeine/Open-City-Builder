@@ -88,6 +88,10 @@ public:
     virtual cISCPropertyHolder* AcquireExemplar(const cGZPersistResourceKey& key) = 0;     // borrowed
     virtual void ReleaseExemplar(cISCPropertyHolder* holder) = 0;
     virtual std::int64_t MaintenanceCost(cISCPropertyHolder* exemplar) = 0;                // budget sim vslot 0x190
+    // native: the Mods window's Cheats rows "No Water Needed" / "No Power Needed": the cheat applies while the row is on and
+    // is not written into the city (HowDryIAm / FightThePower set the saved flags for good)
+    virtual bool NoPlumbingNeeded() { return false; }
+    virtual bool NoPowerNeeded() { return false; }
     virtual bool LoadLocalizedName(cISCPropertyHolder* exemplar, std::uint32_t property, cRZString& out) = 0;
     virtual void CityCellSize(float& x, float& z) = 0;                                      // city vslot 0x2d8/0x2e0
     // SL::spTerrain vslots 0x1c / 0x20: the city's size in cells (Init keeps it at +0x74 / +0x78); false = not known
@@ -442,8 +446,8 @@ public:
     bool IsSuitableForConstruction(const ConstructionProfile& profile, ReasonForFailure& reason) const;   // @ 0x100150b0c (vslot 0x170)
 
     // cheats
-    bool CheatIgnorePlumbing() const { return cheatPlumbing_; }
-    bool CheatIgnorePower() const { return cheatPower_; }
+    bool CheatIgnorePlumbing() const;   // the saved cheat flag, or the native Cheats row
+    bool CheatIgnorePower() const;
     bool CheatIgnoreCaps() const { return cheatCaps_; }
     bool CheatDebugGrowth() const { return cheatDebug_; }
     bool CheatCoffeeBar() const { return cheatCoffee_; }

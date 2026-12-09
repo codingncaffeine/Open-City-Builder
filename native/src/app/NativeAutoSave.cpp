@@ -134,7 +134,7 @@ void TickAutoSave(double nowMs, bool mouseHeld) {
         return;
     }
     const sc4::cSC4Simulator* simulator = CitySimulatorObject();
-    if (!simulator || simulator->IsPaused()) return;
+    if (!simulator || simulator->IsAnyPaused()) return;   // the player's pause, a dialog's, or the loader's hidden one
     played += step;
     static const char* testInterval = std::getenv("SC4_AUTOSAVEMS");
     const double interval = testInterval ? std::atof(testInterval) : Settings().minutes * 60000.0;

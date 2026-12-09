@@ -220,6 +220,7 @@ bool cSC4BudgetSimulator::DoMessage(const BudgetMessage& m) {
     case 0x66956810: PostFundsChangedMessage(); return true;
     case 0x66956816: DoMonthlySimulation(); return true;
     case 0x66956814:                                         // idle: publish the tax rates (x10, rounded to even)
+        if (const std::int64_t before = funds_; (KeepMinimumFunds(), funds_ != before)) PostFundsChangedMessage();   // native
         if (g_environment)
             for (int i = 0; i < 12; ++i)
             {
@@ -239,7 +240,15 @@ void cSC4BudgetSimulator::SetTotalFunds(std::int64_t value) {
     if (funds_ == value) return;
     funds_ = value;
     monthStartFunds_ = value;
+    KeepMinimumFunds();
     PostFundsChangedMessage();
+}
+
+// native: with the Unlimited Money row on, a balance under the row's floor is raised to it (spending still shows, the
+// treasury just never runs low)
+void cSC4BudgetSimulator::KeepMinimumFunds() {
+    const std::int64_t floor = g_services ? g_services->MinimumFunds() : INT64_MIN;
+    if (funds_ < floor) funds_ = monthStartFunds_ = floor;
 }
 
 bool cSC4BudgetSimulator::DepositFunds(std::int64_t value) {
@@ -258,6 +267,7 @@ bool cSC4BudgetSimulator::WithdrawFunds(std::int64_t value) {
     if (funds_ < value) return false;
     funds_ -= value;
     monthStartFunds_ = funds_;
+    KeepMinimumFunds();
     PostFundsChangedMessage();
     return true;
 }

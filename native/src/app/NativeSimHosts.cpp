@@ -953,10 +953,11 @@ void NativeTrafficAirReport() {
 }  // namespace native
 
 namespace native {
-// kit command `budget`: every budget group with its departments (funding, cap) and their line items (full / current expenses).
+// kit command `budget`: the treasury, then every budget group with its departments (funding, cap) and their line items (full / current expenses).
 void NativeBudgetReport() {
     auto* budget = Component<cSC4BudgetSimulator>(CityComponent::BudgetSimulator, kGZCLSID_cSC4BudgetSimulator);
     if (!budget) { std::printf("budget: no budget simulator\n"); return; }
+    std::printf("budget funds %lld\n", static_cast<long long>(budget->GetTotalFunds()));
     std::vector<cSC4BudgetSimulator::BudgetGroupInfo> groups;
     budget->GetAllGroups(groups);
     for (const auto& group : groups) {

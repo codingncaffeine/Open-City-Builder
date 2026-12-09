@@ -34,8 +34,8 @@ void AutoSaveOptionsShown(cIGZWin* dialog);
 bool AutoSaveOptionsMessage(cIGZWin* dialog, const cGZMessage& message);
 void AutoSaveOptionsAccepted(cIGZWin* dialog);
 
-// Once a frame. Play time counts while a city is open, its saves are allowed and the simulation runs (paused, a dialog
-// open, or a save of its own: no count); the save waits while the left mouse button is held (a drag under way).
+// Once a frame. Play time counts while a city is open, its saves are allowed and the simulation runs (paused by the player
+// or by a dialog, or a save of its own: no count); the save waits while the left mouse button is held (a drag under way).
 // SC4_AUTOSAVEMS replaces the interval in milliseconds (kits).
 void TickAutoSave(double nowMs, bool mouseHeld);
 

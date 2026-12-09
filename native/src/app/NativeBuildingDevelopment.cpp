@@ -6,6 +6,7 @@
 // Still neutral (each logs SC4_UNWIRED or is named here): the foundation occupants (layer 4), the
 // maintenance cost and localized names, the lot configurations behind the zone capacity map.
 #include "platform/SimClock.h"
+#include "app/NativeMods.h"
 #include "app/NativeBuildingDevelopment.h"
 
 #include <cstdio>
@@ -319,6 +320,8 @@ public:
 
 class BuildingDevelopmentHost final : public IBuildingDevelopmentSimHost {
 public:
+    bool NoPlumbingNeeded() override { return BuiltinModOn("nowater"); }   // the Cheats rows (native)
+    bool NoPowerNeeded() override { return BuiltinModOn("nopower"); }
     void ForEachExemplarKey(const std::function<void(const cGZPersistResourceKey&)>& fn) override {
         if (!SL::spRM) return;
         cIGZPersistResourceKeyList* list = nullptr;

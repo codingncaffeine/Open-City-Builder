@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <string>
 
+#include "app/NativeMods.h"
 #include "app/NativeCheats.h"
 #include "app/NativeCity.h"
 #include "app/NativeUi.h"
@@ -172,6 +173,7 @@ struct BudgetServices final : sc4::IBudgetSimServices {
     void RegisterGameDataNodes(cSC4BudgetSimulator*) override {}   // cISC4GameDataRegistry is not recovered (MySim Lua)
     void UnregisterGameDataNodes(cSC4BudgetSimulator*) override {}
     void ResetHistory(std::uint32_t id, std::uint32_t days) override { if (auto* h = History()) h->SetHistoryDataQueueLength(id, days); }
+    std::int64_t MinimumFunds() override { return native::BuiltinModOn("unlimitedmoney") ? 1000000 : INT64_MIN; }   // Cheats row
     bool CityCheatsEnabled() override {   // city vslot 0xb0: RiskyMoney works in an established city only
         sc4::cSC4City* city = HostCity();
         return city && city->GetEstablished();

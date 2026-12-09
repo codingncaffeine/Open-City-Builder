@@ -46,6 +46,8 @@ void CopyKeyList(const std::unordered_map<std::uint32_t, cGZPersistResourceKey>&
 }  // namespace
 
 IBuildingDevelopmentSimHost* BuildingDevelopmentSimHost() { return g_host; }
+bool cSC4BuildingDevelopmentSimulator::CheatIgnorePlumbing() const { return cheatPlumbing_ || (g_host && g_host->NoPlumbingNeeded()); }
+bool cSC4BuildingDevelopmentSimulator::CheatIgnorePower() const { return cheatPower_ || (g_host && g_host->NoPowerNeeded()); }
 void SetBuildingDevelopmentSimHost(IBuildingDevelopmentSimHost* host) { g_host = host; }
 namespace { ITerrainChangedHost* g_terrainChangedHost = nullptr; }
 ITerrainChangedHost* TerrainChangedHost() { return g_terrainChangedHost; }
@@ -209,7 +211,7 @@ bool cSC4BuildingDevelopmentSimulator::IsSuitableForConstruction(const Construct
         reason = kReasonNoLot;
         return false;
     }
-    if (!cheatPower_ && !city->HasPowerAt(x, z)) {
+    if (!CheatIgnorePower() && !city->HasPowerAt(x, z)) {
         reason = kReasonNoPower;
         return false;
     }
