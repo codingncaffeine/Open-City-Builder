@@ -57,4 +57,28 @@ void SetDisplayGeometry(int windowWidth, int windowHeight, int gameHeight);
 bool ResolutionChoice(int index, int& width, int& height);
 int CurrentGameHeight();
 void SaveDisplayHeight(int height);
+
+// Graphic Options > Display: how the window covers the screen. Kept in display.conf with the logical height.
+enum class DisplayMode { Windowed = 0, Borderless = 1, Fullscreen = 2 };
+struct FullscreenSize {
+    int width = 0, height = 0;
+    float refresh = 0;   // Hz; 0 = unknown
+    bool operator==(const FullscreenSize&) const = default;
+};
+struct DisplaySettings {
+    int gameHeight = 0;                       // game-height= (0 = none chosen)
+    DisplayMode mode = DisplayMode::Windowed;   // display-mode= windowed | borderless | fullscreen
+    FullscreenSize size;                      // fullscreen-size= WxH@HZ (Fullscreen only; 0x0 = none chosen)
+};
+DisplaySettings LoadDisplaySettings();
+void SaveDisplaySettings(const DisplaySettings& settings);
+// The platform's window, set by the main: the display's fullscreen sizes (largest first, one per size at its highest refresh),
+// the mode it runs in now, and the switch (true when the window took the mode). Unset: the dialog offers no Display choice.
+struct DisplayModeHost {
+    std::function<std::vector<FullscreenSize>()> sizes;
+    std::function<DisplayMode(FullscreenSize& size)> current;
+    std::function<bool(DisplayMode mode, const FullscreenSize& size)> apply;
+};
+void SetDisplayModeHost(DisplayModeHost host);
+const DisplayModeHost& GetDisplayModeHost();
 }  // namespace native

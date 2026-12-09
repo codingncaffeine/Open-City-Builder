@@ -6,6 +6,7 @@
 // level-terrain tool, the animation recorder, the simulation frame marker and the render-stack shutdown hooks (the native
 // render stack owns those objects).
 #include "platform/SimClock.h"
+#include <cmath>
 #include <cstring>
 #include <functional>
 #include <string>
@@ -1020,6 +1021,41 @@ void RunGraphicOptionsDialog(std::function<std::uint8_t*()> preferences) {
             SL::spMS2->MessagePost(message, false);
             message->Release();
         };
+        // Display (phase 15): the platform's modes; the choice is kept in display.conf for the next start.
+        if (GetDisplayModeHost().apply) {
+            static std::vector<FullscreenSize> sizes;
+            services.fullscreenSize = [](int index, std::string& caption) {
+                if (index == 0) sizes = GetDisplayModeHost().sizes ? GetDisplayModeHost().sizes() : std::vector<FullscreenSize>{};
+                if (index < 0 || index >= int(sizes.size())) return false;
+                const FullscreenSize& size = sizes[std::size_t(index)];
+                char text[48];
+                if (size.refresh > 0) std::snprintf(text, sizeof text, "%dx%d  %d  Hz", size.width, size.height, int(std::lround(size.refresh)));
+                else std::snprintf(text, sizeof text, "%dx%d", size.width, size.height);
+                caption = text;
+                return true;
+            };
+            services.displayMode = [](int& sizeIndex) {
+                FullscreenSize running;
+                const DisplayMode mode = GetDisplayModeHost().current ? GetDisplayModeHost().current(running) : DisplayMode::Windowed;
+                const FullscreenSize wanted = mode == DisplayMode::Fullscreen ? running : LoadDisplaySettings().size;
+                sizeIndex = -1;
+                for (std::size_t i = 0; i < sizes.size() && sizeIndex < 0; ++i)   // the same size first, then the same refresh too
+                    if (sizes[i].width == wanted.width && sizes[i].height == wanted.height) sizeIndex = int(i);
+                for (std::size_t i = 0; i < sizes.size(); ++i)
+                    if (sizes[i] == wanted) sizeIndex = int(i);
+                return static_cast<int>(mode);
+            };
+            services.applyDisplay = [](int mode, int sizeIndex) {
+                const FullscreenSize size = sizeIndex >= 0 && sizeIndex < int(sizes.size()) ? sizes[std::size_t(sizeIndex)] : FullscreenSize{};
+                const auto chosen = static_cast<DisplayMode>(mode);
+                if (chosen == DisplayMode::Fullscreen && size.width <= 0) return;
+                if (!GetDisplayModeHost().apply(chosen, size)) return;
+                DisplaySettings settings = LoadDisplaySettings();
+                settings.mode = chosen;
+                if (chosen == DisplayMode::Fullscreen) settings.size = size;
+                SaveDisplaySettings(settings);
+            };
+        }
     }
     std::uint8_t* blob = services.preferences ? services.preferences() : nullptr;
     std::uint32_t height = 0;

@@ -216,13 +216,18 @@ void SetDisplayGeometry(int windowWidth, int windowHeight, int gameHeight) {
     g_windowW = windowWidth; g_windowH = windowHeight; g_gameH = gameHeight;
 }
 // The four logical resolutions on offer: the largest four of the usual heights that fit the window (so the UI never
-// shrinks below its drawn size), each as wide as the window's aspect ratio makes it.
+// shrinks below its drawn size), each as wide as the window's aspect ratio makes it. The height the game runs at is always
+// one of them (a --scale or an earlier window size can give a height off the list), so one button shows the current choice.
 bool ResolutionChoice(int index, int& width, int& height) {
     static constexpr int kHeights[] = {600, 720, 768, 900, 1080, 1200, 1440, 1600, 2160};
     std::vector<int> fit;
     for (int h : kHeights) if (h <= g_windowH) fit.push_back(h);
+    if (g_gameH >= 480 && std::find(fit.begin(), fit.end(), g_gameH) == fit.end()) {
+        fit.push_back(g_gameH);
+        std::sort(fit.begin(), fit.end());
+    }
     if (fit.empty()) fit.push_back(g_windowH);
-    while (fit.size() > 4) fit.erase(fit.begin());
+    while (fit.size() > 4) fit.erase(fit.front() == g_gameH ? fit.begin() + 1 : fit.begin());
     if (index < 0 || index >= int(fit.size())) { width = height = 0; return false; }
     height = fit[std::size_t(index)];
     width = int(std::lround(double(height) * g_windowW / std::max(1, g_windowH)));
@@ -230,18 +235,50 @@ bool ResolutionChoice(int index, int& width, int& height) {
 }
 int CurrentGameHeight() { return g_gameH; }
 
-int LoadDisplayHeight() {
+DisplaySettings LoadDisplaySettings() {
+    DisplaySettings settings;
     std::ifstream in(DocumentsDirectory() + "/display.conf");
     std::string line;
-    while (std::getline(in, line))
-        if (line.rfind("game-height=", 0) == 0) return std::atoi(line.c_str() + 12);
-    return 0;
+    while (std::getline(in, line)) {
+        if (line.rfind("game-height=", 0) == 0) settings.gameHeight = std::atoi(line.c_str() + 12);
+        else if (line.rfind("display-mode=", 0) == 0) {
+            const std::string mode = line.substr(13);
+            settings.mode = mode == "borderless" ? DisplayMode::Borderless : mode == "fullscreen" ? DisplayMode::Fullscreen : DisplayMode::Windowed;
+        } else if (line.rfind("fullscreen-size=", 0) == 0) {
+            FullscreenSize size;
+            if (std::sscanf(line.c_str() + 16, "%dx%d@%f", &size.width, &size.height, &size.refresh) >= 2 && size.width > 0 && size.height > 0)
+                settings.size = size;
+        }
+    }
+    return settings;
 }
-void SaveDisplayHeight(int height) {
+void SaveDisplaySettings(const DisplaySettings& settings) {
     std::error_code error;
     std::filesystem::create_directories(DocumentsDirectory(), error);
-    std::ofstream(DocumentsDirectory() + "/display.conf") << "# the game's logical height (Graphic Options > Resolution); --scale overrides it\ngame-height=" << height << "\n";
+    static constexpr const char* kModes[] = {"windowed", "borderless", "fullscreen"};
+    std::ofstream out(DocumentsDirectory() + "/display.conf");
+    out << "# Graphic Options: the game's logical height (Resolution; --scale overrides it), the display mode\n"
+           "# (windowed, borderless or fullscreen; --fullscreen overrides it) and the fullscreen mode's size\n";
+    if (settings.gameHeight > 0) out << "game-height=" << settings.gameHeight << "\n";
+    out << "display-mode=" << kModes[static_cast<int>(settings.mode)] << "\n";
+    if (settings.size.width > 0 && settings.size.height > 0) {
+        char size[64];
+        std::snprintf(size, sizeof size, "%dx%d@%g", settings.size.width, settings.size.height, double(settings.size.refresh));
+        out << "fullscreen-size=" << size << "\n";
+    }
 }
+int LoadDisplayHeight() { return LoadDisplaySettings().gameHeight; }
+void SaveDisplayHeight(int height) {
+    DisplaySettings settings = LoadDisplaySettings();
+    settings.gameHeight = height;
+    SaveDisplaySettings(settings);
+}
+
+namespace {
+DisplayModeHost g_displayModeHost;
+}  // namespace
+void SetDisplayModeHost(DisplayModeHost host) { g_displayModeHost = std::move(host); }
+const DisplayModeHost& GetDisplayModeHost() { return g_displayModeHost; }
 
 // The game's string resources (LTEXT, type 0x2026960b): a u16 character count, the marker 0x1000, then that many UTF-16LE
 // characters; a record without the marker is plain 8-bit text. Stored as UTF-8, the encoding the native fonts read.

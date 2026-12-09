@@ -30,6 +30,7 @@
 #include "sc4/AppResources.h"
 #include "sc4/DialogWinProcs.h"
 #include "sc4/ServiceLocator.h"
+#include "sc4/VideoPreferencesWinProc.h"
 #include "sc4/WinRegionScreen.h"
 
 namespace native {
@@ -180,7 +181,9 @@ std::string DropKey(std::string line, const std::string& key) {
     const auto at = line.find(tag);
     if (at == std::string::npos) return line;
     auto end = at + tag.size();
-    end = line[end] == '{' ? line.find('}', end) + 1 : line.find_first_of(" >", end);
+    if (line[end] == '{') end = line.find('}', end) + 1;
+    else if (line[end] == '"') end = line.find('"', end + 1) + 1;
+    else end = line.find_first_of(" >", end);
     return line.substr(0, at) + line.substr(end);
 }
 
@@ -408,8 +411,42 @@ bool PatchNewRegionScript(std::string& text) {
     return true;
 }
 
+// The Graphic Options dialog with the Display group (phase 15) where the Color Quality group was (its 16-bit / 32-bit buttons are
+// hidden: the renderer is always 32-bit): the heading and the two labels re-captioned, the two radio buttons with port ids, a
+// third row copied from the second for Fullscreen, and under it the Pick Sim dialog's sign combo line (not editable) as the
+// fullscreen size list, without its twelve signs. The window procedure hides the group when the platform offers no display modes.
+constexpr std::uint32_t kGraphicOptionsScript = 0x8a7e052f;
+constexpr std::uint32_t kPickSimScript = 0x0a243d80, kPickSimSignCombo = 0xaa243f5e;
+bool PatchGraphicOptionsScript(std::uint32_t group, std::string& text) {
+    std::vector<std::string> lines = Lines(text);
+    const int heading = FindLine(lines, "captionres={0a554ae8,0ab6c441}"), label16 = FindLine(lines, "captionres={0a554ae8,0ab6c442}"),
+              label32 = FindLine(lines, "captionres={0a554ae8,0ab6c443}"), button16 = FindLine(lines, "id=0x2ab6c376"),
+              button32 = FindLine(lines, "id=0x2ab6c377");
+    std::string combo = ScriptLine(group, kPickSimScript, kPickSimSignCombo);
+    if (heading < 0 || label16 < 0 || label32 < 0 || button16 < 0 || button32 < 0 || combo.empty() ||
+        FindLine(lines, Hex(sc4::kDisplaySizeComboId)) >= 0)
+        return false;
+    auto caption = [](const std::string& line, std::uint32_t id, const std::string& text) {
+        return SetKey(DropKey(SetKey(line, "caption", "\"" + Spaced(text) + "\""), "captionres"), "id", Hex(id));
+    };
+    const std::string labelLine = lines[std::size_t(label32)], buttonLine = lines[std::size_t(button32)];
+    lines[std::size_t(heading)] = caption(lines[std::size_t(heading)], sc4::kDisplayHeadingId, "Display");
+    lines[std::size_t(label16)] = caption(lines[std::size_t(label16)], sc4::kDisplayLabelIds[0], "Windowed");
+    lines[std::size_t(label32)] = caption(labelLine, sc4::kDisplayLabelIds[1], "Borderless fullscreen");
+    lines[std::size_t(button16)] = SetKey(lines[std::size_t(button16)], "id", Hex(sc4::kDisplayModeIds[0]));
+    lines[std::size_t(button32)] = SetKey(buttonLine, "id", Hex(sc4::kDisplayModeIds[1]));
+    const std::string fullscreenLabel = SetKey(caption(labelLine, sc4::kDisplayLabelIds[2], "Fullscreen"), "area", Area(293, 209, 465, 230));
+    const std::string fullscreenButton = SetKey(SetKey(buttonLine, "id", Hex(sc4::kDisplayModeIds[2])), "area", Area(269, 209, 285, 225));
+    while (combo.find(" listelement=") != std::string::npos) combo = DropKey(combo, "listelement");
+    combo = SetKey(SetKey(SetKey(combo, "id", Hex(sc4::kDisplaySizeComboId)), "area", Area(293, 230, 457, 250)), "initselection", "-1");
+    lines.insert(lines.begin() + std::max(button16, button32) + 1, {fullscreenLabel, fullscreenButton, combo});
+    text = Join(lines);
+    return true;
+}
+
 bool ScriptSource(std::uint32_t type, std::uint32_t group, std::uint32_t instance, bool found, std::string& text) {
     if (type != 0) return false;
+    if (instance == kGraphicOptionsScript && found) return PatchGraphicOptionsScript(group, text);
     if (instance == kNewRegionScript && found && BuiltinModOn("hugecities")) return PatchNewRegionScript(text);
     if ((instance == kSignpostEmptyScript || instance == kSignpostCityScript) && found && BuiltinModOn("hugecities"))
         return PatchSignpostScript(group, text);

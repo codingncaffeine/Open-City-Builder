@@ -1208,6 +1208,94 @@ void Present() {
 
 void DestroyCurrentScreen();   // below: the app's current screen goes (the city view stops being the city's)
 
+// ---- Graphic Options > Display (phase 15): windowed, borderless fullscreen (the desktop's own mode) or fullscreen in one of the
+// display's modes. The game's logical resolution stays as the session started: the frame is fitted into the new window size
+// (FramePlacement), as when the window is resized. The next start opens in the mode display.conf keeps.
+SDL_Rect gUsableBounds{0, 0, 1024, 768};   // the primary display's usable area at the start (pixels, as the start sizes it)
+float gContentScale = 1.0f;
+// The mode the game asked for (at the start and at each switch) and its fullscreen size. The window flags are not asked: on X11 they
+// change only when a window manager confirms the request, so without one (or before it answers) they would show the old mode.
+native::DisplayMode gDisplayMode = native::DisplayMode::Windowed;
+native::FullscreenSize gFullscreenSize;
+int gWindowedW = 0, gWindowedH = 0;   // the window's size (points) when it last left windowed mode; 0: it started fullscreen
+
+SDL_DisplayID WindowDisplay() { return gWindow ? SDL_GetDisplayForWindow(gWindow) : SDL_GetPrimaryDisplay(); }
+
+// The display's fullscreen modes, one per size (its highest refresh), largest first (SDL's order).
+std::vector<native::FullscreenSize> FullscreenSizes() {
+    std::vector<native::FullscreenSize> out;
+    int count = 0;
+    SDL_DisplayMode** modes = SDL_GetFullscreenDisplayModes(WindowDisplay(), &count);
+    for (int i = 0; modes && i < count; ++i) {
+        const SDL_DisplayMode& mode = *modes[i];
+        auto same = std::find_if(out.begin(), out.end(), [&](const native::FullscreenSize& s) { return s.width == mode.w && s.height == mode.h; });
+        if (same == out.end()) out.push_back({mode.w, mode.h, mode.refresh_rate});
+        else if (mode.refresh_rate > same->refresh) same->refresh = mode.refresh_rate;
+    }
+    SDL_free(modes);
+    return out;
+}
+
+// The display mode of `size` (the closest refresh), false when the display has no mode of that size.
+bool FindFullscreenMode(const native::FullscreenSize& size, SDL_DisplayMode& mode) {
+    return size.width > 0 && SDL_GetClosestFullscreenDisplayMode(WindowDisplay(), size.width, size.height, size.refresh, false, &mode) &&
+           mode.w == size.width && mode.h == size.height;
+}
+
+native::DisplayMode CurrentDisplayMode(native::FullscreenSize& size) {
+    size = gDisplayMode == native::DisplayMode::Fullscreen ? gFullscreenSize : native::FullscreenSize{};
+    return gDisplayMode;
+}
+
+// The window size the next start opens with in that mode (pixels); the Graphic Options' Resolution choices follow it.
+void NextStartWindowSize(native::DisplayMode mode, const native::FullscreenSize& size, int& width, int& height) {
+    width = gUsableBounds.w * 9 / 10;
+    height = gUsableBounds.h * 9 / 10;
+    if (mode == native::DisplayMode::Fullscreen && size.width > 0) { width = size.width; height = size.height; }
+    else if (mode != native::DisplayMode::Windowed)
+        if (const SDL_DisplayMode* desktop = SDL_GetDesktopDisplayMode(WindowDisplay())) { width = desktop->w; height = desktop->h; }
+}
+
+bool ApplyDisplayMode(native::DisplayMode mode, const native::FullscreenSize& size) {
+    if (!gWindow) return false;
+    const bool wasFullscreen = gDisplayMode != native::DisplayMode::Windowed;
+    if (!wasFullscreen) SDL_GetWindowSize(gWindow, &gWindowedW, &gWindowedH);
+    bool ok = true;
+    if (mode == native::DisplayMode::Windowed) {
+        ok = SDL_SetWindowFullscreen(gWindow, false);
+        SDL_SyncWindow(gWindow);
+        // back at the size it had before (a window manager may restore another one); a window that started fullscreen gets the
+        // windowed start size, centered
+        if (ok && wasFullscreen) {
+            if (gWindowedW > 0 && gWindowedH > 0) SDL_SetWindowSize(gWindow, gWindowedW, gWindowedH);
+            else {
+                SDL_SetWindowSize(gWindow, int(gUsableBounds.w * 9 / 10 / gContentScale), int(gUsableBounds.h * 9 / 10 / gContentScale));
+                SDL_SetWindowPosition(gWindow, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+            }
+        }
+    } else {
+        SDL_DisplayMode chosen{};
+        if (mode == native::DisplayMode::Fullscreen && !FindFullscreenMode(size, chosen)) {
+            std::fprintf(stderr, "display: no %dx%d mode on this display\n", size.width, size.height);
+            return false;
+        }
+        ok = SDL_SetWindowFullscreenMode(gWindow, mode == native::DisplayMode::Fullscreen ? &chosen : nullptr) &&
+             SDL_SetWindowFullscreen(gWindow, true);
+    }
+    SDL_SyncWindow(gWindow);
+    if (!ok) { std::fprintf(stderr, "display: switch failed: %s\n", SDL_GetError()); return false; }
+    gDisplayMode = mode;
+    gFullscreenSize = mode == native::DisplayMode::Fullscreen ? size : native::FullscreenSize{};
+    native::SetFullScreenMode(mode != native::DisplayMode::Windowed);
+    int nextW = 0, nextH = 0, pw = 0, ph = 0;
+    NextStartWindowSize(mode, size, nextW, nextH);
+    native::SetDisplayGeometry(nextW, nextH, gH);
+    SDL_GetWindowSizeInPixels(gWindow, &pw, &ph);
+    static constexpr const char* kNames[] = {"windowed", "borderless", "fullscreen"};
+    std::printf("display: %s, window %dx%d pixels\n", kNames[int(mode)], pw, ph);
+    return true;
+}
+
 bool Boot() {
     native::SetPngDecoder(&DecodePngBytes);
     SetSLBufferHost(&gBufferHost);
@@ -3456,13 +3544,31 @@ int main(int argc, char** argv) {
     // The window's pixel size and the UI scale fix the game's logical resolution (pixels / scale) for the session.
     SDL_Rect usable{0, 0, 1024, 768};
     float contentScale = 1.0f;
+    // Graphic Options > Display at an interactive start (--fullscreen and --size override it): borderless takes the --fullscreen
+    // path; fullscreen opens in the saved mode when the display still has it, else borderless.
+    // debug: SC4_SAVEDDISPLAY=1 has a scripted run (no --size) start in the saved mode too
+    native::DisplayMode displayMode = fullscreen ? native::DisplayMode::Borderless : native::DisplayMode::Windowed;
+    SDL_DisplayMode exclusive{};
+    bool savedFullscreen = false;   // the window size comes from the saved mode
+    if ((interactive || std::getenv("SC4_SAVEDDISPLAY")) && !fullscreen && windowW <= 0) {
+        const native::DisplaySettings saved = native::LoadDisplaySettings();
+        displayMode = saved.mode;
+        if (displayMode == native::DisplayMode::Fullscreen && !FindFullscreenMode(saved.size, exclusive)) {
+            std::fprintf(stderr, "display: the saved %dx%d mode is not on this display: borderless fullscreen\n", saved.size.width, saved.size.height);
+            displayMode = native::DisplayMode::Borderless;
+        }
+        fullscreen = savedFullscreen = displayMode != native::DisplayMode::Windowed;
+    }
     if (const SDL_DisplayID display = SDL_GetPrimaryDisplay()) {
         SDL_GetDisplayUsableBounds(display, &usable);
+        gUsableBounds = usable;
         contentScale = std::max(1.0f, SDL_GetDisplayContentScale(display));
         if (fullscreen) if (const SDL_DisplayMode* mode = SDL_GetDesktopDisplayMode(display)) usable = {0, 0, mode->w, mode->h};
+        if (displayMode == native::DisplayMode::Fullscreen) usable = {0, 0, exclusive.w, exclusive.h};
     }
+    gContentScale = contentScale;
     if (windowW <= 0 || windowH <= 0) {
-        if (!interactive) { windowW = 1024; windowH = 768; }
+        if (!interactive && !savedFullscreen) { windowW = 1024; windowH = 768; }
         else if (fullscreen) { windowW = usable.w; windowH = usable.h; }
         else { windowW = usable.w * 9 / 10; windowH = usable.h * 9 / 10; }
     }
@@ -3499,6 +3605,9 @@ int main(int argc, char** argv) {
     if (fullscreen) flags |= SDL_WINDOW_FULLSCREEN;
     gWindow = SDL_CreateWindow("Open City Builder", int(windowW / contentScale), int(windowH / contentScale), flags);
     if (!gWindow) { std::fprintf(stderr, "SDL window: %s\n", SDL_GetError()); return 1; }
+    if (displayMode == native::DisplayMode::Fullscreen) SDL_SetWindowFullscreenMode(gWindow, &exclusive);
+    gDisplayMode = displayMode;
+    gFullscreenSize = {exclusive.w, exclusive.h, exclusive.refresh_rate};
     SetWindowIconFromLogo(gWindow);
     SDL_GLContext context = SDL_GL_CreateContext(gWindow);
     if (!context && softwareWanted) {   // no software rasterizer here: the GPU, and the next save keeps the Hardware choice
@@ -3511,6 +3620,7 @@ int main(int argc, char** argv) {
         if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) { std::fprintf(stderr, "SDL: %s\n", SDL_GetError()); return 1; }
         gWindow = SDL_CreateWindow("Open City Builder", int(windowW / contentScale), int(windowH / contentScale), flags);
         if (!gWindow) { std::fprintf(stderr, "SDL window: %s\n", SDL_GetError()); return 1; }
+        if (displayMode == native::DisplayMode::Fullscreen) SDL_SetWindowFullscreenMode(gWindow, &exclusive);
         SetWindowIconFromLogo(gWindow);
         context = SDL_GL_CreateContext(gWindow);
     }
@@ -3522,6 +3632,7 @@ int main(int argc, char** argv) {
     std::printf("gl: %s / %s\n", reinterpret_cast<const char*>(glGetString(GL_RENDERER)), reinterpret_cast<const char*>(glGetString(GL_VERSION)));
     std::printf("game data: %s\n", platform::GameDataDir().c_str());
     if (interactive) SDL_StartTextInput(gWindow);
+    native::SetDisplayModeHost({FullscreenSizes, CurrentDisplayMode, ApplyDisplayMode});
 
     gz::SetWinTextEditHost(&gTextEditHost);
     gDriver = gd::cGLGDriver::Create(std::uint32_t(gW), std::uint32_t(gH), std::uint32_t(windowW), std::uint32_t(windowH));

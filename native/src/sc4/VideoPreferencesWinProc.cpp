@@ -3,8 +3,13 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
+#include <string>
+#include <vector>
 
 #include "gz/WinBtn.h"
+#include "gz/WinCombo.h"
+#include "rz/cRZString.h"
 #include "sc4/DialogWinProcs.h"
 
 namespace sc4 {
@@ -73,6 +78,13 @@ bool IsOn(cIGZWin* window, std::uint32_t id) {
     gz::cIGZWinBtn* button = Button(window, id);
     return button && button->IsOn();
 }
+gz::cIGZWinCombo* Combo(cIGZWin* window, std::uint32_t id) {
+    gz::cIGZWinCombo* out = nullptr;
+    if (!window || !window->GetChildAsRecursive(id, gz::kGZIID_cIGZWinCombo, reinterpret_cast<void**>(&out)) || !out) return nullptr;
+    out->Release();   // borrowed: the window keeps it
+    return out;
+}
+constexpr std::uint32_t kWinFlagEnabled = 2;
 }  // namespace
 
 VideoPreferencesServices& GetVideoPreferencesServices() { return g_services; }
@@ -124,9 +136,47 @@ bool cSC4VideoPreferencesWinProc::ShowDialog() {
     // Colour quality: the native renderer is always 32-bit, and the script control blanks these labels (the colour depth
     // resource strings, as the original does), so the two buttons are hidden.
     for (std::uint32_t id : {0x2ab6c376u, 0x2ab6c377u}) if (cIGZWin* w = window->GetChildWindowFromIDRecursive(id)) w->SetFlag(kWinFlagVisible, false);
+    SetDisplayControls();
     if (cIGZWin* notice = window->GetChildWindowFromIDRecursive(kNoticePage)) notice->SetFlag(kWinFlagVisible, false);
     if (cIGZWin* options = window->GetChildWindowFromIDRecursive(kOptionsPage)) options->SetFlag(kWinFlagVisible, true);
     return true;
+}
+
+// The Display group: the host's sizes in the combo, the running mode's button on. Without the host's hooks (or without the
+// group in the script) its controls are hidden and Accept leaves the window alone.
+void cSC4VideoPreferencesWinProc::SetDisplayControls() {
+    cIGZWin* window = dialog_ ? dialog_->AsIGZWin() : nullptr;
+    displayMode_ = displaySize_ = -1;
+    if (!window) return;
+    const bool offered = g_services.fullscreenSize && g_services.displayMode && g_services.applyDisplay &&
+                         window->GetChildWindowFromIDRecursive(kDisplayModeIds[2]) && Combo(window, kDisplaySizeComboId);
+    std::vector<std::uint32_t> ids = {kDisplayHeadingId, kDisplaySizeComboId};
+    ids.insert(ids.end(), std::begin(kDisplayModeIds), std::end(kDisplayModeIds));
+    ids.insert(ids.end(), std::begin(kDisplayLabelIds), std::end(kDisplayLabelIds));
+    for (std::uint32_t id : ids) if (cIGZWin* w = window->GetChildWindowFromIDRecursive(id)) w->SetFlag(kWinFlagVisible, offered);
+    if (!offered) return;
+    for (std::uint32_t id : kDisplayModeIds) if (cIGZWin* w = window->GetChildWindowFromIDRecursive(id)) w->SetNotificationTarget(window);
+    gz::cIGZWinCombo* combo = Combo(window, kDisplaySizeComboId);
+    combo->SetEditable(false);
+    combo->RemoveAllStrings();
+    std::string caption;
+    int count = 0;
+    for (; g_services.fullscreenSize(count, caption); ++count) combo->InsertString(cRZString(caption.c_str()), count);
+    displayMode_ = g_services.displayMode(displaySize_);
+    if (displayMode_ < 0 || displayMode_ > 2) displayMode_ = 0;
+    if (displaySize_ < 0 || displaySize_ >= count) displaySize_ = count > 0 ? 0 : -1;
+    if (displaySize_ >= 0) combo->SetSelection(displaySize_, false);
+    SelectDisplayMode(count > 0 || displayMode_ != 2 ? displayMode_ : 1);
+    if (count == 0)   // no size to offer: Fullscreen cannot be chosen
+        if (cIGZWin* w = window->GetChildWindowFromIDRecursive(kDisplayModeIds[2])) w->SetFlag(kWinFlagEnabled, false);
+    if (std::getenv("SC4_DEBUG")) std::printf("graphic options: display mode %d, %d fullscreen sizes, size %d\n", displayMode_, count, displaySize_);
+}
+
+void cSC4VideoPreferencesWinProc::SelectDisplayMode(int mode) {
+    cIGZWin* window = dialog_ ? dialog_->AsIGZWin() : nullptr;
+    if (!window) return;
+    for (int i = 0; i < 3; ++i) SetOn(window, kDisplayModeIds[i], i == mode);
+    if (cIGZWin* combo = window->GetChildWindowFromIDRecursive(kDisplaySizeComboId)) combo->SetFlag(kWinFlagEnabled, mode == 2);
 }
 
 // The buttons from the block (Mac i386 0x002c0a86); remembers the block for the restart test.
@@ -140,7 +190,9 @@ void cSC4VideoPreferencesWinProc::SetButtonsBasedOnPreferences() {
     const std::uint32_t running = g_services.currentHeight ? static_cast<std::uint32_t>(g_services.currentHeight()) : Read(p, 0xf20, true);
     for (int i = 0; i < 4; ++i) {   // the choice the game runs at now
         std::uint32_t width = 0, height = 0;
-        SetOn(window, kResolutionIds[i], ResolutionAt(i, width, height) && height == running);
+        const bool on = ResolutionAt(i, width, height) && height == running;
+        SetOn(window, kResolutionIds[i], on);
+        if (on && std::getenv("SC4_DEBUG")) std::printf("graphic options: resolution %ux%u checked\n", width, height);
     }
 }
 
@@ -164,6 +216,14 @@ void cSC4VideoPreferencesWinProc::SetPreferenceOptions() {
 // Saves, applies, tells everyone and closes (the Accept tail of HandleControlMessage).
 void cSC4VideoPreferencesWinProc::Finish() {
     std::uint8_t* p = g_services.preferences ? g_services.preferences() : nullptr;
+    // the Display group switches the window at once (a host setting: the preference blob does not hold it)
+    if (cIGZWin* window = dialog_ ? dialog_->AsIGZWin() : nullptr; window && displayMode_ >= 0 && g_services.applyDisplay) {
+        int mode = displayMode_;
+        for (int i = 0; i < 3; ++i) if (IsOn(window, kDisplayModeIds[i])) mode = i;
+        const gz::cIGZWinCombo* combo = Combo(window, kDisplaySizeComboId);
+        const int size = combo ? combo->GetSelection() : -1;
+        if (mode != displayMode_ || (mode == 2 && size != displaySize_)) g_services.applyDisplay(mode, size);
+    }
     if (g_services.savePreferences) g_services.savePreferences();
     if (p && g_services.applyVideo) g_services.applyVideo(p + kBlock);
     if (g_services.postMessage) g_services.postMessage(kMessagePreferencesChanged);
@@ -202,6 +262,7 @@ bool cSC4VideoPreferencesWinProc::HandleControlMessage(std::uint32_t id) {   // 
         for (const Choice& c : kChoices) if (c.offset == offset) SetOn(window, c.id, c.id == id);
     };
     for (const Choice& c : kChoices) if (c.id == id) { group(c.offset); return true; }
+    for (int i = 0; i < 3; ++i) if (kDisplayModeIds[i] == id) { SelectDisplayMode(i); return true; }
     for (std::uint32_t resolutionId : kResolutionIds)
         if (resolutionId == id) {
             for (std::uint32_t other : kResolutionIds) SetOn(window, other, other == id);
