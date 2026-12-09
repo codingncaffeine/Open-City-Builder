@@ -252,7 +252,9 @@ private:
     int totalObjects_ = 0;                          // +0x54
     bool classesLoaded_ = false;                    // +0x58
     bool saved_ = false;                            // +0x59
-    cRZAutoRefCount<cISC4DBSegment> segment_;       // +0x60
+    // +0x60, not owned: the segment owns its serializer (the GOG build keeps a plain pointer, +0x2c). A counted reference
+    // made a cycle when the packed file's compaction reopened the segment inside Close, leaking the segment per save.
+    cISC4DBSegment* segment_ = nullptr;
     std::vector<unsigned char> crcBuffer_;          // +0x68
     std::map<const cIGZSerializable*, std::uint32_t> writeIds_;   // the port's save ids (see WriteIdOf)
     ISerializableFactory* factory_;

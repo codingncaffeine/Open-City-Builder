@@ -1,6 +1,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <vector>
 #include <unistd.h>
 
 #include "rz/cRZAutoRefCount.h"
@@ -16,6 +17,7 @@ using namespace sc4;
 namespace {
 constexpr std::uint32_t kNodeClass = 0xaaaa0001;
 constexpr std::uint32_t kLeafClass = 0xaaaa0002;
+constexpr std::uint32_t kEarlyClass = 0xaaaa0000;   // sorts first: its record is written and closed before kNodeClass's
 
 // A serializable with a value and an optional child reference written through the class-object layer.
 class Node : public cIGZSerializable {
@@ -62,7 +64,7 @@ std::uint32_t g_created = 0;
 class Factory : public ISerializableFactory {
 public:
     cIGZSerializable* CreateSerializable(std::uint32_t classId) override {
-        if (classId != kNodeClass && classId != kLeafClass) return nullptr;
+        if (classId != kNodeClass && classId != kLeafClass && classId != kEarlyClass) return nullptr;
         ++g_created;
         auto* n = new Node(classId);
         n->AddRef();
@@ -148,6 +150,80 @@ int main() {
         seg->Release();
     }
     unlink(path.c_str());
+
+    // A late object (prop pox, PLAN 11): a kNodeClass object's Write refers to a kEarlyClass object nobody registered before,
+    // after the kEarlyClass record (40 objects, compressed: over 50 bytes) was written and closed. The save's next round
+    // reopens that record to append the late object; the original game's writer takes the same path (Windows 0x005d3de0,
+    // objects registered while writing land in a later round). Every object must load back, the late one included.
+    const std::string latePath = path + ".late";
+    g_created = 0;
+    {
+        cSC4DBSegment* seg = new cSC4DBSegment();
+        seg->AddRef();
+        CHECK(seg->Init());
+        cRZString p(latePath.c_str());
+        CHECK(seg->SetPath(p));
+        CHECK(seg->Open(false, true));
+        std::vector<Node*> early;
+        for (std::uint32_t i = 0; i < 40; ++i) {
+            early.push_back(new Node(kEarlyClass));
+            early.back()->AddRef();
+            early.back()->value = 0x1000 + i;
+        }
+        Node* late = new Node(kEarlyClass);
+        late->AddRef();
+        late->value = 0x7777;
+        Node* holder = new Node(kNodeClass);
+        holder->AddRef();
+        holder->value = 99;
+        holder->child = late;   // registered only when holder is written, in the save's first round
+        cISC4DBSegmentOStream* os = nullptr;
+        CHECK(seg->OpenOStream(rootKey, &os, true));
+        for (Node* n : early) CHECK(SC4WriteGZSerializable(*os, n));
+        CHECK(SC4WriteGZSerializable(*os, holder));
+        CHECK(seg->CloseOStream(os));
+        os->Release();
+        CHECK(seg->Close());
+        seg->Release();
+        for (Node* n : early) n->Release();
+        late->Release();
+        holder->Release();
+    }
+    {
+        cSC4DBSegment* seg = new cSC4DBSegment();
+        seg->AddRef();
+        seg->Init();
+        cRZString p(latePath.c_str());
+        seg->SetPath(p);
+        CHECK(seg->Open(true, false));
+        const cGZPersistResourceKey earlyKey{kEarlyClass, kClassObjectGroup, 0};
+        CHECK(seg->GetRecordCompressed(earlyKey));
+        CHECK(seg->AsIGZPersistDBSegment()->GetRecordSize(earlyKey) == 41 * 24);   // 40 + the late one, each 24 bytes
+        CHECK(seg->LoadClassObjects(0x41));
+        CHECK(g_created == 42);
+        cISC4DBSegmentIStream* is = nullptr;
+        CHECK(seg->OpenIStream(rootKey, &is));
+        cRZAutoRefCount<cRZVariant> version(new cRZVariant(0x41u));
+        is->SetUserData(version.get());
+        bool valuesOk = true;
+        std::vector<Node*> read;
+        for (std::uint32_t i = 0; i < 41; ++i) {
+            void* raw = nullptr;
+            if (!SC4ReadGZSerializable(*is, kGZIID_cIGZSerializable, &raw, false)) { valuesOk = false; break; }
+            read.push_back(static_cast<Node*>(static_cast<cIGZSerializable*>(raw)));
+        }
+        for (std::uint32_t i = 0; i < 40 && i < read.size(); ++i) valuesOk = valuesOk && read[i]->value == 0x1000 + i;
+        CHECK(valuesOk);
+        Node* holder = read.size() == 41 ? read[40] : nullptr;
+        CHECK(holder && holder->value == 99 && holder->child && holder->child->value == 0x7777);
+        CHECK(seg->CloseIStream(is));
+        is->Release();
+        if (holder && holder->child) holder->child->Release();
+        for (Node* n : read) n->Release();
+        CHECK(seg->Close());
+        seg->Release();
+    }
+    unlink(latePath.c_str());
     std::printf(failures ? "FAILED (%d)\n" : "PASS sc4_dbsegment\n", failures);
     return failures != 0;
 }
