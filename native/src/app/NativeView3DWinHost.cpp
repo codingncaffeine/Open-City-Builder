@@ -801,7 +801,8 @@ struct StubView3DWin final : IView3DWinHost {
     }
     void AddBuildingsToItemList(std::uint32_t menuId, const std::set<std::uint32_t>& include, const std::set<std::uint32_t>& exclude,
                                 std::multimap<int, cISC4CatalogItem*>& items) override {
-        native::AddBuildingsToItemList(include, exclude, rewardsUnlocked_, items);
+        // the "All Rewards Available" Cheats row (native) works as the "You don't deserve it" cheat
+        native::AddBuildingsToItemList(include, exclude, rewardsUnlocked_ || native::BuiltinModOn("allrewards"), items);
     }
     // DoVehicleMenu (i386 0x0052ad2e): 0xebfac717 SL::spVehicleManager, 0xebfac718 SL::spAircraftManager, 0xebfac719
     // SL::spWatercraftManager (borrowed city components).

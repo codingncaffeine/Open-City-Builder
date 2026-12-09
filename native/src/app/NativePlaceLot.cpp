@@ -118,6 +118,7 @@ void AddBuildingsToItemList(const std::set<std::uint32_t>& include, const std::s
 
     auto* detokenizer = new cSCStringDetokenizer();
     detokenizer->AddRef();
+    int rewardsListed = 0, rewardsEnabled = 0;   // SC4_DEBUG: the menu's reward items
     std::vector<std::uint32_t> types;
     NativeAllBuildingTypes(types);
     for (std::uint32_t type : types) {
@@ -210,11 +211,13 @@ void AddBuildingsToItemList(const std::set<std::uint32_t>& include, const std::s
             item->SetItemID(lot);
             item->SetItemType(kItemTypeLot);
             item->SetEnabled(enabled);
+            if (conditional) { ++rewardsListed; if (enabled) ++rewardsEnabled; }
             items.emplace(static_cast<int>(order * 0x10000 + cost), item);
         }
         exemplar->Release();
     }
     detokenizer->Release();
+    if (rewardsListed && std::getenv("SC4_DEBUG")) std::fprintf(stderr, "building menu: %d rewards listed, %d enabled\n", rewardsListed, rewardsEnabled);
 }
 
 // i386 0x0052108e. Per record of the manager's GetExemplarData (vslot 0x70, 100-byte i386 records: +0x28 the exemplar, +0x60 the
