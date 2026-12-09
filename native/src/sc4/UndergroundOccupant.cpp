@@ -689,15 +689,16 @@ void cSC4UndergroundOccupant::CreateWalls(bool update) {
     if (update) ModelStateChanged(true);
 }
 
-// 0x1001ada00: with the high network flag bit set, a connection to a neighbouring underground piece that also has the
-// bit set is "imaginary" (no wall).
+// 0x1001ada00 (Windows 0x0065a640): with the high network flag bit set (a piece the tool is previewing), a connection to a
+// neighboring underground piece WITHOUT the bit (one already built) is "imaginary": CreateWalls walls it. Preview pieces joined
+// to each other get no wall between them, so a dragged pipe shows as one trench.
 bool cSC4UndergroundOccupant::IsImaginaryConnection(int edge) {
     if (static_cast<std::int32_t>(GetNetworkFlag()) >= 0) return false;
     if (!g_host) return false;
     cSC4UndergroundOccupant* neighbour = g_host->FindUndergroundOccupant(
         cellX_ + kEdgeCellOffset[edge & 3][0], cellZ_ + kEdgeCellOffset[edge & 3][1], gziid_);
     if (!neighbour) return false;
-    const bool imaginary = static_cast<std::int32_t>(neighbour->GetNetworkFlag()) < 0;
+    const bool imaginary = static_cast<std::int32_t>(neighbour->GetNetworkFlag()) >= 0;
     neighbour->Release();
     return imaginary;
 }

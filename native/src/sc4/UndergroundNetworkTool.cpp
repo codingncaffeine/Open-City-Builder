@@ -339,9 +339,9 @@ void cSC4UndergroundNetworkTool::AddCellPreview(cSC4NetworkCellInfo& cell, const
     }
     if (occupant != nullptr) occupant->SetHighlight(1, false);   // vslot 0x288
     if (std::getenv("SC4_PIPEDEBUG"))
-        std::fprintf(stderr, "pipe preview: cell %u,%u occupant %p previews %zu highlights %zu manager id %u existing %d manager %d host %d\n",
+        std::fprintf(stderr, "pipe preview: cell %u,%u occupant %p previews %zu highlights %zu manager id %u existing %d manager %d host %d walls %u\n",
                      cell.x, cell.z, static_cast<void*>(occupant), previewList_.size(), highlightList_.size(), cell.occupantId, traceExisting,
-                     occupantManager_ != nullptr, host != nullptr);
+                     occupantManager_ != nullptr, host != nullptr, occupant != nullptr ? occupant->WallQuadCount() : 0u);
     if (held != nullptr) held->Release();
 }
 
