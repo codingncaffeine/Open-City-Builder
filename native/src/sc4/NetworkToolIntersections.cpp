@@ -10,7 +10,10 @@
 // tunnels, +0xf0 the additional draws, +0x230 unknown458_, +0x234 the failure reason, +0x238 / +0x254 the demolition region
 // and its cost, +0x398 the type record, +0x39c the network type, +0x3a4 the occupant filter.
 #include "sc4/NetworkTool.h"
+#include "sc4/NamSettings.h"
 
+#include <climits>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <list>
@@ -33,6 +36,71 @@ constexpr std::uint32_t kIntersectionPieceGroup = 0xa8434037;
 nSC4Networks::IntersectionRuleMap& Rules() {
     static nSC4Networks::IntersectionRuleMap rules;
     return rules;
+}
+
+// NAM.dll's FLEX puzzle pieces (nam-dll 1.4.2 FlexPieces.cpp, LGPL-3.0; our own code). A FLEX piece (auto-tile base
+// 0x55387000, one static cell, more than one check cell) loses its static cell, slope constraints and static auto-tiles the
+// first time it is placed, so it lays only the networks its check cells name; and a piece whose origin is not one of its
+// check cells is placed from the check cell nearest the origin, with that cell's network, so the one-cell drag that places
+// it lands inside it. The rule itself is changed, as the DLL changes the game's copy.
+constexpr std::uint32_t kFlexAutoTileBase = 0x55387000;
+struct FlexOrigin {
+    std::uint32_t id = 0;
+    int x = 0, z = 0;
+    int network = 0;
+};
+FlexOrigin g_flexOrigins[37];   // a prime above the usual 32 rotations of a Tab loop
+
+SC4PointU FlexPieceCell(nSC4Networks::cIntRule& rule, int x, int z, int& networkAtOrigin, int cityWidth, int cityHeight) {
+    if (rule.autoTileBase == kFlexAutoTileBase && rule.occupiedCells.size() == 1 && rule.checkCells.size() > 1) {
+        for (const nSC4Networks::cIntPoint& still : rule.occupiedCells) {
+            for (auto cell = rule.checkCells.begin(); cell != rule.checkCells.end();) {
+                if (cell->x == still.x && cell->z == still.z) cell = rule.checkCells.erase(cell);
+                else ++cell;
+            }
+        }
+        rule.occupiedCells.clear();
+        rule.newCells.clear();
+        for (std::uint8_t& constraint : rule.constraints) constraint = 0;
+        for (std::uint8_t& tile : rule.tiles) tile = 0;
+    }
+    int ox = 0, oz = 0;
+    FlexOrigin& cached = g_flexOrigins[rule.id % 37];
+    if (cached.id == rule.id) {
+        ox = cached.x;
+        oz = cached.z;
+        networkAtOrigin = cached.network;
+    } else {
+        bool found = false;
+        for (const nSC4Networks::cIntCheckCell& cell : rule.checkCells) {
+            if (cell.x == 0 && cell.z == 0) {
+                found = true;
+                cached = {rule.id, 0, 0, networkAtOrigin};
+                break;
+            }
+        }
+        if (!found) {
+            int best = INT32_MAX;
+            for (const nSC4Networks::cIntCheckCell& cell : rule.checkCells) {
+                const nSC4Networks::cIntRule::CheckType* check = rule.FindCheckType(cell.tag);
+                if (!check) continue;
+                const int distance = std::abs(cell.x) + std::abs(cell.z);
+                if (distance < best) {
+                    best = distance;
+                    ox = cell.x;
+                    oz = cell.z;
+                    networkAtOrigin = check->types[0];
+                    cached = {rule.id, ox, oz, networkAtOrigin};
+                }
+            }
+            if (ox == 0 && oz == 0)
+                std::fprintf(stderr, "network tool: NAM FLEX: no handle offset for intersection rule %08x (check types or cell layout)\n", rule.id);
+        }
+    }
+    SC4PointU cell{static_cast<std::uint32_t>(x + ox), static_cast<std::uint32_t>(z + oz)};
+    if (cell.x >= static_cast<std::uint32_t>(cityWidth) || cell.z >= static_cast<std::uint32_t>(cityHeight))
+        cell = {static_cast<std::uint32_t>(x), static_cast<std::uint32_t>(z)};   // at the city edge: the origin itself
+    return cell;
 }
 }  // namespace
 
@@ -71,7 +139,7 @@ bool cSC4NetworkTool::InsertIsolatedHighwayIntersection(int x, int z, std::uint3
     unknown98_ = real;
     const nSC4Networks::cIntRule* rule = GetIntersectionRule(id);
     if (!rule) return false;
-    const int type = rule->GetTypeAtOrigin();
+    int type = rule->GetTypeAtOrigin();
     tIntersection record;
     record.ruleId = id;
     record.x = x;
@@ -80,7 +148,12 @@ bool cSC4NetworkTool::InsertIsolatedHighwayIntersection(int x, int z, std::uint3
     steps_.clear();
     steps_.push_back(tDraggedStep{});
     cells_.clear();
-    cells_.push_back(SC4PointU{static_cast<std::uint32_t>(x), static_cast<std::uint32_t>(z)});
+    if (const native::NamSettings* nam = native::NamOn(); nam && nam->flexPuzzlePieces) {   // NAM.dll's hook at Windows 0062cedc
+        nSC4Networks::cIntRule& editable = Rules().find(id)->second;
+        cells_.push_back(FlexPieceCell(editable, x, z, type, cityWidth_, cityHeight_));
+    } else {
+        cells_.push_back(SC4PointU{static_cast<std::uint32_t>(x), static_cast<std::uint32_t>(z)});
+    }
     straightSteps_ = 1;
     directionA_ = 0;
     validSteps_ = 1;

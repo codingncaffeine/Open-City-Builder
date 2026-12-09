@@ -1,3 +1,4 @@
+#include "sc4/NamSettings.h"
 #include "sc4/NetworkIntersectionRules.h"
 
 #include <algorithm>
@@ -726,6 +727,9 @@ int cIntRule::GetTypeAtOrigin() const {
         const CheckType* check = FindCheckType(cell.tag);
         return check ? check->types[0] : -1;
     }
+    // No check cell at the origin: highway (Windows 006099a0); NAM.dll's FLEX patch makes the fallback road (its write at
+    // 006099c4), as a highway cannot be laid one cell long.
+    if (const native::NamSettings* nam = native::NamOn(); nam && nam->flexPuzzlePieces) return 0;
     return kNetworkHighway;
 }
 
