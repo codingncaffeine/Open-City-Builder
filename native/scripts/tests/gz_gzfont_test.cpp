@@ -33,6 +33,7 @@ struct FakeFace : IFontFace {
     std::uint32_t faceFlags = 0, styleFlags = 0;
     std::string family = "Fake Sans", style = "Regular";
     std::set<std::uint32_t> missing;   // characters without glyph
+    std::int32_t glyphAdvance = 6 << 16;   // every glyph's advance (16.16)
     std::vector<std::uint32_t> charmapTries;
     std::set<std::uint32_t> okCharmaps{0x756e6963};
     std::vector<std::string> attached;
@@ -55,6 +56,7 @@ struct FakeFace : IFontFace {
         g->bm.left = 1; g->bm.top = 5; g->bm.rows = 6; g->bm.width = 4; g->bm.pitch = 4; g->bm.numGrays = 256;
         g->data.assign(24, static_cast<std::uint8_t>(0x80 + (idx & 0x3f)));
         g->bm.buffer = g->data.data();
+        g->advance = glyphAdvance;
         return g;
     }
     FontFaceMetrics& Metrics() override { return m; }
@@ -348,6 +350,15 @@ int main() {
         CHECK(f->GetAdvanceWidth(" ", 1) == 5);
         f->SetAdvanceScaling(0.95f, 1.0f);
         CHECK(f->GetAdvanceWidth("a", 1) == 5);
+        // The GOG build's font engine reports whole-pixel advances: a fractional one (an unhinted, transformed face) is
+        // rounded where the advance is used unscaled. 2.984 px: 3 for a glyph, and 3 * 0.99 less the pixel = 2 for the space
+        // (truncated instead, every glyph lost the fraction and the space fell to 1 pixel).
+        host.lastFace->glyphAdvance = 195584;
+        f->SetAdvanceScaling(1.0f, 1.0f);
+        CHECK(f->GetAdvanceWidth("a", 1) == 3);
+        f->SetAdvanceScaling(0.99f, 1.0f);
+        CHECK(f->GetAdvanceWidth("a", 1) == 3);
+        CHECK(f->GetAdvanceWidth(" ", 1) == 2);
         f->Release();
     }
 

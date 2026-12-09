@@ -787,7 +787,12 @@ cGZFont::CachedBitmapDataDetail* cGZFont::AddCharData(std::uint32_t character, C
         // Windows 0x008991a0..0x00899225: a scale of exactly 1 truncates the unscaled advance; a scale strictly between
         // 0.98 and 1 leaves every glyph unscaled except the space, which is scaled and kept at least a pixel narrower than
         // unscaled; any other scale scales every glyph. The space path skips the zero-width test.
-        const std::int32_t unscaled = raw / 0x10000;
+        // The GOG Windows build's font engine (not FreeType: its glyph record at 0x00898fdc) reports grid-fitted advances, whole
+        // pixels, so its unscaled advance is the rounded width. FreeType's here is fractional (an unhinted, transformed face):
+        // rounded the same way, or every glyph lost ~half a pixel and the 0.99 interface fonts drew 1-pixel word gaps
+        // (measured against the GOG build's tooltips). The scaled path below 0.98 keeps the exact width.
+        const std::int32_t gridRaw = ((raw + 0x8000) / 0x10000) * 0x10000;
+        const std::int32_t unscaled = gridRaw / 0x10000;
         const auto scaled = [&] { return static_cast<std::int32_t>(static_cast<float>(raw) * advanceScale_ * 1.52587890625e-05f); };
         bool zeroWidthTest = true;
         if (advanceScale_ == 1.0f) {
@@ -797,7 +802,7 @@ cGZFont::CachedBitmapDataDetail* cGZFont::AddCharData(std::uint32_t character, C
         } else if (character != 0x20) {
             detail.advance = static_cast<std::uint16_t>(unscaled);
         } else {
-            std::int32_t space = static_cast<std::int16_t>(scaled());
+            std::int32_t space = static_cast<std::int16_t>(static_cast<float>(gridRaw) * advanceScale_ * 1.52587890625e-05f);
             if (unscaled < space + 1) --space;
             detail.advance = static_cast<std::uint16_t>(space);
             zeroWidthTest = false;

@@ -53,9 +53,10 @@ public:
     std::uint32_t GetCharIndex(std::uint32_t c) override { return FT_Get_Char_Index(face_, c); }
     bool SetPixelSizes(std::uint32_t w, std::uint32_t h) override { return FT_Set_Pixel_Sizes(face_, w, h) == 0; }
     std::unique_ptr<IFontGlyph> LoadGlyph(std::uint32_t index) override {
-        // A scaled face (a font style's xscale / yscale) loads unhinted, as the game's 2003 FreeType did: its hinted advances
-        // were not kept under a transform. Measured against the original's advisor page (MessageBody, xscale 0.95): hinted
-        // advances made the lines 5% narrower with 2-pixel word gaps; unhinted ones match it to 1%.
+        // A scaled face (a font style's xscale / yscale) loads unhinted. Measured against the GOG Windows build: its advisor page
+        // (MessageBody, xscale 0.95) matches unhinted to 1% (hinted: 5% narrower), and its tooltips (xscale 0.95, advance scale
+        // 0.99) match unhinted glyphs on whole-pixel advances to 2% (hinted: up to 10% wider, collapsed titles). The whole-pixel
+        // rounding is cGZFont's (the GOG engine reports grid-fitted advances).
         const int flags = transformed_ ? FT_LOAD_NO_HINTING : 0;
         if (FT_Load_Glyph(face_, index, flags) != 0) return nullptr;
         FT_Glyph g;
