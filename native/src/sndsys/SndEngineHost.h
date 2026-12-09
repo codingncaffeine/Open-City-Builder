@@ -25,6 +25,9 @@ SC4Audio::IAemsEngineHost* AemsEngine();
 using QueueSink = void (*)(const std::int16_t* samples, std::size_t frames, std::uint32_t channels, std::uint32_t rate);
 // Installs the clock-driven audio queue for DirectSoundMac (idempotent) and the sink (may be null).
 void InstallAudioQueue(QueueSink sink);
+// Stops and joins every running queue thread and drops the sink (the application's audio shutdown, before SDL and the
+// statics go away; a queue still mixing at exit fed SDL after it was torn down). Queues are still freed by Dispose.
+void StopAudioQueues();
 
 // Mixer output statistics since the engine started (the debug trace and the tests).
 struct MixStats {

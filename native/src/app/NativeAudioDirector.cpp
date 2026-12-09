@@ -12,6 +12,7 @@
 // The rest of this file is what the sound classes ask the game for: the Hit library's services, the sound
 // configuration's services, the game context of the sound manager and the listener (preferences, simulator pause, city
 // extent, sea level), the tuning exemplars, the camera, and the event handler's neighbours.
+#include "sndsys/SndEngineHost.h"
 #include "app/NativeAudioDirector.h"
 
 #include <algorithm>
@@ -558,6 +559,7 @@ void AudioPreAppShutdown() {
             service->SetServiceRunning(false);
         }
     }
+    sndsys::StopAudioQueues();   // the AEMS mixer threads: none may feed the output past this point
     AudioPlatform::SetBackend(nullptr);
     g_backend.reset();
 }

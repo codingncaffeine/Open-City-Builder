@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <algorithm>
 #include <mutex>
 #include <thread>
 
@@ -92,6 +93,19 @@ struct Queue {
     }
 };
 
+// The queues whose thread was started (StopAudioQueues joins them at shutdown).
+std::mutex gQueuesLock;
+std::vector<Queue*> gQueues;
+
+void StopQueue(Queue* q) {
+    {
+        std::lock_guard<std::mutex> guard(q->lock);
+        q->stop = true;
+    }
+    q->wake.notify_all();
+    if (q->thread.joinable()) q->thread.join();
+}
+
 class ClockQueueApi final : public IAudioQueueApi {
 public:
     void* NewOutput(const AudioStreamBasicDescription& format, IDirectSoundBuffer_Mac* user) override {
@@ -106,6 +120,8 @@ public:
         if (!q->started) {
             q->started = true;
             q->thread = std::thread([q] { q->Run(); });
+            std::lock_guard<std::mutex> guard(gQueuesLock);
+            gQueues.push_back(q);
         }
         return true;
     }
@@ -132,11 +148,10 @@ public:
     void Dispose(void* queue) override {
         auto* q = static_cast<Queue*>(queue);
         {
-            std::lock_guard<std::mutex> guard(q->lock);
-            q->stop = true;
+            std::lock_guard<std::mutex> guard(gQueuesLock);
+            gQueues.erase(std::remove(gQueues.begin(), gQueues.end(), q), gQueues.end());
         }
-        q->wake.notify_all();
-        if (q->thread.joinable()) q->thread.join();
+        StopQueue(q);
         for (AudioQueueBuffer* b : q->owned) {
             delete[] static_cast<std::uint8_t*>(b->data);
             delete b;
@@ -267,6 +282,17 @@ void InstallAudioQueue(QueueSink sink) {
     static ClockQueueApi api;
     gSink = sink;
     SetAudioQueueApi(&api);
+}
+
+void StopAudioQueues() {
+    std::vector<Queue*> queues;
+    {
+        std::lock_guard<std::mutex> guard(gQueuesLock);
+        queues = gQueues;
+    }
+    for (Queue* q : queues) StopQueue(q);
+    gSink = nullptr;
+    if (std::getenv("SC4_DEBUG")) std::fprintf(stderr, "aems: stopped %zu audio queue thread(s) at shutdown\n", queues.size());
 }
 
 MixStats GetMixStats() {

@@ -3906,6 +3906,7 @@ int main(int argc, char** argv) {
         const int result = RunScenario(scenario);
         ReportUnsupportedDriverCalls();
         if (!native::ShutdownApplication()) CloseWindows();
+        native::AudioPreAppShutdown();   // as the interactive exit: no audio thread may outlive main
         return result;
     }
 
@@ -3926,6 +3927,7 @@ int main(int argc, char** argv) {
         }
         WritePng(shot);
         if (!native::ShutdownApplication()) CloseWindows();
+        native::AudioPreAppShutdown();
         return 0;
     }
     int n = 0;
