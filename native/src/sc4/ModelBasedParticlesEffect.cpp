@@ -375,8 +375,11 @@ void cSC4ModelBasedParticlesEffect::ProcessModelParticle(cSC4MBParticle* particl
     local.translation[1] = position.y;
     local.translation[2] = position.z;
     local.flags |= nS3D::kTransformTranslation;
-    out = local;                                  // cS3DTransform::operator*: the particle's transform times the source
-    nS3D::MultiplyTransform(out, sourceTransform_);
+    // The particle's transform in the system's source frame (Windows 0x005aca30: the source rotation and scale applied to
+    // the particle, plus the source translation; the particle alone when the source has no flags). MultiplyTransform(a, b)
+    // applies b first: the source goes on the left.
+    out = sourceTransform_;
+    nS3D::MultiplyTransform(out, local);
     if (box_.min[0] > box_.max[0]) {
         for (int k = 0; k < 3; ++k) box_.min[k] = box_.max[k] = out.translation[k];
     } else {
