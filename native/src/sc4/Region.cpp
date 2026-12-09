@@ -280,11 +280,12 @@ void cSC4Region::GetBoundingRect(sc4::SC4RectT<int>& out) {
     out.x0 = out.z0 = INT_MAX;
     out.x1 = out.z1 = INT_MIN;
     if (!locations_.empty()) {
-        // The rectangle spans the cities' top-left cells; the region view's margin (a large city's half size) covers the
-        // last city's own cells. Port (phase 14): a 512 city (size 3) is four cells wider than a large one, so it counts as a
-        // large city four cells further on and the margin still covers it. Regions without 512 cities are unchanged.
+        // The GOG build's rectangle (0x004a45a0) spans the cities' top-left cells only, and the region view's 150-pixel margin
+        // covers about a cell and a half past it: in a big region the far corner of the last large or 512 city could not be
+        // scrolled into view. Port: the rectangle covers each city's whole square (1, 2, 4 or 8 cells by size code), so the
+        // view's scroll range and the region terrain map span every city.
         for (const cLocation& location : locations_) {
-            const int extra = location.size == 3 ? 4 : 0;
+            const int extra = (1 << (location.size & 3)) - 1;
             out.x0 = std::min(out.x0, location.x);
             out.z0 = std::min(out.z0, location.z);
             out.x1 = std::max(out.x1, location.x + extra);

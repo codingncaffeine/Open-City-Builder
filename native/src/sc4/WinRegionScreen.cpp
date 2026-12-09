@@ -464,7 +464,7 @@ bool cSC4WinRegionScreen::Init() {   // @ 0x100237bf2 (PARTIAL)
         PutCitiesInView();
         ReadTunableValues();
         targetX_ = static_cast<float>((boundMaxX_ + boundMinX_) / 2);
-        targetY_ = static_cast<float>((boundMaxY_ + boundMinY_) / 2);
+        targetY_ = static_cast<float>((boundMaxY_ - bottomAllowance_ + boundMinY_) / 2);
         // The saved view position (0x1002384e2..0x100238579): only when the previous region index is the current
         // one and the nation's validity flag is set; the original then ignores an unset X preference (INT32_MIN).
         if (restoreSavedView) {
@@ -1120,6 +1120,13 @@ void cSC4WinRegionScreen::ComputeBaseLimits() {   // @ 0x100237106
     boundMinY_ = originY;
     boundMaxX_ = maxX;
     boundMaxY_ = heightExcess + originY;
+    // Port: the original's estimate of the map's height on screen falls short at the bottom in big regions (a 32 x 32 region's far
+    // corner stayed ~300 pixels below the screen at the lower limit), so the lower limit reaches one city size and a margin further.
+    bottomAllowance_ = cityHalfSizeY_ * 2 + 48;   // scrolling only: the opening view stays centred as the original's
+    boundMaxY_ += bottomAllowance_;
+    if (std::getenv("SC4_DEBUG"))
+        std::printf("region limits: cells %d,%d..%d,%d half %d,%d window %dx%d -> x %d..%d y %d..%d\n", left, top, right, bottom,
+                    cityHalfSizeX_, cityHalfSizeY_, GetW(), GetH(), boundMinX_, boundMaxX_, boundMinY_, boundMaxY_);
     if (clouds_) {
         clouds_->SetCloudArea(static_cast<float>(originX), static_cast<float>(originY),
                               static_cast<float>(GetW() + maxX), static_cast<float>(GetH() + boundMaxY_));

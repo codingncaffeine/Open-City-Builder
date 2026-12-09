@@ -530,13 +530,14 @@ int main() {
     // --- ComputeBaseLimits: 3x2 cells (the map is smaller than the window, so the bounds collapse)
     screen->ComputeBaseLimits();
     CHECK(screen->BoundMinX() == -224 && screen->BoundMinY() == -212);
-    CHECK(screen->BoundMaxX() == -218 && screen->BoundMaxY() == -212);
+    // Port: the lower limit reaches two city half sizes and 48 pixels further (the GOG build's -212 here, 329 below)
+    CHECK(screen->BoundMaxX() == -218 && screen->BoundMaxY() == -212 + 2 * 0x96 + 48);
     // 11x11 cells: the excess is halved on the origin and added back on the far side
     host.cellRight = 10;
     host.cellBottom = 10;
     screen->ComputeBaseLimits();
     CHECK(screen->BoundMinX() == -562 && screen->BoundMinY() == -195);
-    CHECK(screen->BoundMaxX() == 506 && screen->BoundMaxY() == 329);
+    CHECK(screen->BoundMaxX() == 506 && screen->BoundMaxY() == 329 + 2 * 0x96 + 48);
     host.cellRight = 2;
     host.cellBottom = 1;
     screen->ComputeBaseLimits();

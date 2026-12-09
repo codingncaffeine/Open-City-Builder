@@ -259,7 +259,9 @@ int main() {
         CHECK(locations[1].x == 3 && locations[1].z == 0 && locations[1].size == 0);
         CHECK(locations[2].x == 4 && locations[2].z == 4 && locations[2].size == 2);
         region->GetBoundingRect(rect);
-        CHECK(rect.x0 == 0 && rect.z0 == 0 && rect.x1 == 4 && rect.z1 == 4);
+        // Port: each city's whole square (the GOG build's rectangle spans the top-left cells only: 0,0..4,4); the 4x4 at 4,4
+        // reaches cell 7, the 2x2 at 0,0 cell 1.
+        CHECK(rect.x0 == 0 && rect.z0 == 0 && rect.x1 == 7 && rect.z1 == 7);
 
         // A single location is a degenerate rectangle: all zero.
         cGZBuffer* one = MakeBitmap(1, 1);

@@ -616,6 +616,7 @@ private:
     IRegionFrameService* frameService_ = nullptr;          // +0x250
     IEffectsManager* effects_ = nullptr;                   // +0x258
     s3d::cS3DCamera* camera_ = nullptr;                    // +0x260
+    int bottomAllowance_ = 0;                              // port: the lower limit's extra reach (ComputeBaseLimits)
     cSC4CameraControl* cameraControl_ = nullptr;           // +0x268
     IRegionRenderer* renderer_ = nullptr;                  // +0x270
     cSC4RegionalTerrainMap* terrainMap_ = nullptr;         // +0x278

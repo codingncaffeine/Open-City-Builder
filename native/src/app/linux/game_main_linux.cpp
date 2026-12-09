@@ -3181,6 +3181,13 @@ int RunScenario(const std::string& path) {
                             capture == nullptr ? "none" : (capture == static_cast<cIGZWin*>(scroll) ? "scroll" : "other"),
                             int(scroll->IsEnabled()), int(scroll->GetFlag(0x200000)));
             }
+        } else if (command == "regiontarget") {   // regiontarget X Y: the region view's scroll target set (the screen clamps it to its bounds on the next frames), then where it settled
+            float x = 0, y = 0; words >> x >> y;
+            auto* screen = gAppWindow ? dynamic_cast<sc4::cSC4WinRegionScreen*>(gAppWindow->CurrentScreen()) : nullptr;
+            if (screen) screen->SetTarget(x, y);
+            for (int i = 0; i < 10; ++i) { PumpEvents(); Frame(); Nap(); }
+            if (screen) std::printf("regiontarget: %.0f,%.0f\n", screen->TargetX(), screen->TargetY());
+            else std::printf("regiontarget: no region screen\n");
         } else if (command == "regioncity") {   // regioncity: the open city's regional record (what the region view and the neighbors read)
             auto* record = dynamic_cast<cSC4RegionalCity*>(native::NativeCurrentRegionalCity());
             std::vector<cISC4RegionalCity::PointOfInterest> airports, seaports;
