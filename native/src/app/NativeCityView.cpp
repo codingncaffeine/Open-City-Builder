@@ -64,6 +64,7 @@
 #include <map>
 
 namespace native {
+void InstallRender3DStub();   // NativeRender3DHost.cpp: the city's renderer host
 namespace {
 
 // Where the line through `origin` along `direction` meets the terrain (the heights come from the terrain's altitude).
@@ -469,6 +470,10 @@ bool PrepareCityRenderStack(cISC4City* cityInterface) {
     control->SetViewportSize(g_target.width, g_target.height);
     control->Init(cS3DVector3{512.0f, 0.0f, 512.0f}, camera);
     g_target.control = control;
+    // The renderer host is one for every renderer and the region screen installs its own while it is up: the city's goes back in
+    // before the city renderer is made, or a city opened after the region keeps the region's host (no city size: the renderer
+    // keeps its 4096 default, the background picture and the viewport clear go wrong).
+    InstallRender3DStub();
     auto* render = new sc4::cSC43DRender();
     render->AddRef();
     // StaticSetGDriver sizes the backing store from the driver's viewport, which in the original is the whole screen at this point;

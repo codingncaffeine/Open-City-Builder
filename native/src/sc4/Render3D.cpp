@@ -2220,10 +2220,11 @@ void cSC43DRender::GetViewportRayContainerRect(int x, int y, SC4RectFloat& out) 
 // Viewport rectangles
 // ---------------------------------------------------------------------------------------------
 void cSC43DRender::DrawViewportRectangle(const cRZRect& rect, const float* color, bool depthMask, bool colorMask) {
-    // 0x1007677da: a screen-space quad at z = -32500 with a solid vertex colour (V3F_C4UB). The colour is only used
-    // when colorMask is set; otherwise the vertices are black.
+    // 0x1007677da (Windows 0x007c3400): a screen-space quad at z = -32500 with a solid vertex colour (V3F_C4UB). The colour
+    // is only used when colorMask is set; otherwise the vertices are kColorARGB8Black, opaque black. The shipped driver never
+    // masks colour writes, so that black is drawn.
     std::uint32_t packed = kColourBlack;
-    std::uint8_t red = 0xff, green = 0x00, blue = 0x00, alpha = 0x00;   // kColorARGB8Black
+    std::uint8_t red = 0x00, green = 0x00, blue = 0x00, alpha = 0xff;   // kColorARGB8Black (0xff000000) as r, g, b, a
     if (colorMask) {
         packed = PackViewportColour(color);
         red = static_cast<std::uint8_t>(packed & 0xff);
