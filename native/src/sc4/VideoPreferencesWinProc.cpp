@@ -157,6 +157,7 @@ void cSC4VideoPreferencesWinProc::SetDisplayControls() {
     if (!offered) return;
     for (std::uint32_t id : kDisplayModeIds) if (cIGZWin* w = window->GetChildWindowFromIDRecursive(id)) w->SetNotificationTarget(window);
     gz::cIGZWinCombo* combo = Combo(window, kDisplaySizeComboId);
+    combo->AsIGZWin()->SetNotificationTarget(window);   // a size picked: Fullscreen
     combo->SetEditable(false);
     combo->RemoveAllStrings();
     std::string caption;
@@ -167,8 +168,9 @@ void cSC4VideoPreferencesWinProc::SetDisplayControls() {
     if (displaySize_ < 0 || displaySize_ >= count) displaySize_ = count > 0 ? 0 : -1;
     if (displaySize_ >= 0) combo->SetSelection(displaySize_, false);
     SelectDisplayMode(count > 0 || displayMode_ != 2 ? displayMode_ : 1);
-    if (count == 0)   // no size to offer: Fullscreen cannot be chosen
-        if (cIGZWin* w = window->GetChildWindowFromIDRecursive(kDisplayModeIds[2])) w->SetFlag(kWinFlagEnabled, false);
+    if (count == 0)   // no size to offer: Fullscreen and the list cannot be chosen
+        for (std::uint32_t id : {kDisplayModeIds[2], kDisplaySizeComboId})
+            if (cIGZWin* w = window->GetChildWindowFromIDRecursive(id)) w->SetFlag(kWinFlagEnabled, false);
     if (std::getenv("SC4_DEBUG")) std::printf("graphic options: display mode %d, %d fullscreen sizes, size %d\n", displayMode_, count, displaySize_);
 }
 
@@ -176,7 +178,6 @@ void cSC4VideoPreferencesWinProc::SelectDisplayMode(int mode) {
     cIGZWin* window = dialog_ ? dialog_->AsIGZWin() : nullptr;
     if (!window) return;
     for (int i = 0; i < 3; ++i) SetOn(window, kDisplayModeIds[i], i == mode);
-    if (cIGZWin* combo = window->GetChildWindowFromIDRecursive(kDisplaySizeComboId)) combo->SetFlag(kWinFlagEnabled, mode == 2);
 }
 
 // The buttons from the block (Mac i386 0x002c0a86); remembers the block for the restart test.
@@ -274,6 +275,12 @@ bool cSC4VideoPreferencesWinProc::HandleControlMessage(std::uint32_t id) {   // 
 bool cSC4VideoPreferencesWinProc::DoWinProcMessage(cIGZWin* window, cGZMessage& message) {
     if (!dialog_ || window != dialog_->AsIGZWin() || !window->IsVisible()) return false;
     if (message.type == kGZMsgKeyDown && message.param1 == 0x1b) { HandleControlMessage(kCancel); return true; }
+    if (message.type == kGZMsgCommand && static_cast<std::uint32_t>(message.param1) == gz::kComboChanged &&
+        static_cast<std::uint32_t>(message.param2) == kDisplaySizeComboId) {   // the size list stays usable in every mode:
+        SelectDisplayMode(2);                                                   // picking a size chooses Fullscreen
+        if (std::getenv("SC4_DEBUG")) std::printf("graphic options: size %d picked: fullscreen\n", Combo(window, kDisplaySizeComboId)->GetSelection());
+        return true;
+    }
     if (message.type != kGZMsgCommand || static_cast<std::uint32_t>(message.param1) != kBtnActivated) return false;
     HandleControlMessage(static_cast<std::uint32_t>(message.param2));
     return true;

@@ -68,7 +68,7 @@ private:
     bool HandleControlMessage(std::uint32_t id);
     void Finish();
     void SetDisplayControls();                                   // the Display group from the host (ShowDialog)
-    void SelectDisplayMode(int mode);                            // its radio buttons; the size combo only for Fullscreen
+    void SelectDisplayMode(int mode);                            // its radio buttons (a size picked in the list: Fullscreen)
 
     std::uint32_t refCount_ = 0;
     gz::cIGZWinGen* dialog_ = nullptr;
