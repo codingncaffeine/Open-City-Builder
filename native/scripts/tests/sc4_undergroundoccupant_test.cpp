@@ -394,9 +394,14 @@ int main() {
         occupant->SetQuadDraw(kUndergroundPieceStraight, 0x00);
         occupant->CreateWalls(false);
         CHECK(occupant->WallQuadCount() == 2);
-        // an "imaginary" connection (both pieces have the high flag bit) is walled again
+        // two preview pieces (both with the high flag bit) joined: no wall between them (Windows 0x0065a640)
         occupant->SetNetworkFlag(0x80000000u);
         neighbour->SetNetworkFlag(0x80000000u);
+        occupant->SetQuadDraw(kUndergroundPieceStraight, 0x00);
+        occupant->CreateWalls(false);
+        CHECK(occupant->WallQuadCount() == 2);
+        // an "imaginary" connection: a preview piece (high bit) against a built neighbor (bit clear) is walled again
+        neighbour->ClearNetworkFlag(0x80000000u);
         occupant->SetQuadDraw(kUndergroundPieceStraight, 0x00);
         occupant->CreateWalls(false);
         CHECK(occupant->WallQuadCount() == 3);
