@@ -136,6 +136,16 @@ bool cSC4App::SetupResources() {
     };
     if (g_builtinModsHook) g_builtinModsHook();   // native: the built-in mods' records, which the plugin folders can still override
     pluginDirectory(&cSC4App::GetPluginDirectory);
+    if (g_installerPluginsHook) {   // native: the installers' default folder, below the user's own Plugins folder
+        const std::string installer = g_installerPluginsHook();
+        std::error_code error;
+        if (!installer.empty() && std::filesystem::is_directory(installer, error)) {
+            for (const std::string& file : AllFilesBelow(installer)) {
+                if (Extension(file) != ".dat") SetupPackedFileSegment(cRZString(file.c_str()), false, true);
+            }
+            SetupPackedFileSegment(cRZString((installer + "/").c_str()), true, false);
+        }
+    }
     pluginDirectory(&cSC4App::GetUserPluginDirectory);
 
     cRZAutoRefCount<cIGZPersistResourceManager> manager;

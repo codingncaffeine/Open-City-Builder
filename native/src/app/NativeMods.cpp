@@ -688,9 +688,19 @@ private:
 
 }  // namespace
 
+// NAM's Java installer (and others built on it) installs into "<default folder>/SimCity 4/Plugins", the default folder
+// being the home folder on Linux; that folder loads too, so an installer run with its defaults needs no other step. Left out
+// when SC4_DOCUMENTS points the game at another documents folder (kits), so a test never reads the real home's plugins.
+static std::string InstallerPluginsFolder() {
+    if (const char* forced = std::getenv("SC4_DOCUMENTS"); forced && *forced) return {};
+    const char* home = std::getenv("HOME");
+    return home && *home ? std::string(home) + "/SimCity 4/Plugins" : std::string();
+}
+
 void InstallBuiltinMods() {
     g_scriptSourceHook = &ScriptSource;
     g_builtinModsHook = &RegisterChosenMods;
+    g_installerPluginsHook = &InstallerPluginsFolder;
 }
 
 void RunModsDialog() {
