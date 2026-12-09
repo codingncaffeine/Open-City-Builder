@@ -2633,6 +2633,11 @@ void cSTETerrain::ComputeRectAroundPt(TerrainPoint out[4], float x, float z, flo
     }
 }
 
+// The brush span tables, one entry per vertex row (ComputeSpansForRectangle clamps the rows to the cell count): the original's
+// 260 is a 256-cell city's 257 rows and a margin. Port (phase 14): 512-cell cities have 513 rows, so the tables have 516 (a tree
+// brush past row 260 of a 512 city wrote over the stack).
+constexpr int kSpanRows = 0x200 + 4;
+
 void cSTETerrain::ComputeSpansForRectangle(const TerrainPoint* quad, int* spanMin, int* spanMax,
                                            int& firstRow, int& lastRow) const {
     // Row range: the four quad points' z/16, clamped. The original tracks the maximum of only the
@@ -2689,8 +2694,8 @@ void cSTETerrain::ComputeSpansForRectangle(const TerrainPoint* quad, int* spanMi
 bool cSTETerrain::ComputeBooleanFnForRect(const TerrainPoint* quad, bool (cSTETerrain::*fn)(int) const,
                                           float fraction) const {
     int firstRow = 0, lastRow = 0;
-    int spanMin[260];
-    int spanMax[260];
+    int spanMin[kSpanRows];
+    int spanMax[kSpanRows];
     ComputeSpansForRectangle(quad, spanMin, spanMax, firstRow, lastRow);
     int tested = 0;
     int hits = 0;
@@ -3269,7 +3274,7 @@ void cSTETerrain::ApplyBrushAtLocation(void* textureInfo, std::int32_t cellX, st
     TerrainPoint quad[4];
     ComputeRectAroundPt(quad, static_cast<float>(cellX) * 16.0f, static_cast<float>(cellZ) * 16.0f, radius, height,
                         angle);
-    int spanMin[260], spanMax[260];
+    int spanMin[kSpanRows], spanMax[kSpanRows];
     int firstRow = 0, lastRow = 0;
     ComputeSpansForRectangle(quad, spanMin, spanMax, firstRow, lastRow);
     rect = {INT32_MAX, INT32_MAX, INT32_MIN, INT32_MIN};
@@ -3318,7 +3323,7 @@ void cSTETerrain::ApplyBrushAtLocation(std::int32_t cellX, std::int32_t cellZ, f
     TerrainPoint quad[4];
     ComputeRectAroundPt(quad, static_cast<float>(cellX) * 16.0f, static_cast<float>(cellZ) * 16.0f, radius, radius,
                         angle);
-    int spanMin[260], spanMax[260];
+    int spanMin[kSpanRows], spanMax[kSpanRows];
     int firstRow = 0, lastRow = 0;
     ComputeSpansForRectangle(quad, spanMin, spanMax, firstRow, lastRow);
     rect = {INT32_MAX, INT32_MAX, INT32_MIN, INT32_MIN};

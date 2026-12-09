@@ -88,6 +88,7 @@
 #include "platform/SimClock.h"
 #include "platform/SimProfile.h"
 #include "sc4/CameraControl.h"
+#include "sc4/FloraSimulator.h"
 #include "sc4/Render3D.h"
 #include "app/NativeCityView.h"
 #include "app/NativeDisasterTools.h"
@@ -96,6 +97,7 @@
 #include "app/NativeGraphics.h"
 #include "app/NativeRegion.h"
 #include "app/NativeRegionScreen.h"
+#include "app/NativeFlora.h"
 #include "app/NativeUi.h"
 #include "app/NativeWinMgr.h"
 #include "app/NativeWinSC4App.h"
@@ -2242,6 +2244,25 @@ int RunScenario(const std::string& path) {
             if (view) view->InvokeLandscapeTool(type, false);
             sc4::cSC4ViewInputControl* current = view ? view->GetCurrentViewInputControl() : nullptr;
             std::printf("brushtool %08x: %s, current tool %#x\n", type, view ? "invoked" : "no city view", current ? current->GetID() : 0u);
+        } else if (command == "defaultbrush") {   // defaultbrush N FLAG: the landscape menu's default brush buttons (ApplyDefaultTerrainBrush; the tree button = 6 1)
+            int brush = 0, flag = 0; words >> brush >> flag;
+            sc4::cSC4View3DWin* view = gAppWindow ? gAppWindow->View3D() : nullptr;
+            if (view) view->ApplyDefaultTerrainBrush(brush, flag != 0);
+            sc4::cSC4ViewInputControl* current = view ? view->GetCurrentViewInputControl() : nullptr;
+            std::printf("defaultbrush %d %d: %s, current tool %#x\n", brush, flag, view ? "applied" : "no city view", current ? current->GetID() : 0u);
+        } else if (command == "floratool") {   // floratool [HEXTYPE]: the tree tool as the flora menu opens it (InvokeCatalogItemCommand(0xea5ad08d, type)); no type: the first species loaded
+            std::string hex; words >> hex;
+            std::uint32_t type = hex.empty() ? 0 : std::uint32_t(std::strtoul(hex.c_str(), nullptr, 16));
+            if (type == 0)
+                if (sc4::cSC4FloraSimulator* flora = native::CityFloraSimulator()) {
+                    std::vector<std::uint32_t> types;
+                    flora->GetAllFloraTypes(types);
+                    if (!types.empty()) type = types.front();
+                }
+            sc4::cSC4View3DWin* view = gAppWindow ? gAppWindow->View3D() : nullptr;
+            if (view && type) view->InvokeCatalogItemCommand(0xea5ad08d, type, false);
+            sc4::cSC4ViewInputControl* current = view ? view->GetCurrentViewInputControl() : nullptr;
+            std::printf("floratool %08x: %s, current tool %#x\n", type, view && type ? "invoked" : "no city view or species", current ? current->GetID() : 0u);
         } else if (command == "terrainedit") {   // terrainedit X0 Z0 X1 Z1 RISE REASON: raise a vertex rectangle, redisplay with a reason
             int x0 = 0, z0 = 0, x1 = 0, z1 = 0;
             float rise = 0.0f;
