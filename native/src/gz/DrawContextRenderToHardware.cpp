@@ -456,14 +456,29 @@ void cGZDrawContextRenderToHardware::DrawRects(const float* points, int count) {
                     if (!IntersectImageRect(&sourceRects[static_cast<std::size_t>(i) * 4], fragmentRect, intersection)) {
                         continue;
                     }
-                    const float u1 = (static_cast<float>(fragment->u0) +
-                                      (intersection[0] - static_cast<float>(fragment->left))) * inverseTextureWidth;
-                    const float v1 = (static_cast<float>(fragment->v0) +
-                                      (intersection[1] - static_cast<float>(fragment->top))) * inverseTextureHeight;
-                    const float u2 = (static_cast<float>(fragment->u0) +
-                                      (intersection[2] - static_cast<float>(fragment->left))) * inverseTextureWidth;
-                    const float v2 = (static_cast<float>(fragment->v0) +
-                                      (intersection[3] - static_cast<float>(fragment->top))) * inverseTextureHeight;
+                    float u1 = (static_cast<float>(fragment->u0) +
+                                (intersection[0] - static_cast<float>(fragment->left))) * inverseTextureWidth;
+                    float v1 = (static_cast<float>(fragment->v0) +
+                                (intersection[1] - static_cast<float>(fragment->top))) * inverseTextureHeight;
+                    float u2 = (static_cast<float>(fragment->u0) +
+                                (intersection[2] - static_cast<float>(fragment->left))) * inverseTextureWidth;
+                    float v2 = (static_cast<float>(fragment->v0) +
+                                (intersection[3] - static_cast<float>(fragment->top))) * inverseTextureHeight;
+                    if (bltScaled_) {
+                        // Port: a scaled blit filters linearly, and a piece whose edge lies inside its texture (the tile setup
+                        // packs up to 256x256 per texture, e.g. two 256x128 pieces stacked) would blend in the neighboring
+                        // piece's texels along that edge: a dark seam across the 512x384 intro movie at row 256. Such an edge
+                        // samples no further out than its own edge texel's center, as the texture's own borders do (clamped).
+                        const float w = static_cast<float>(texture.width), h = static_cast<float>(texture.height);
+                        const float uMin = (static_cast<float>(fragment->u0) + (fragment->u0 > 0 ? 0.5f : 0.0f)) * inverseTextureWidth;
+                        const float uMax = (static_cast<float>(fragment->u1) - (static_cast<float>(fragment->u1) < w ? 0.5f : 0.0f)) * inverseTextureWidth;
+                        const float vMin = (static_cast<float>(fragment->v0) + (fragment->v0 > 0 ? 0.5f : 0.0f)) * inverseTextureHeight;
+                        const float vMax = (static_cast<float>(fragment->v1) - (static_cast<float>(fragment->v1) < h ? 0.5f : 0.0f)) * inverseTextureHeight;
+                        u1 = std::clamp(u1, uMin, uMax);
+                        u2 = std::clamp(u2, uMin, uMax);
+                        v1 = std::clamp(v1, vMin, vMax);
+                        v2 = std::clamp(v2, vMin, vMax);
+                    }
                     pushQuad(intersection[0] * bltScaleX_ + bltX_, intersection[1] * bltScaleY_ + bltY_, u1, v1,
                              intersection[2] * bltScaleX_ + bltX_, intersection[3] * bltScaleY_ + bltY_, u2, v2);
                 }
