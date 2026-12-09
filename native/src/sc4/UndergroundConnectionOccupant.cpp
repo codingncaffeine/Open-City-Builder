@@ -143,6 +143,7 @@ bool cSC4UndergroundConnectionOccupant::Init() {
 // manager's tool (a new connection only), and the cell's piece is looked up again. A piece found is told to rebuild; the
 // bounds follow and the view messages are subscribed.
 bool cSC4UndergroundConnectionOccupant::Init(std::uint32_t gziid, const tUndergroundConnectionGeometryInfo* info) {
+    if (!sbPieceConnectionsInited) StaticInit();   // Windows 0x00654710 starts with the statics, as Init() does
     if (IsInitialized()) return true;
     cSC4Occupant::Init();
     gziid_ = gziid;
@@ -172,6 +173,7 @@ bool cSC4UndergroundConnectionOccupant::Init(std::uint32_t gziid, const tUndergr
         floor_[i].u = kTextureU[i];
         floor_[i].v = kTextureV[i];
     }
+    SetupPackedRenderState();   // Windows 0x00654710 -> 0x00654260: without it the trench and walls draw untextured (white)
     value174_ = 1;
     modelDirty_ = true;
     ReleaseAndClear(network_);
