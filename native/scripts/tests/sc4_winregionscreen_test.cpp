@@ -26,6 +26,7 @@
 // The import city confirmation (sc4/SC4UI.cpp, not linked here): answered "no", so a replace is never confirmed.
 namespace nSC4UI {
 bool GenericConfirmationDialog(const cIGZString&, const cIGZString&, const cIGZString*, const cIGZString*) { return false; }
+void GenericNotificationDialog(const cIGZString&, const cIGZString&) {}   // the 512x512 City refusal (phase 14)
 }  // namespace nSC4UI
 
 static int failures = 0;
@@ -413,7 +414,7 @@ int main() {
     {
         struct Nation final : INewRegionNation {
             std::vector<std::string> RegionNames() override { return {"Timbuktu", "Berlin"}; }
-            int AddNewRegion(const cIGZString&, std::uint32_t) override { return -1; }
+            int AddNewRegion(const cIGZString&, std::uint32_t, bool) override { return -1; }
             void NotifyNameInUse() override {}
         } nation;
         cSC4NewRegionDialog dialog(&nation);
