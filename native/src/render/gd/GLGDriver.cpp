@@ -412,6 +412,21 @@ struct cGLGDriver::Impl {
             glBlitFramebuffer(sx, gsy, sx + cw, gsy + ch, dx, gdy, dx + cw, gdy + ch, GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT, GL_NEAREST);
             glBindFramebuffer(GL_FRAMEBUFFER, m->frameFbo);
         }
+        bool MovesByFramePixels() const override { return true; }
+        void RestoreMovedByFramePixels(int moveX, int moveY) override {
+            if (!Exists()) return;
+            const int cw = std::min(int(w), int(m->pixelWidth)) - std::abs(moveX);
+            const int ch = std::min(int(h), int(m->pixelHeight)) - std::abs(moveY);
+            if (cw <= 0 || ch <= 0) return;
+            const int sx = std::max(0, -moveX), sy = std::max(0, -moveY), dx = std::max(0, moveX), dy = std::max(0, moveY);
+            const int gsy = int(h) - sy - ch, gdy = int(m->pixelHeight) - dy - ch;   // top-left rows -> GL's bottom-left rows
+            m->Dirty();
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, m->frameFbo);
+            glDisable(GL_SCISSOR_TEST);
+            glBlitFramebuffer(sx, gsy, sx + cw, gsy + ch, dx, gdy, dx + cw, gdy + ch, GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+            glBindFramebuffer(GL_FRAMEBUFFER, m->frameFbo);
+        }
         void SaveFromFrame(int sx, int sy, int cw, int ch, int dx, int dy) override { Copy(true, sx, sy, cw, ch, dx, dy); }
         void RestoreToFrame(int sx, int sy, int cw, int ch, int dx, int dy) override { Copy(false, sx, sy, cw, ch, dx, dy); }
     } store{this};

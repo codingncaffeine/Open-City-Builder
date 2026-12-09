@@ -791,6 +791,9 @@ void cSC43DRender::DoViewTranslationChange3() {
     const cS3DVector2 now = cameraControl_->ScreenOffset(), before = cameraControl_->PreviousScreenOffset();
     viewOffsetX_ += static_cast<int>(std::nearbyint(now.x - before.x));
     viewOffsetY_ += static_cast<int>(std::nearbyint(now.y - before.y));
+    const float scale = cSC4CameraControl::DevicePixelScale();
+    viewPixelOffsetX_ += static_cast<int>(std::nearbyint((now.x - before.x) * scale));
+    viewPixelOffsetY_ += static_cast<int>(std::nearbyint((now.y - before.y) * scale));
 }
 
 void cSC43DRender::ClearDirtyRectangleQueue() {
@@ -2754,7 +2757,22 @@ void cSC43DRender::DoTranslatedViewUpdate(int dx, int dy) {
             second = cRZRect{0, 0, 0, 0};
         }
     }
-    if (width > 0 && height > 0) RestoreBackingStore(destinationX, destinationY, width, height, sourceX, sourceY);
+    if (translationByPixels_) {
+        // Port: the store moves by the exact frame pixels; the strips it uncovers are the logical ones above (the pixel movement
+        // rounded away from zero), widened by one logical pixel inward so the rounding at their inner edge is redrawn too.
+        if (mpBackingStoreExtension) mpBackingStoreExtension->RestoreMovedByFramePixels(-translationPixelX_, translationPixelY_);
+        const auto widen = [this](cRZRect& strip) {
+            if (strip.right <= strip.left || strip.bottom <= strip.top) return;
+            strip.left = std::max(0, strip.left - 1);
+            strip.top = std::max(0, strip.top - 1);
+            strip.right = std::min(viewportWidth_, strip.right + 1);
+            strip.bottom = std::min(viewportHeight_, strip.bottom + 1);
+        };
+        widen(first);
+        widen(second);
+    } else if (width > 0 && height > 0) {
+        RestoreBackingStore(destinationX, destinationY, width, height, sourceX, sourceY);
+    }
     UpdateViewportRect(first);
     UpdateViewportRect(second);
     UnsetClipRect();
@@ -2850,6 +2868,22 @@ void cSC43DRender::Draw() {
     // 0x1007659f6: one frame. A pending translated update is tried first; the static view is restored from (or saved
     // into) the backing store, the dynamic view and the two view-object lists follow, then the UI camera is restored.
     IRender3DSettings& settings = RendererSettings();
+    // Port: at a UI scale other than 1 the frame is finer than the logical viewport; the store then moves by the exact frame pixels
+    // and the logical offset (for the uncovered strips and the dirty rectangles) is the pixel movement rounded away from zero.
+    const float pixelScale = cSC4CameraControl::DevicePixelScale();
+    translationByPixels_ = pixelScale != 1.0f && mpBackingStoreExtension && mpBackingStoreExtension->MovesByFramePixels();
+    if (translationByPixels_) {
+        const auto logical = [pixelScale](int pixels) {
+            const int whole = static_cast<int>(std::ceil(static_cast<float>(pixels < 0 ? -pixels : pixels) / pixelScale));
+            return pixels < 0 ? -whole : whole;
+        };
+        viewOffsetX_ = logical(viewPixelOffsetX_);
+        viewOffsetY_ = logical(viewPixelOffsetY_);
+    }
+    translationPixelX_ = viewPixelOffsetX_;
+    translationPixelY_ = viewPixelOffsetY_;
+    viewPixelOffsetX_ = 0;
+    viewPixelOffsetY_ = 0;
     if (viewOffsetX_ != 0 || viewOffsetY_ != 0) {
         const bool translated = AttemptTranslatedViewUpdate(viewOffsetX_, viewOffsetY_);
         viewOffsetX_ = 0;
@@ -3391,6 +3425,8 @@ bool cSC43DRender::DoMessage(cIGZMessage2* message) {
         }
         viewOffsetX_ = 0;           // the zoom / rotation is done: a pending translated update is dropped
         viewOffsetY_ = 0;
+        viewPixelOffsetX_ = 0;
+        viewPixelOffsetY_ = 0;
         if (oldView[0] != newView[0]) DoViewZoomChange3(oldView[0], oldView[1], newView[0], newView[1]);
         if (oldView[1] != newView[1] && !modelChanges_.empty()) ProcessModelChangeQueue();
     } else if (type == 0xa6b79612) {   // the camera target moved: the view slides by whole pixels

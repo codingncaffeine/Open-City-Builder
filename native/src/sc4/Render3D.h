@@ -683,6 +683,11 @@ private:
     int cameraView_ = 0;                         // +0x138
     int viewOffsetX_ = 0;                        // +0x13c (DoViewTranslationChange3: the pixels the view moved since the last frame)
     int viewOffsetY_ = 0;                        // +0x140
+    // Port: the same movement in frame pixels (the logical offset times the camera's device pixel scale; the camera is snapped to
+    // whole frame pixels, so this is exact). Used instead of the logical offset when the store moves by frame pixels.
+    int viewPixelOffsetX_ = 0, viewPixelOffsetY_ = 0;
+    int translationPixelX_ = 0, translationPixelY_ = 0;   // the pixel movement of the translated update being drawn
+    bool translationByPixels_ = false;
     bool lightingEnabled_ = true;                // +0x144
     bool fogEnabled_ = false;                    // +0x145
     // +0x148..+0x15b: the five floats the constructor writes (1, 1, 1, 1, 1); the first three are the fog colour

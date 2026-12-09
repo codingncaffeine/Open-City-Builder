@@ -17,6 +17,12 @@ public:
     virtual void SaveFromFrame(int srcX, int srcY, int width, int height, int dstX, int dstY) = 0;
     // store -> frame
     virtual void RestoreToFrame(int srcX, int srcY, int width, int height, int dstX, int dstY) = 0;
+    // Port: store -> frame with the whole store moved by (moveX, moveY) FRAME pixels (top-left origin). A frame drawn finer than
+    // the renderer's logical viewport (a UI scale other than 1) scrolls by whole frame pixels, which are not whole logical pixels;
+    // the logical rectangles above round each edge on their own and the stored picture drifts from the camera. Drivers that do
+    // not answer keep the logical path.
+    virtual bool MovesByFramePixels() const { return false; }
+    virtual void RestoreMovedByFramePixels(int moveX, int moveY) { (void)moveX; (void)moveY; }
 };
 
 }  // namespace gd
