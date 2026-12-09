@@ -411,7 +411,7 @@ void cSC4Demolition::DoDemolishOccupantEffect(IDemolishable* occupant, std::uint
     if (size <= box[3] - box[0]) size = box[3] - box[0];
     float extent = box[5] - box[2];
     if (extent <= size) extent = size;
-    if (host_->RenderMinimumSize() > host_->ViewScale() * extent) return;
+    if (host_->DemolitionEffectsOff() || host_->RenderMinimumSize() > host_->ViewScale() * extent) return;   // too small (0x004672e0)
     std::uint32_t index = (flags & 0xff) << 8;
     switch (occupant->Type()) {
     case kDemolishTypeProp: {
@@ -464,6 +464,7 @@ void cSC4Demolition::DoDemolishOccupantEffect(IDemolishable* occupant, std::uint
 
 // The group size compared against the thresholds is `groupSize` (DemolishRegion passes 0 here, see the header).
 void cSC4Demolition::DoDemolishGroupEffect(std::uint32_t flags, int groupSize, int, const DemolitionCellRect& bounds) {
+    if (host_->DemolitionEffectsOff()) return;   // native: "No Demolition Animation" covers the area's one cloud too
     int cx = (bounds.x1 + bounds.x0) / 2, cz = (bounds.z1 + bounds.z0) / 2;
     float a = 0, b = 0;
     host_->OccupantManagerCentre(cx, cz, a, b);

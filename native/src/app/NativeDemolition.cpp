@@ -18,6 +18,7 @@
 #include "app/NativeAudio.h"
 #include "app/NativeCity.h"
 #include "app/NativeEffects.h"
+#include "app/NativeMods.h"
 #include "app/NativeZoneDeveloperHost.h"
 #include "gz/cGZPersistResourceManager.h"
 #include "sc4/PowerPoleOccupant.h"
@@ -508,6 +509,7 @@ public:
     }
     void PlaySound(std::uint32_t soundId) override { PlayGameSound(soundId); }   // the occupant's own demolition sound (0x0a93036f)
     float RenderMinimumSize() override { return 0.0f; }
+    bool DemolitionEffectsOff() override { return BuiltinModOn("nodemolitionanim"); }
     float ViewScale() override { return 1.0f; }
 } g_host;
 

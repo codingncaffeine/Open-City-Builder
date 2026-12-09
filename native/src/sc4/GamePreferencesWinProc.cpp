@@ -121,6 +121,7 @@ bool cSC4GamePreferencesWinProc::ShowDialog(eGameWindowType type) {
             }
         for (std::uint32_t id : {kCancel, kOk, kCredits}) window->GetChildWindowFromIDRecursive(id)->SetNotificationTarget(window);
         if (cIGZWin* mods = window->GetChildWindowFromIDRecursive(kMods)) mods->SetNotificationTarget(window);   // native
+        if (g_services.nativeShown) g_services.nativeShown(window);   // native: Auto Save
         if (gz::cIGZWinBtn* tab = FindCheckBox(window, kTabB)) {
             cIGZWin* tabWindow = tab->AsIGZWin();
             if (g_services.cityLoaded && g_services.cityLoaded()) tabWindow->SetFlag(kWinFlagEnabled, false);
@@ -137,6 +138,7 @@ bool cSC4GamePreferencesWinProc::ShowDialog(eGameWindowType type) {
 
 bool cSC4GamePreferencesWinProc::DoWinProcMessage(cIGZWin* window, cGZMessage& message) {
     if (!dialog_ || dialog_->AsIGZWin() != window || !window->IsVisible() || message.type != kGZMsgCommand) return false;
+    if (g_services.nativeMessage && g_services.nativeMessage(window, message)) return true;   // native: Auto Save's slider
     if (message.param1 == kSenderButton) {
         const std::uint32_t id = static_cast<std::uint32_t>(message.param2);
         if (id == kTabA || id == kClose || id == kOk || id == kTabB || id == kCancel || id == kCredits || id == kMods) HandleControlMessage(id);
@@ -153,6 +155,7 @@ bool cSC4GamePreferencesWinProc::HandleControlMessage(std::uint32_t id) {
                 for (const CheckBox& box : kCheckBoxes)
                     if (gz::cIGZWinBtn* button = FindCheckBox(window, box.id)) preferences_[box.offset] = button->IsOn();
             }
+            if (dialog_ && s.nativeAccepted) s.nativeAccepted(dialog_->AsIGZWin());   // native: Auto Save
             if (s.postMessage) s.postMessage(kMessagePreferencesChanged);
             if (s.appPresent && s.appPresent() && s.savePreferences) s.savePreferences();
             EndDialog();

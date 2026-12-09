@@ -178,6 +178,8 @@ public:
     virtual void PlaySound(std::uint32_t soundId) = 0;                 // sound service vslot 0x50 (1, id)
     virtual float RenderMinimumSize() = 0;                             // render properties +0x278
     virtual float ViewScale() = 0;                                     // view utilities +0x15c
+    // native: the "No Demolition Animation" built-in mod: every occupant counts as too small for an effect (Windows 0x004672e0)
+    virtual bool DemolitionEffectsOff() { return false; }
 };
 
 class cSC4Demolition {

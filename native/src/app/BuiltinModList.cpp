@@ -266,6 +266,22 @@ const std::vector<BuiltinMod>& BuiltinMods() {
          "With the Industry Jobs Multiplier on, industrial buildings also make air and water pollution in proportion to "
          "their jobs (the Jobs Doubler's pollution option).",
          kCity, {}, IndustryPollution(), "industryjobs"},
+        {"nodemolitionanim", "No Demolition Animation",
+         "Bulldozed buildings, roads and props go at once, without the dust cloud and its sound; the rubble is left as "
+         "usual (after null 45's Disable Demolition Animation).",
+         kCity, {}, {}, nullptr, true},
+        {"noplopsmoke", "No Smoke When Placing a Lot",
+         "A building placed with a building tool appears without the puff of smoke and dust (after null 45's Disable Lot "
+         "Plop Smoke).",
+         kCity, {}, {}, nullptr, true},
+        {"quietcrews", "Quiet Road Crews",
+         "Roads, rails and pipes are built without the construction crew's sounds (after null 45's Disable Network "
+         "Construction Sounds).",
+         kCity, {}, {}, nullptr, true},
+        {"gamblingincome", "Gambling Income Grows with the City",
+         "Legalized Gambling earns $250 a month plus 2, 3 and 5 cents per low, middle and high-wealth resident, instead "
+         "of a fixed sum (after null 45's Legalize Gambling Ordinance Upgrade).",
+         kCity, {}, {}, nullptr, true},
         {"gentleslopes", "Gentler Slopes",
          "Roads, rails and highways climb hills at realistic grades and tunnel sooner, as with the BRF Tunnel and Slope Mod "
          "(steepest road 12). Lower the figure for gentler slopes.",
@@ -287,7 +303,8 @@ const BuiltinMod* FindBuiltinMod(const std::string& key) {
 int ModSlot(const std::string& key) {
     static const char* const slots[] = {"operahouse", "ihjobs", "hippotankdemand", "spaceport", "crime", "area51", "nokickout",
                                         "lessabandonment", "privateschool", "industryjobs", "industrypollution", "gentleslopes",
-                                        "lowbridges", "privateschoolfunding", "viewmovesim", "hugecities"};
+                                        "lowbridges", "privateschoolfunding", "viewmovesim", "hugecities",
+                                        "nodemolitionanim", "noplopsmoke", "quietcrews", "gamblingincome"};
     for (int i = 0; i < static_cast<int>(std::size(slots)); ++i)
         if (key == slots[i]) return i;
     return -1;

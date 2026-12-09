@@ -1,4 +1,5 @@
 // The civic building menus and the place-lot tool's services on the native application.
+#include "app/NativeMods.h"
 #include "app/NativePlaceLot.h"
 #include "platform/Unwired.h"
 #include "app/NativeTutorial.h"
@@ -693,6 +694,7 @@ struct PropManager final : IPlaceLotPropManager {
 class Host final : public IPlaceLotHost {
 public:
     cIGZMessageServer2* MessageServer() override { return SL::spMS2; }
+    bool PlacementEffectsOff() override { return BuiltinModOn("noplopsmoke"); }
     IPlaceLotView* View() override { return &g_viewAdapter; }
     IPlaceLotTerrain* Terrain() override { return &g_terrain; }
     IPlaceLotCity* City() override { return &g_city; }

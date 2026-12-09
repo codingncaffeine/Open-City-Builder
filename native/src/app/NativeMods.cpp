@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "app/BuiltinModList.h"
+#include "app/NativeAutoSave.h"
 #include "app/NativeBoot.h"
 #include "app/NativeUi.h"
 #include "app/NativeWinMgr.h"
@@ -22,6 +23,7 @@
 #include "gz/WinBtn.h"
 #include "gz/WinGen.h"
 #include "gz/WinProc.h"
+#include "gz/WinScrollbar.h"
 #include "gz/WinSlider.h"
 #include "gz/WinText.h"
 #include "gz/cIGZPersistResourceKeyList.h"
@@ -139,6 +141,9 @@ constexpr std::uint32_t kModsAmountTextBase = 0x4f43b300;    // + mod
 constexpr std::uint32_t kModsSliderBase = 0x4f43b400;        // + mod
 constexpr std::uint32_t kModsCategoryBase = 0x4f43b0e0;      // + category
 constexpr std::uint32_t kModsFrame = 0x4f43b0da;
+constexpr std::uint32_t kModsListFrame = 0x4f43b0db, kModsList = 0x4f43b0dc, kModsScroll = 0x4f43b0dd;
+constexpr std::uint32_t kBridgeChooserScript = 0xebd0d36c;   // its list frame and scroll bar are the model of the Mods list's
+constexpr std::uint32_t kBridgeListFrame = 0x00001000, kBridgeList = 0x00001001, kBridgeScrollBar = 0x00003001;
 constexpr std::uint32_t kAudioOptionsScript = 0xca53f06e;    // its Sound slider is the model of the amount sliders
 constexpr std::uint32_t kAudioSoundSlider = 0x8a550c53;
 constexpr std::uint32_t kGraphsScript = 0xea2871aa;          // its graph buttons are the model of the category buttons
@@ -215,23 +220,50 @@ int FindLine(const std::vector<std::string>& lines, const std::string& needle) {
     return -1;
 }
 
-// The Play Options dialog with a Mods button above Credits: the Credits button's own line with a new id and caption, the
-// page and its frame one button row taller (the 32 pixels between Reset Tutorials and Credits), Credits and the
-// Accept / Cancel bar one row lower.
-bool PatchOptionsScript(std::string& text) {
+std::string ScriptLine(std::uint32_t group, std::uint32_t script, std::uint32_t id);
+
+// The Play Options dialog with Auto Save under Expanded Tooltips and a Mods button above Credits. Auto Save = two setting
+// rows (kAutoSaveRows): the Expanded Tooltips label and check box lines with our ids, then the interval caption and the
+// Audio Options dialog's Sound slider line (as a Mods window amount row). The separator, Reset Tutorials and Credits move
+// down under them; the Mods button is the Credits button's own line with a new id and caption, one button row (the 32
+// pixels between Reset Tutorials and Credits) above the moved Credits. The page grows by both, the frame by both around
+// its middle, the Accept / Cancel bar moves down by both.
+constexpr int kAutoSaveRows = 2 * kLine;
+constexpr int kOptionsGrowth = kRow + kAutoSaveRows;
+bool PatchOptionsScript(std::uint32_t group, std::string& text) {
     std::vector<std::string> lines = Lines(text);
     const int frame = FindLine(lines, "id=0x2a57db84"), page = FindLine(lines, "area=(15,36,387,244)"),
-              credits = FindLine(lines, "id=0x0a57da65"), bar = FindLine(lines, "area=(9,248,398,278)");
-    if (frame < 0 || page < 0 || credits < 0 || bar < 0 || FindLine(lines, Hex(kModsButton)) >= 0) return false;
-    lines[frame] = SetKey(lines[frame], "area", Area(176, 51 - kRow / 2, 579, 337 + kRow / 2));
-    lines[page] = SetKey(lines[page], "area", Area(15, 36, 387, 244 + kRow));
-    lines[bar] = SetKey(lines[bar], "area", Area(9, 248 + kRow, 398, 278 + kRow));
+              credits = FindLine(lines, "id=0x0a57da65"), bar = FindLine(lines, "area=(9,248,398,278)"),
+              reset = FindLine(lines, "id=0xea5e99d9"), separator = FindLine(lines, "area=(7,137,366,138)"),
+              tipsLabel = FindLine(lines, "caption=\"Expanded Tooltips\""), tipsBox = FindLine(lines, "id=0x4a7f19f6");
+    const std::string slider = ScriptLine(group, kAudioOptionsScript, kAudioSoundSlider);
+    if (frame < 0 || page < 0 || credits < 0 || bar < 0 || reset < 0 || separator < 0 || tipsLabel < 0 || tipsBox < 0 ||
+        slider.empty() || FindLine(lines, Hex(kModsButton)) >= 0)
+        return false;
+    lines[frame] = SetKey(lines[frame], "area", Area(176, 51 - kOptionsGrowth / 2, 579, 337 + kOptionsGrowth / 2));
+    lines[page] = SetKey(lines[page], "area", Area(15, 36, 387, 244 + kOptionsGrowth));
+    lines[bar] = SetKey(lines[bar], "area", Area(9, 248 + kOptionsGrowth, 398, 278 + kOptionsGrowth));
+    lines[separator] = SetKey(lines[separator], "area", Area(7, 137 + kAutoSaveRows, 366, 138 + kAutoSaveRows));
+    lines[reset] = SetKey(lines[reset], "area", Area(0, 142 + kAutoSaveRows, 270, 172 + kAutoSaveRows));
+    // the Auto Save rows, under Expanded Tooltips (its label at 105..125, its check box at 108..124)
+    const int top = 125, below = top + kLine;
+    std::string label = DropKey(SetKey(lines[tipsLabel], "caption", "\"" + Spaced("Auto Save") + "\""), "captionres");
+    label = SetKey(SetKey(label, "id", Hex(kAutoSaveLabelId)), "area", Area(0, top, 275, top + kLine));
+    std::string box = SetKey(SetKey(lines[tipsBox], "id", Hex(kAutoSaveCheckBoxId)), "area", Area(279, top + 3, 295, top + 19));
+    box = SetKey(SetKey(box, "tips", "yes"), "tiptext", "\"Saves the city every few minutes of play, as Save does.\"");
+    std::string amount = DropKey(SetKey(lines[tipsLabel], "caption", "\"" + AutoSaveCaption(kAutoSaveDefaultMinutes) + "\""), "captionres");
+    amount = SetKey(SetKey(amount, "id", Hex(kAutoSaveAmountId)), "area", Area(16, below, 175, below + kLine));
+    std::string bar2 = SetKey(SetKey(slider, "id", Hex(kAutoSaveSliderId)), "area", Area(175, below + 1, 295, below + 19));
+    bar2 = SetKey(bar2, "minmaxvalue", "(1," + std::to_string(kAutoSaveMaxMinutes / kAutoSaveStepMinutes) + ")");
+    bar2 = SetKey(bar2, "initvalue", std::to_string(kAutoSaveDefaultMinutes / kAutoSaveStepMinutes));
     std::string mods = lines[credits];
     mods = SetKey(mods, "id", Hex(kModsButton));
     mods = SetKey(mods, "caption", "\"Mods\"");
     mods = DropKey(mods, "captionres");
-    lines[credits] = SetKey(lines[credits], "area", Area(-1, 174 + kRow, 269, 204 + kRow));
+    mods = SetKey(mods, "area", Area(-1, 174 + kAutoSaveRows, 269, 204 + kAutoSaveRows));
+    lines[credits] = SetKey(lines[credits], "area", Area(-1, 174 + kOptionsGrowth, 269, 204 + kOptionsGrowth));
     lines.insert(lines.begin() + credits, mods);
+    lines.insert(lines.begin() + tipsBox + (tipsBox >= credits ? 1 : 0) + 1, {label, box, amount, bar2});
     text = Join(lines);
     return true;
 }
@@ -240,6 +272,14 @@ bool PatchOptionsScript(std::string& text) {
 // The Mods window's layout: each mod's first line in its category's list (a mod with an amount takes a second line, for
 // its slider).
 struct ModPlace { int line = 0; };
+std::vector<ModPlace> Places();
+// The lines a category's rows take in the Mods list.
+int CategoryLines(int category) {
+    int lines = 0;
+    for (const BuiltinMod& mod : BuiltinMods())
+        if (mod.category == category) lines += mod.amount.Present() ? 2 : 1;
+    return lines;
+}
 std::vector<ModPlace> Places() {
     std::vector<ModPlace> places(BuiltinMods().size());
     int next[mods::kCategoryCount] = {};
@@ -264,14 +304,22 @@ std::string AmountCaption(const BuiltinMod& mod, double amount) {
 // (the Graphs window's graph buttons), the On heading over the check boxes, one row per mod in the setting rows' places
 // (the label line and the check box line of the first setting), a second row under a mod with an amount (its value and
 // the Audio Options dialog's Sound slider), a note where Reset Tutorials and Credits were, and the Accept / Cancel bar.
-// The window is two button rows taller than the shipped Play Options dialog and covers the one PatchOptionsScript lays
-// out. The Reset Tutorials warning page is left out. Only the first category's rows start visible.
-bool BuildModsScript(const std::string& options, const std::string& slider, const std::string& button, std::string& out) {
+// The rows sit in a list inside a frame that shows kModsVisibleLines of them, scrolled by a scroll bar beside the check
+// boxes: the Select A Bridge chooser's list frame and scroll bar lines (the only shipped vertical scroll bar); the frame
+// keeps its own buffer, and the list (a flat rectangle) fills it with the page's color under the rows at every paint. The window grows as the Play Options dialog PatchOptionsScript
+// lays out, so it covers it. The Reset Tutorials warning page is left out. Only the first category's rows start visible.
+constexpr int kModsVisibleLines = 9;   // whole rows over the note (which starts at 212 + kOptionsGrowth - 38)
+constexpr int kModsListTop = kFirstLine, kModsListBottom = kModsListTop + kModsVisibleLines * kLine;
+constexpr int kModsListWidth = 300;
+bool BuildModsScript(const std::string& options, const std::string& slider, const std::string& button, const std::string& frameModel,
+                     const std::string& listModel, const std::string& scrollModel, std::string& out) {
     std::vector<std::string> in = Lines(options);
     const int title = FindLine(in, "caption=\"Play Options\""), label = FindLine(in, "caption=\"Auto Go To Disaster\""),
               box = FindLine(in, "id=0x4a7f19f2"), on = FindLine(in, "caption=\"On\""), ok = FindLine(in, "id=0xea57da59"),
               cancel = FindLine(in, "id=0x6a57da48"), warning = FindLine(in, "id=0x2a57dc83");
-    if (title < 0 || label < 0 || box < 0 || on < 0 || ok < 0 || cancel < 0 || warning < 0 || slider.empty() || button.empty()) return false;
+    if (title < 0 || label < 0 || box < 0 || on < 0 || ok < 0 || cancel < 0 || warning < 0 || slider.empty() || button.empty() ||
+        frameModel.empty() || listModel.empty() || scrollModel.empty())
+        return false;
     const std::vector<ModPlace> places = Places();
     std::vector<std::string> lines;
     int depth = 0;
@@ -296,9 +344,10 @@ bool BuildModsScript(const std::string& options, const std::string& slider, cons
         if (l.find("<LEGACY") == std::string::npos) { lines.push_back(l); continue; }
         if (i == title) l = DropKey(SetKey(l, "caption", "\"Mods\""), "captionres");
         if (i == on) l = SetKey(l, "area", Area(224, kFirstLine - 21, 346, kFirstLine));
-        if (l.find("id=0x2a57db84") != std::string::npos) l = SetKey(SetKey(l, "id", Hex(kModsFrame)), "area", Area(176, 51 - kRow, 579, 337 + kRow));
-        if (l.find("area=(15,36,387,244)") != std::string::npos) l = SetKey(l, "area", Area(15, 36, 387, 244 + 2 * kRow));
-        if (l.find("area=(9,248,398,278)") != std::string::npos) l = SetKey(l, "area", Area(9, 248 + 2 * kRow, 398, 278 + 2 * kRow));
+        if (l.find("id=0x2a57db84") != std::string::npos)
+            l = SetKey(SetKey(l, "id", Hex(kModsFrame)), "area", Area(176, 51 - kOptionsGrowth / 2, 579, 337 + kOptionsGrowth / 2));
+        if (l.find("area=(15,36,387,244)") != std::string::npos) l = SetKey(l, "area", Area(15, 36, 387, 244 + kOptionsGrowth));
+        if (l.find("area=(9,248,398,278)") != std::string::npos) l = SetKey(l, "area", Area(9, 248 + kOptionsGrowth, 398, 278 + kOptionsGrowth));
         if (l.find("id=0x2a57db82") != std::string::npos) l = SetKey(l, "id", Hex(kModsRoot));
         if (i == ok) l = SetKey(l, "id", Hex(kModsOk));
         if (i == cancel) l = SetKey(l, "id", Hex(kModsCancel));
@@ -317,9 +366,16 @@ bool BuildModsScript(const std::string& options, const std::string& slider, cons
                     left += width + 8;
                     lines.push_back(DropKey(SetKey(category, "caption", "\"" + Spaced(mods::CategoryName(static_cast<mods::Category>(c))) + "\""), "captionres"));
                 }
+                // the list frame (as shipped: buffered, filled with the page's own color 218,224,229) and the list it scrolls
+                const std::string frame = SetKey(SetKey(frameModel, "id", Hex(kModsListFrame)), "area", Area(0, kModsListTop, kModsListWidth, kModsListBottom));
+                const std::string list = SetKey(SetKey(listModel, "id", Hex(kModsList)), "area", Area(0, 0, kModsListWidth, kLine * CategoryLines(0)));
+                lines.push_back(frame);
+                lines.push_back("<CHILDREN>");
+                lines.push_back(list);
+                lines.push_back("<CHILDREN>");
                 for (std::size_t m = 0; m < BuiltinMods().size(); ++m) {
                     const BuiltinMod& mod = BuiltinMods()[m];
-                    const int top = kFirstLine + kLine * places[m].line;
+                    const int top = kLine * places[m].line;
                     const std::string visible = mod.category == 0 ? "yes" : "no";
                     std::string text = DropKey(SetKey(in[label], "caption", "\"" + Spaced(mod.name) + "\""), "captionres");
                     text = SetKey(SetKey(SetKey(text, "id", Hex(ControlId(kModsLabelBase, m))), "area", Area(0, top, 273, top + kLine)), "winflag_visible", visible);
@@ -337,8 +393,12 @@ bool BuildModsScript(const std::string& options, const std::string& slider, cons
                     bar = SetKey(SetKey(bar, "initvalue", std::to_string(SliderValue(mod, mod.amount.def))), "winflag_visible", visible);
                     lines.push_back(bar);
                 }
+                lines.push_back("</CHILDREN>");
+                lines.push_back("</CHILDREN>");
+                std::string scroll = SetKey(SetKey(scrollModel, "id", Hex(kModsScroll)), "area", Area(348, kModsListTop, 364, kModsListBottom));
+                lines.push_back(SetKey(scroll, "winflag_visible", "no"));   // shown for a category with more rows than fit
                 std::string note = DropKey(SetKey(in[label], "caption", "\"" + Spaced("Changes take effect the next time the game starts.") + "\""), "captionres");
-                note = SetKey(SetKey(note, "area", Area(0, 212 + 2 * kRow - 38, 360, 212 + 2 * kRow - 14)), "wrapped", "yes");
+                note = SetKey(SetKey(note, "area", Area(0, 212 + kOptionsGrowth - 38, 360, 212 + kOptionsGrowth - 14)), "wrapped", "yes");
                 lines.push_back(note);
             }
             continue;
@@ -450,12 +510,14 @@ bool ScriptSource(std::uint32_t type, std::uint32_t group, std::uint32_t instanc
     if (instance == kNewRegionScript && found && BuiltinModOn("hugecities")) return PatchNewRegionScript(text);
     if ((instance == kSignpostEmptyScript || instance == kSignpostCityScript) && found && BuiltinModOn("hugecities"))
         return PatchSignpostScript(group, text);
-    if (instance == kOptionsScript && found) return PatchOptionsScript(text);
+    if (instance == kOptionsScript && found) return PatchOptionsScript(group, text);
     if (instance == kModsScript && !found) {
         std::vector<std::uint8_t> bytes;
         if (!LoadResourceBytes(0, group, kOptionsScript, bytes) && !LoadResourceBytes(0, sc4::kUIScriptGroup, kOptionsScript, bytes)) return false;
         return BuildModsScript(std::string(bytes.begin(), bytes.end()), ScriptLine(group, kAudioOptionsScript, kAudioSoundSlider),
-                               ScriptLine(group, kGraphsScript, kGraphsCrimeButton), text);
+                               ScriptLine(group, kGraphsScript, kGraphsCrimeButton), ScriptLine(group, kBridgeChooserScript, kBridgeListFrame),
+                               ScriptLine(group, kBridgeChooserScript, kBridgeList),
+                               ScriptLine(group, kBridgeChooserScript, kBridgeScrollBar), text);
     }
     return false;
 }
@@ -478,6 +540,7 @@ public:
         if (!dialog_ || dialog_->AsIGZWin() != window || message.type != kGZMsgCommand) return false;
         const auto id = static_cast<std::uint32_t>(message.param2);
         if (message.param1 == gz::kGZSliderValueChanged) {
+            if (id == kModsScroll) ScrollList();
             for (std::size_t m = 0; m < BuiltinMods().size(); ++m)
                 if (id == ControlId(kModsSliderBase, m)) ShowAmount(m);
             return true;
@@ -530,8 +593,8 @@ public:
         for (int c = 0; c < mods::kCategoryCount; ++c)
             if (cIGZWin* category = window->GetChildWindowFromIDRecursive(kModsCategoryBase + static_cast<std::uint32_t>(c)))
                 category->SetNotificationTarget(window);
-        for (std::uint32_t id : {kModsOk, kModsCancel})
-            if (cIGZWin* button = window->GetChildWindowFromIDRecursive(id)) button->SetNotificationTarget(window);
+        for (std::uint32_t id : {kModsOk, kModsCancel, kModsScroll})
+            if (cIGZWin* control = window->GetChildWindowFromIDRecursive(id)) control->SetNotificationTarget(window);
         SelectCategory(0);
         dialog_->SetWinProc(this);
         cIGZWin* focus = manager->GZGetFocus();
@@ -559,9 +622,40 @@ private:
         if (!slider || !text) return;
         text->SetCaption(cRZString(AmountCaption(mod, AmountFromSlider(mod, slider->GetValue())).c_str()));
     }
-    // Shows one category's rows and lights its button.
+    // Moves the list so the row at the scroll bar's value is the first in view.
+    void ScrollList() {
+        gz::cIGZWinSlider* scroll = Child<gz::cIGZWinSlider>(kModsScroll, gz::kGZIID_cIGZWinSlider);
+        cIGZWin* window = dialog_->AsIGZWin();
+        cIGZWin* frame = window->GetChildWindowFromIDRecursive(kModsListFrame);
+        cIGZWin* list = window->GetChildWindowFromIDRecursive(kModsList);
+        if (!scroll || !frame || !list) return;
+        const int row = (scroll->GetValue() + kLine / 2) / kLine;   // whole rows: no half row under the On heading
+        list->GZWinMoveTo(0, -row * kLine);
+        frame->InvalidateSelfAndParents();
+    }
+    // Shows one category's rows and lights its button; the list takes the category's height, back at its top, and the
+    // scroll bar shows when the rows do not fit the frame (its range = the hidden part, a line per step of the arrows).
     void SelectCategory(int category) {
         cIGZWin* window = dialog_->AsIGZWin();
+        if (cIGZWin* list = window->GetChildWindowFromIDRecursive(kModsList)) {
+            cRZRect area = list->GetArea();
+            area.top = 0;
+            area.bottom = kLine * CategoryLines(category);
+            list->SetArea(area);
+        }
+        if (gz::cIGZWinSlider* scroll = Child<gz::cIGZWinSlider>(kModsScroll, gz::kGZIID_cIGZWinSlider)) {
+            const int hidden = kLine * CategoryLines(category) - (kModsListBottom - kModsListTop);
+            scroll->SetMinimumValue(0);
+            scroll->SetMaximumValue(hidden > 0 ? hidden : 0);
+            scroll->SetValue(0);
+            // the arrows move a row, a click on the track a frame's height: the bar steps by counts across its range
+            if (gz::cIGZWinScrollbar* bar = Child<gz::cIGZWinScrollbar>(kModsScroll, gz::kGZIID_cIGZWinScrollbar); bar && hidden > 0) {
+                const int frame = kModsListBottom - kModsListTop;
+                bar->SetLineAndPageCount(static_cast<std::uint32_t>((hidden + kLine - 1) / kLine), static_cast<std::uint32_t>((hidden + frame - 1) / frame));
+            }
+            if (hidden > 0) scroll->AsIGZWin()->ShowWindow(); else scroll->AsIGZWin()->HideWindow();
+        }
+        ScrollList();
         for (int c = 0; c < mods::kCategoryCount; ++c)
             if (gz::cIGZWinBtn* button = Child<gz::cIGZWinBtn>(kModsCategoryBase + static_cast<std::uint32_t>(c), gz::kGZIID_cIGZWinBtn)) {
                 if (c == category) button->ToggleOn(); else button->ToggleOff();

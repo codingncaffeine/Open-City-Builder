@@ -9,6 +9,7 @@
 #include <functional>
 
 #include "app/NativeCity.h"
+#include "app/NativeMods.h"
 #include "app/NativeUi.h"
 #include "gz/cGZPersistResourceManager.h"
 #include "gz/cGZPersistResourceKeyList.h"
@@ -18,6 +19,8 @@
 #include "sc4/Exemplar.h"
 #include "sc4/Budget.h"
 #include "sc4/BudgetSimulator.h"
+#include "sc4/DemandSimulator.h"
+#include "sc4/cSC4Demand.h"
 #include "sc4/LandfillDeveloper.h"
 #include "sc4/Ordinance.h"
 #include "sc4/OrdinanceTypes.h"
@@ -184,6 +187,12 @@ public:
     float PollutionAtLevel() override {
         auto* pollution = CityAs<cSC4PollutionSimulator>(CityComponent::PollutionSimulator);
         return pollution ? pollution->GetRecyclingCenterEffect() : 0.0f;
+    }
+    bool GamblingIncomeFromPopulation() override { return BuiltinModOn("gamblingincome"); }
+    float ResidentialPopulation(std::uint32_t id) override {
+        auto* demand = CityAs<cSC4DemandSimulator>(CityComponent::DemandSimulator);
+        cSC4Demand* node = demand ? demand->GetDemand(id, 0) : nullptr;
+        return node ? node->QuerySupplyValue() : 0.0f;
     }
 
 private:

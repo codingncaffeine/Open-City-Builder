@@ -348,6 +348,9 @@ public:
     virtual IPlaceLotNetworkMap* NetworkMap() = 0;                       // SL::spTrafficNetworkMap (city 0x140)
     virtual IPlaceLotBuildingDevelopment* BuildingDevelopment() = 0;     // SL::spBuildingDevelopmentSim
     virtual IPlaceLotBudget* Budget() = 0;                               // SL::spBudgetSim
+    // native: the "No Smoke When Placing a Lot" built-in mod: the placing click passes PlaceLot's effects flag off (Windows
+    // passes 1 at 0x004c3182)
+    virtual bool PlacementEffectsOff() { return false; }
     virtual IPlaceLotLotManager* LotManager() = 0;                       // SL::spLotManager
     virtual IPlaceLotZoneManager* ZoneManager() = 0;                     // SL::spZoneManager
     virtual IPlaceLotDemolition* Demolition() = 0;                       // SL::spDemolition

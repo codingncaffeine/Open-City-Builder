@@ -11,6 +11,7 @@
 #include "app/NativeCity.h"
 #include "app/NativeCitySystems.h"
 #include "app/NativeEffects.h"
+#include "app/NativeMods.h"
 #include "gz/StreamOps.h"
 #include "rz/cRZMessage2Standard.h"
 #include "rz/cRZRandomSuper.h"
@@ -165,7 +166,8 @@ public:
         cSC4AnimationTickManager* atm = AnimationTickManager();
         return atm && atm->RemoveTickableObject(target, priority);
     }
-    bool SoundSystemPresent() override { return SL::spSS != nullptr; }
+    // the "Quiet Road Crews" built-in mod: the crew is told there is no sound system, as it is with the game's audio off
+    bool SoundSystemPresent() override { return SL::spSS != nullptr && !BuiltinModOn("quietcrews"); }
     void PostConstructionMessage(std::uint32_t type, cISC4Occupant* occupant, cIGZMessageTarget2* crew, std::uint32_t data2,
                                  std::uint32_t data3) override {
         if (!SL::spMS2) return;

@@ -50,6 +50,7 @@
 #include "sc4/RegionDialogs.h"
 #include "app/NativeConstruction.h"
 #include "app/NativeExemplarPatches.h"
+#include "app/NativeAutoSave.h"
 #include "app/NativeMods.h"
 #include "app/NativeGamePause.h"
 #include "app/NativeTerrainView.h"
@@ -1108,6 +1109,7 @@ void Frame() {
         gLaps.Lap("posted");
         app->OnTick(16);
         gLaps.Lap("app");
+        native::TickAutoSave(ScriptNowMs(), (gButtons & SDL_BUTTON_LMASK) != 0);   // Play Options' Auto Save (native)
     }
     native::TickGlyphTextures(static_cast<std::uint32_t>(SDL_GetTicks()));   // the framework's tick of the glyph texture service
     gLaps.Lap("glyphs");

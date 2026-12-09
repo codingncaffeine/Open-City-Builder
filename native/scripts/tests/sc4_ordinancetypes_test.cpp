@@ -36,6 +36,10 @@ public:
     int PowerPlantsOfType(int type) override { return type == 3 ? plants : 0; }
     int PoliceStationCount() override { return police; }
     float PollutionAtLevel() override { return pollution; }
+    bool gamblingMod = false;
+    std::map<std::uint32_t, float> residents;
+    bool GamblingIncomeFromPopulation() override { return gamblingMod; }
+    float ResidentialPopulation(std::uint32_t id) override { return residents.count(id) ? residents[id] : 0.0f; }
 };
 template <class T> T* Make(float factor, std::int64_t constant) {
     auto* o = new T();
@@ -76,6 +80,12 @@ int main() {
     gas->Release();
 
     auto* gamble = Make<cSC4OrdinanceLegalizeGambling>(9.0f, 123);
+    CHECK(gamble->GetCurrentMonthlyIncome() == 123);
+    // the native "Gambling Income Grows with the City" mod: $250 + 2/3/5 cents per R$/R$$/R$$$ resident
+    sim.residents = {{0x1011, 10000.0f}, {0x1021, 5000.0f}, {0x1031, 2000.0f}};
+    sim.gamblingMod = true;
+    CHECK(gamble->GetCurrentMonthlyIncome() == 250 + 200 + 150 + 100);
+    sim.gamblingMod = false;
     CHECK(gamble->GetCurrentMonthlyIncome() == 123);
     gamble->Release();
 

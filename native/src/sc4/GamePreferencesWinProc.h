@@ -28,6 +28,10 @@ struct GamePreferencesServices {
     platform::Hook<"GamePreferencesServices::showCredits", void()> showCredits;                          // builds, shows and runs cSC4CreditsWinProc
     platform::Hook<"GamePreferencesServices::showMods", void()> showMods;                             // native: the Mods window (app/NativeMods.cpp)
     platform::Hook<"GamePreferencesServices::gamePause", void(bool begin)> gamePause;                  // cSC4AutoGamePause(false, false, true, true)
+    // native: Auto Save's rows (app/NativeAutoSave.h): set when the dialog opens, the slider's messages, stored on OK
+    platform::Hook<"GamePreferencesServices::nativeShown", void(cIGZWin* dialog)> nativeShown;
+    platform::Hook<"GamePreferencesServices::nativeMessage", bool(cIGZWin* dialog, const cGZMessage& message)> nativeMessage;
+    platform::Hook<"GamePreferencesServices::nativeAccepted", void(cIGZWin* dialog)> nativeAccepted;
 };
 GamePreferencesServices& GetGamePreferencesServices();
 

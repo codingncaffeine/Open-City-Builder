@@ -50,6 +50,15 @@ bool cSC4OrdinanceLandfillGasRecovery::CheckConditions() {
     return cSC4OrdinanceSimple::CheckConditions();
 }
 
+std::int64_t cSC4OrdinanceLegalizeGambling::GetCurrentMonthlyIncome() {
+    if (!g_host || !g_host->GamblingIncomeFromPopulation()) return static_cast<std::int64_t>(constantIncome_);
+    // native, after null 45's Legalize Gambling Ordinance Upgrade with its shipped settings: $250 a month, plus 2, 3 and 5
+    // cents a month per R$, R$$ and R$$$ resident
+    const double income = 250.0 + 0.02 * g_host->ResidentialPopulation(0x1011) + 0.03 * g_host->ResidentialPopulation(0x1021) +
+                          0.05 * g_host->ResidentialPopulation(0x1031);
+    return static_cast<std::int64_t>(income);
+}
+
 bool cSC4OrdinanceNeighborhoodWatch::CheckConditions() {
     return cSC4OrdinanceSimple::CheckConditions() && g_host->PoliceStationCount() != 0;
 }

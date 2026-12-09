@@ -22,6 +22,10 @@ public:
     virtual int PowerPlantsOfType(int type) = 0;                                    // power sim vslot 0xc0
     virtual int PoliceStationCount() = 0;                                           // police sim vslot 0xc0
     virtual float PollutionAtLevel() = 0;                                           // pollution sim vslot 0x108 (fraction)
+    // native: the "Gambling Income Grows with the City" built-in mod, and the residents it counts (the demand simulator's city
+    // supply of a node: 0x1011 R$, 0x1021 R$$, 0x1031 R$$$)
+    virtual bool GamblingIncomeFromPopulation() { return false; }
+    virtual float ResidentialPopulation(std::uint32_t) { return 0.0f; }
 };
 IOrdinanceSimHost* OrdinanceSimHost();
 void SetOrdinanceSimHost(IOrdinanceSimHost* host);
@@ -60,8 +64,9 @@ SC4_ORDINANCE_CLASS(cSC4OrdinanceLandfillGasRecovery, 0x22f6e80c)
     std::int64_t GetCurrentMonthlyIncome() override;
     bool CheckConditions() override;
 };
+// Income = constant (as shipped); with the native "Gambling Income Grows with the City" mod, a base plus a share per resident.
 SC4_ORDINANCE_CLASS(cSC4OrdinanceLegalizeGambling, 0xa0d07129)
-    std::int64_t GetCurrentMonthlyIncome() override { return static_cast<std::int64_t>(constantIncome_); }
+    std::int64_t GetCurrentMonthlyIncome() override;
 };
 SC4_ORDINANCE_CLASS(cSC4OrdinanceNeighborhoodWatch, 0x62bf1db9)
     bool CheckConditions() override;

@@ -588,7 +588,7 @@ bool cSC4ViewInputControlPlaceLot::OnMouseDownL(int x, int y, std::uint32_t) {
         cS3DVector3 position;
         if (view->PickTerrain(x, y, &position.x, false) && feedbackValid_) {
             SC4Rect<int> rect;
-            if (PlaceLot(position, facing_, true, rect)) {
+            if (PlaceLot(position, facing_, !(Host() && Host()->PlacementEffectsOff()), rect)) {
                 const float cell = Terrain() ? Terrain()->CellSize() : 0.0f;
                 // Remember the placed lot's world rectangle (shrunk by two units): CanPlaceLot refuses to
                 // validate while the preview centre stays inside it.
