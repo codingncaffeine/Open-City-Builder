@@ -94,6 +94,32 @@ void Downsample16(std::uint32_t* dst, long dstStride, const std::uint32_t* src, 
     } while (height != 0);
 }
 
+// Port (phase 14): each output pixel is the rounded average of an 8x8 source block, for a 512-cell city on a 64-pixel map
+// (the original's cities need at most the 4x4 average). The sums of 64 pixels stay inside each channel's 16 bits.
+void Downsample64(std::uint32_t* dst, long dstStride, const std::uint32_t* src, long srcStride, unsigned width,
+                  unsigned height) {
+    const long rowStep = srcStride & ~3L;
+    do {
+        for (unsigned i = 0; i < width; ++i) {
+            std::uint32_t rb = 0, g = 0;
+            for (unsigned row = 0; row < 8; ++row) {
+                const std::uint32_t* rowPtr =
+                    reinterpret_cast<const std::uint32_t*>(reinterpret_cast<const std::uint8_t*>(src) +
+                                                           static_cast<std::ptrdiff_t>(row) * rowStep);
+                for (unsigned col = 0; col < 8; ++col) {
+                    const std::uint32_t p = rowPtr[8 * i + col];
+                    rb += p & 0xff00ff;
+                    g += p & 0xff00;
+                }
+            }
+            dst[i] = (((rb + 0x200020) >> 6) & 0xff00ff) | (((g + 0x2000) >> 6) & 0xff00);
+        }
+        src = reinterpret_cast<const std::uint32_t*>(Advance(reinterpret_cast<const std::uint8_t*>(src), srcStride * 8));
+        dst = reinterpret_cast<std::uint32_t*>(Advance(reinterpret_cast<std::uint8_t*>(dst), dstStride));
+        --height;
+    } while (height != 0);
+}
+
 // 0x1005c761a: every source pixel becomes a 2x2 block (the map is coarser than the city cells).
 void Upsample4(std::uint32_t* dst, long dstStride, const std::uint32_t* src, long srcStride, unsigned width,
                unsigned height) {
@@ -177,6 +203,7 @@ ImageOp ImageOpForShift(int shift) {
         case 0: return &Downsample1;
         case 1: return &Downsample4;
         case 2: return &Downsample16;
+        case 3: return &Downsample64;   // port: 512-cell cities on a 64-pixel map
         default: return nullptr;
     }
 }
