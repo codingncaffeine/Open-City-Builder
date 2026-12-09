@@ -182,6 +182,8 @@ std::unique_ptr<native::WinMgr> gMgr;
 // loop's (the swap) instead of by the 4 ms nap.
 bool gScriptPresent = false;
 void Present();
+float GameToWindowX(float x);   // a game point in window points (where FramePlacement puts the frame)
+float GameToWindowY(float y);
 void Nap() {
     if (gScriptPresent) { Present(); return; }
     if (platform::FixedStep()) return;   // a counted clock: nothing waits on the machine's
@@ -786,10 +788,8 @@ void SweepPoint(cIGZWin* w, float& px, float& py) {
     cIGZWin* clipper = nullptr;
     cRZRect a = SweepVisibleArea(w, &clipper);
     if (clipper) a = SweepScreenArea(w);
-    int ww = 0, wh = 0;
-    SDL_GetWindowSize(gWindow, &ww, &wh);
-    px = float((a.left + a.right) / 2) * float(ww) / float(gW);
-    py = float((a.top + a.bottom) / 2) * float(wh) / float(gH);
+    px = GameToWindowX(float((a.left + a.right) / 2));
+    py = GameToWindowY(float((a.top + a.bottom) / 2));
 }
 
 // A control a parent hides entirely (a grid row scrolled out of view) is scrolled into view one row or column at a time,
@@ -1161,6 +1161,8 @@ Placement FramePlacement() {
     p.y = (float(wh) - p.h) / 2;
     return p;
 }
+float GameToWindowX(float x) { const Placement p = FramePlacement(); return p.x + x * p.w / float(gW); }
+float GameToWindowY(float y) { const Placement p = FramePlacement(); return p.y + y * p.h / float(gH); }
 
 // Holds each frame to the display's refresh period. The swap normally waits for the display; when it does not (a compositor or
 // driver that ignores the swap interval, a window that is not on screen) the loop would spin at thousands of frames a second,
@@ -1748,11 +1750,9 @@ int RunScenario(const std::string& path) {
         if (command == "frames") {
             int n = 0; words >> n;
             for (int i = 0; i < n; ++i) { Frame(); Nap(); }
-        } else if (command == "tapat") {   // tapat X Y: a real SDL left click at a game point (window points scaled from the game's)
+        } else if (command == "tapat") {   // tapat X Y: a real SDL left click at a game point (in window points, where the frame shows it)
             int gx = 0, gy = 0; words >> gx >> gy;
-            int ww = 0, wh = 0;
-            SDL_GetWindowSize(gWindow, &ww, &wh);
-            const float x = float(gx) * float(ww) / float(gW), y = float(gy) * float(wh) / float(gH);
+            const float x = GameToWindowX(float(gx)), y = GameToWindowY(float(gy));
             SDL_Event e{};
             e.type = SDL_EVENT_MOUSE_MOTION; e.motion.windowID = SDL_GetWindowID(gWindow); e.motion.x = x; e.motion.y = y;
             SDL_PushEvent(&e); PumpEvents(); Frame(); Nap();
@@ -2542,9 +2542,7 @@ int RunScenario(const std::string& path) {
             int x = a.left, y = a.top;
             for (cIGZWin* p = w->GetParentWin(); p; p = p->GetParentWin()) { const cRZRect pa = p->GetArea(); x += pa.left; y += pa.top; }
             const int cx = x + (a.right - a.left) / 2, cy = y + (a.bottom - a.top) / 2;
-            int ww = 0, wh = 0;
-            SDL_GetWindowSize(gWindow, &ww, &wh);
-            const float fx = float(cx) * float(ww) / float(gW), fy = float(cy) * float(wh) / float(gH);
+            const float fx = GameToWindowX(float(cx)), fy = GameToWindowY(float(cy));
             SDL_Event e{};
             e.type = SDL_EVENT_MOUSE_MOTION; e.motion.windowID = SDL_GetWindowID(gWindow); e.motion.x = fx; e.motion.y = fy;
             SDL_PushEvent(&e); PumpEvents(); Frame(); Nap();
@@ -2573,9 +2571,7 @@ int RunScenario(const std::string& path) {
                 bool shown = target && target->IsVisible();
                 for (cIGZWin* p = target ? target->GetParentWin() : nullptr; p && shown; p = p->GetParentWin()) shown = p->IsVisible();
                 if (!shown) {
-                    int ww = 0, wh = 0;
-                    SDL_GetWindowSize(gWindow, &ww, &wh);
-                    const float x = float(viaX) * float(ww) / float(gW), y = float(viaY) * float(wh) / float(gH);
+                    const float x = GameToWindowX(float(viaX)), y = GameToWindowY(float(viaY));
                     SDL_Event e{};
                     e.type = SDL_EVENT_MOUSE_MOTION; e.motion.windowID = SDL_GetWindowID(gWindow); e.motion.x = x; e.motion.y = y;
                     SDL_PushEvent(&e); PumpEvents(); Frame(); Nap();
@@ -2605,9 +2601,7 @@ int RunScenario(const std::string& path) {
                     for (cIGZWin* p = w->GetParentWin(); p; p = p->GetParentWin())
                         std::printf("  parent %08x visible=%d\n", p->GetID(), p->IsVisible() ? 1 : 0);
                 if (command == "tapid") {   // a real SDL click (as sdlclick) at the center, in window points
-                    int ww = 0, wh = 0;
-                    SDL_GetWindowSize(gWindow, &ww, &wh);
-                    const float x = float(cx) * float(ww) / float(gW), y = float(cy) * float(wh) / float(gH);
+                    const float x = GameToWindowX(float(cx)), y = GameToWindowY(float(cy));
                     SDL_Event e{};
                     e.type = SDL_EVENT_MOUSE_MOTION; e.motion.windowID = SDL_GetWindowID(gWindow); e.motion.x = x; e.motion.y = y;
                     SDL_PushEvent(&e); PumpEvents(); Frame(); Nap();
@@ -2743,10 +2737,8 @@ int RunScenario(const std::string& path) {
                 cRZRect a = w->GetArea();
                 int x = a.left, y = a.top;
                 for (cIGZWin* p = w->GetParentWin(); p; p = p->GetParentWin()) { const cRZRect pa = p->GetArea(); x += pa.left; y += pa.top; }
-                int ww = 0, wh = 0;
-                SDL_GetWindowSize(gWindow, &ww, &wh);
-                const float px = float(x + (a.right - a.left) / 2) * float(ww) / float(gW);
-                const float py = float(y + (a.bottom - a.top) / 2) * float(wh) / float(gH);
+                const float px = GameToWindowX(float(x + (a.right - a.left) / 2));
+                const float py = GameToWindowY(float(y + (a.bottom - a.top) / 2));
                 SDL_Event e{};
                 e.type = SDL_EVENT_MOUSE_MOTION; e.motion.windowID = SDL_GetWindowID(gWindow); e.motion.x = px; e.motion.y = py;
                 SDL_PushEvent(&e); PumpEvents(); Frame(); Nap();
@@ -3727,10 +3719,8 @@ int main(int argc, char** argv) {
                 cRZRect a = button->GetArea();
                 int x = a.left, y = a.top;
                 for (cIGZWin* p = button->GetParentWin(); p; p = p->GetParentWin()) { const cRZRect pa = p->GetArea(); x += pa.left; y += pa.top; }
-                int ww = 0, wh = 0;
-                SDL_GetWindowSize(gWindow, &ww, &wh);
-                const float px = float(x + (a.right - a.left) / 2) * float(ww) / float(gW);
-                const float py = float(y + (a.bottom - a.top) / 2) * float(wh) / float(gH);
+                const float px = GameToWindowX(float(x + (a.right - a.left) / 2));
+                const float py = GameToWindowY(float(y + (a.bottom - a.top) / 2));
                 std::printf("modal: dialog %d closed with its %08x \"%s\" button\n", gMgr->modalCount, button->GetID(), button->GetCaption().ToChar());
                 // the move and the press now, the release one modal frame later (as a hand clicks)
                 SDL_Event e{};
