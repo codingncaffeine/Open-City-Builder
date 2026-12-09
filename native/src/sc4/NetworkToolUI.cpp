@@ -1,4 +1,5 @@
 #include "sc4/NetworkToolUI.h"
+#include "sc4/NamSettings.h"
 
 #include <algorithm>
 #include <cmath>
@@ -234,8 +235,10 @@ bool cSC4NetworkToolUI::UpdatePreview() {
 void cSC4NetworkToolUI::UpdateIndicators(bool affordable) {
     if (!bridgeChooser_) return;
     float altitude = 0.0f;
-    const bool high = tool_->GetMajorBridgeAltitude(altitude) && g_host &&
-                      !(altitude < g_host->SeaLevel() + kBridgeIndicatorClearance);
+    // NAM.dll's ferry bridge height: the clearance operand (Windows 006459ba reads 30 m at 00aa90b0) points at 20 m.
+    const native::NamSettings* nam = native::NamOn();
+    const float clearance = nam && nam->reduceFerryBridgeHeight ? 20.0f : kBridgeIndicatorClearance;
+    const bool high = tool_->GetMajorBridgeAltitude(altitude) && g_host && !(altitude < g_host->SeaLevel() + clearance);
     if (cIGZWin* w = bridgeChooser_->GetChildWindowFromID(kIndicatorAbove)) w->SetFlag(1, !majorLandBridge_ && high);
     if (cIGZWin* w = bridgeChooser_->GetChildWindowFromID(kIndicatorBelow)) w->SetFlag(1, !majorLandBridge_ && !high);
     if (cIGZWin* w = bridgeChooser_->GetChildWindowFromID(kButtonPlace)) w->SetFlag(2, affordable);

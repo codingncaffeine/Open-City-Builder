@@ -12,6 +12,7 @@
 //  * GetLastValidPoint indexes the step array with validSteps-1 without a bounds check (0x100190668).
 //  * GetMajorBridge* read the last element of the bridge vector through the vector's end pointer (0x100187f42).
 #include "sc4/NetworkTool.h"
+#include "sc4/NamSettings.h"
 #include "sc4/Occupant.h"
 #include "platform/Unwired.h"
 #include "sc4/NetworkConstructionCrew.h"
@@ -753,7 +754,9 @@ void cSC4NetworkTool::BreakIntoStraightAndDiagSegments(const SC4PointU& start, S
         absDz = 0;
     }
 
-    if (!placement_.straightOrDiagonalOnly) {
+    // NAM.dll's diagonal streets (Windows 00637eb0, the test at 00637f80 made a jump): the flag is passed over.
+    const native::NamSettings* nam = native::NamOn();
+    if (!placement_.straightOrDiagonalOnly || (nam && nam->diagonalStreets)) {
         if (allowDiagonals) {
             if (absDz * 2 < absDx) {
                 curZ = startZ;
@@ -917,7 +920,9 @@ bool cSC4NetworkTool::DrawNetworkLine(SC4PointU& start, SC4PointU& end, bool all
     BreakIntoStraightAndDiagSegments(start, end, totalSteps_, straightSteps_, directionA_, directionB_, zMajor, xMajor,
                                      allowDiagonals, penX, penZ);
     stepIsHorizontal_ = xMajor != 0;
-    if (placement_.straightOrDiagonalOnly && totalSteps_ != straightSteps_) return false;
+    // NAM.dll's diagonal streets: the Windows DrawNetworkLine test at 0063aff2 made a jump, so a mixed line is drawn.
+    const native::NamSettings* nam = native::NamOn();
+    if (placement_.straightOrDiagonalOnly && !(nam && nam->diagonalStreets) && totalSteps_ != straightSteps_) return false;
     ComputeDraggedCells(start, end, zMajor, xMajor, networkType);
     if (penX > 1 || penZ > 1) {
         // A wide pen must stay inside the city.

@@ -6,6 +6,7 @@
 // original vtable slot of every such call.
 
 #include "sc4/ZoneDeveloper.h"
+#include "sc4/NamSettings.h"
 #include <string>
 #include "sc4/CommonIIDs.h"
 #include "platform/Unwired.h"
@@ -2882,7 +2883,10 @@ void cSC4ZoneDeveloper::ConnectRoadToAnyAdjacentStreets(cISC4Occupant* occupant)
     for (const Neighbour& neighbour : neighbours) {
         IZoneDeveloperNetworkOccupant* other = GetNetwork(neighbour.x, neighbour.z, 0xc09);
         if (!other) continue;
-        const bool connectable = IsConnectable([&](int type) { return other->IsOfType(type); });
+        // NAM.dll's "disable auto-connect" (Windows 00729f90, its "true" return made 0 at 00729fff): never connectable.
+        const native::NamSettings* nam = native::NamOn();
+        const bool connectable = !(nam && nam->disableAutoconnect) &&
+                                 IsConnectable([&](int type) { return other->IsOfType(type); });
         if (!connectable) continue;
         int roads = 0, dirtRoads = 0, roadDirection = -1, dirtDirection = -1;
         for (int direction = 0; direction < 4; ++direction) {

@@ -4,6 +4,7 @@
 //
 // Not modelled yet (PARTIAL): ferries and water routes (cycle state 19). The save record of a city file is replayed as it was read
 // (TrafficSimulator.cpp), a new city writes the original's fresh record.
+#include "sc4/NamSettings.h"
 #include "platform/DetTrace.h"
 #include "platform/SimClock.h"
 #include "platform/SimProfile.h"
@@ -853,6 +854,15 @@ void cSC4TrafficSimulator::DoTunnelChanged(cSC4NetworkOccupant* portal, bool ins
         if (portal->IsOfType(std::uint32_t(candidate))) {
             type = candidate;
             break;
+        }
+    }
+    // NAM.dll's tunnels (its hook at Windows 00714222): after monorail, dirt road (RHW), street and light rail portals.
+    if (const native::NamSettings* nam = native::NamOn(); type < 0 && nam && nam->tunnels) {
+        for (int candidate : {11, 3, 8}) {
+            if (portal->IsOfType(std::uint32_t(candidate))) {
+                type = candidate;
+                break;
+            }
         }
     }
     if (type < 0) return;

@@ -174,6 +174,7 @@ const NamSettings* Nam() {
 }
 
 void InstallNam() {
+    g_namSettingsHook = &Nam;
     if (SL::spMS2) SL::spMS2->AddNotification(&g_namTarget, kMsgCityInitDone);
 }
 
