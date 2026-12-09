@@ -36,12 +36,15 @@ struct Square {
 
 // config.bmp read through the loader the region parser uses (any format it reads), the squares painted (`squares` is given the
 // bitmap's width and height), and written back as an uncompressed 24-bit bottom-up BMP of the same size (the format the region
-// tools and the original read).
-bool PaintConfigBitmap(const std::string& regionDir, const std::function<std::vector<Square>(int, int)>& makeSquares) {
+// tools and the original read). `side` > 0: a new black side x side bitmap instead of the file's own.
+bool PaintConfigBitmap(const std::string& regionDir, const std::function<std::vector<Square>(int, int)>& makeSquares, int side = 0) {
     const std::string path = regionDir + "config.bmp";
     int width = 0, height = 0;
     std::vector<std::uint8_t> rgb;
-    {
+    if (side > 0) {
+        width = height = side;
+        rgb.assign(static_cast<std::size_t>(side) * side * 3, 0);
+    } else {
         cSLBuffer buffer(cRZString(path.c_str()), static_cast<std::int32_t>(kRegionConfigBitmapColorType), true);
         cIGZBuffer* pixels = buffer.GetBuffer();
         if (!pixels) return false;
@@ -191,15 +194,16 @@ bool SplitHugeTile(const std::string& regionDir, int x, int z) {
     return true;
 }
 
+// A new region of 512 tiles: 32 x 32 cells (the most the region view's terrain map holds, 0x20 a side), 4 x 4 tiles of 512, so
+// the four in the middle have a neighbor on every side (USER 2026-12-08: the 16 x 16 template gave 2 x 2, all corners).
+constexpr int kHugeRegionSide = 32;
 bool MakeHugeTileRegion(const std::string& regionDir) {
     const bool made = PaintConfigBitmap(regionDir, [](int width, int height) {
-        std::vector<Square> squares;   // every pixel cleared, then the whole 8x8 squares
-        for (int z = 0; z < height; ++z)
-            for (int x = 0; x < width; ++x) squares.push_back({x, z, 1, 0, 0, 0});
+        std::vector<Square> squares;
         for (int z = 0; z + 8 <= height; z += 8)
             for (int x = 0; x + 8 <= width; x += 8) squares.push_back({x, z, 8, 0xff, 0xff, 0x00});
         return squares;
-    });
+    }, kHugeRegionSide);
     if (Debug()) std::fprintf(stderr, "huge tiles: region %s of 512x512 tiles %s\n", regionDir.c_str(), made ? "made" : "FAILED");
     return made;
 }
