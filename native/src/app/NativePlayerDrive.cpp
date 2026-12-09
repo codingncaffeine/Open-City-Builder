@@ -487,8 +487,8 @@ void Status(const char* label) {
     std::printf(" valid %d removing %d disabled %d", tool->IsDriveAutoValid() ? 1 : 0, automaton->CheckAutomataFlag(kAutomataFlagMarkedForRemove) ? 1 : 0,
                 automaton->CheckAutomataFlag(kAutomataFlagDisabled) ? 1 : 0);
     if (state)
-        std::printf(" cmd fwd %.0f rev %.0f left %.0f right %.0f steer %.3f off-road %u", state->history[0], state->history[1], state->history[2],
-                    state->history[3], state->steering6c, state->onRoad254);
+        std::printf(" cmd fwd %.0f rev %.0f left %.0f right %.0f steer %.3f off-road %u tilt %.3f", state->history[0], state->history[1],
+                    state->history[2], state->history[3], state->steering6c, state->onRoad254, state->value38);
     if (auto* tank = dynamic_cast<cSC4Tank*>(automaton)) {
         constexpr int kFire = tAutomataStatePlayerDrive::kFireCommand;
         std::printf(" tank turret %.3f pitch %.3f velocity %.1f driven %d models turret %s barrel %s shot %s", tank->TurretAngle(), tank->BarrelPitch(),
