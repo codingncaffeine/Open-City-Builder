@@ -546,6 +546,9 @@ bool FinishCityRenderStack(cISC4City* cityInterface) {
     TheCameraHost().terrain = terrain;
     if (terrain) {   // the camera knows the city's size; look at its middle
         const float sizeX = static_cast<float>(terrain->CellCountX()) * 16.0f, sizeZ = static_cast<float>(terrain->CellCountZ()) * 16.0f;
+        // The camera's scroll bounds are made from the view utilities' city corners, which hold the renderer's default 4096
+        // until the city's start message: give them the size first, or a 512 city's camera keeps a 256 city's bounds.
+        if (render->GetViewUtilities()) render->GetViewUtilities()->SetCitySize(sizeX, sizeZ);
         control->SetCitySize(sizeX, sizeZ);
         control->SetZoomAndRotation(std::getenv("SC4_ZOOM") ? std::atoi(std::getenv("SC4_ZOOM")) : 0, 0);
         float focusX = sizeX * 0.5f, focusZ = sizeZ * 0.5f;

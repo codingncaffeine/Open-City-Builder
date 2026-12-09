@@ -280,11 +280,15 @@ void cSC4Region::GetBoundingRect(sc4::SC4RectT<int>& out) {
     out.x0 = out.z0 = INT_MAX;
     out.x1 = out.z1 = INT_MIN;
     if (!locations_.empty()) {
+        // The rectangle spans the cities' top-left cells; the region view's margin (a large city's half size) covers the
+        // last city's own cells. Port (phase 14): a 512 city (size 3) is four cells wider than a large one, so it counts as a
+        // large city four cells further on and the margin still covers it. Regions without 512 cities are unchanged.
         for (const cLocation& location : locations_) {
+            const int extra = location.size == 3 ? 4 : 0;
             out.x0 = std::min(out.x0, location.x);
             out.z0 = std::min(out.z0, location.z);
-            out.x1 = std::max(out.x1, location.x);
-            out.z1 = std::max(out.z1, location.z);
+            out.x1 = std::max(out.x1, location.x + extra);
+            out.z1 = std::max(out.z1, location.z + extra);
         }
         if (out.x0 < out.x1 && out.z0 < out.z1) return;
     }

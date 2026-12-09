@@ -2463,6 +2463,18 @@ int RunScenario(const std::string& path) {
             int x = 0, y = 0; words >> x >> y;
             gMgr->GZWinMsgPost_Mouse(kGZMsgMouseMove, x, y, 0);
             Frame();
+        } else if (command == "camscroll") {   // camscroll DEGREES DISTANCE COUNT: the city camera scrolled COUNT times as the keys and edges scroll it (ScrollByViewportAngle, clamped to the scroll bounds), then its target
+            float degrees = 0, distance = 0; int count = 1; words >> degrees >> distance >> count;
+            sc4::cSC4CameraControl* camera = gAppWindow && gAppWindow->View3D() ? gAppWindow->View3D()->CameraControl() : nullptr;
+            for (int i = 0; camera && i < count; ++i) { camera->ScrollByViewportAngle(degrees * 3.14159265f / 180.0f, distance); Frame(); }
+            if (camera) std::printf("camscroll: target %.0f,%.0f\n", camera->ViewTarget().x, camera->ViewTarget().z);
+            if (camera && sc4::CameraControlHost()) {   // the city corners its scroll bounds are made from
+                cS3DVector3 corner;
+                std::printf("camscroll: corners");
+                for (int i = 0; i < 4; ++i) { sc4::CameraControlHost()->GetCityCornerPosition(i, corner); std::printf(" %.0f,%.0f", corner.x, corner.z); }
+                std::printf("\n");
+            }
+            else std::printf("camscroll: no city camera\n");
         } else if (command == "gamedelay") {   // gamedelay MS [paints]: SC4GameDelay (the modal delay window) for MS milliseconds or MS paints, then the time it took on the game's clock (the ticks the delay's timer reads, sampled once per frame) and on the wall clock
             int amount = 0;
             std::string kind;
