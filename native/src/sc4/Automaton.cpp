@@ -319,7 +319,7 @@ void cSC4Automaton::InitEffectsList() {
     if (IAutomatonEffects* effects = EnsureEffects()) {
         effects->SetModel(models_.front());
         effects->Init();
-        effects->Update(position_, orientation_, animTimer_);
+        effects->Update(position_, orientation_, actualSpeed_);   // Windows 0x00505940: +0x94 = the actual speed (0x004facf0)
         StartAllEffects();
     }
 }
@@ -1125,7 +1125,7 @@ void cSC4Automaton::StartAllEffects() {
 }
 
 void cSC4Automaton::UpdateEffects() {
-    if (IAutomatonEffects* effects = EnsureEffects()) effects->Update(position_, orientation_, animTimer_);
+    if (IAutomatonEffects* effects = EnsureEffects()) effects->Update(position_, orientation_, actualSpeed_);   // Windows 0x00505940: +0x94 = the actual speed (0x004facf0)
 }
 
 void cSC4Automaton::AddRegEffect(const cRZString& effect, const cRZString& point) {
