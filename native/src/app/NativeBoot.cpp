@@ -10,6 +10,7 @@
 
 #include "sc4/DBSegment.h"
 #include "platform/GameDataPath.h"
+#include "app/NativeGameData.h"
 #include "app/NativeGlyphTextures.h"
 #include "app/NativeBoot.h"
 #include "app/NativeAudioDirector.h"
@@ -235,6 +236,9 @@ bool RunBoot(bool verbose, bool keepAlive, gd::cIGZGDriver* driver, const std::f
     cRZCmdLine line(text.ToChar());
     framework->SetCommandLine(line);
 
+    // The game-data registry (sc4game) before any scripting host: the original has it as a system service from app init, so
+    // the app's Lua mirrors it when it opens; made on first use, it came after the app's Lua, which then never had sc4game.
+    NativeGameDataRegistry();
     // GZCOM class cSCLua (0xea10c4a2 / 0x4b2811aa): the scripting host on the vendored Lua 5.0 (the app's Lua, advisors, tutorial).
     gz::RegisterDirectorMaker("cSCLua", +[]() -> cIGZUnknown* { return lua5::MakeSCLuaObject(); });
     // The script server (cGZLuaScriptServer) and its command generator (GZCOM 0x2bd13fb4: every command as sc4app.<name>).
