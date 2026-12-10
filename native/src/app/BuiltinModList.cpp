@@ -314,10 +314,16 @@ const std::vector<BuiltinMod>& BuiltinMods() {
          "The God Mode button opens the whole god panel in a city that has been founded, terraforming tools included, "
          "as a Shift + Ctrl + Alt click on it does in the shipped game.",
          kCheats, {}, {}, nullptr, true},
-        {"camdemand", "CAM Demand and Growth Stages",
+        {"camdemand", "CAM Demand",
          "Demand caps, job mixes and the workforce by education as the Colossus Addon Mod sets them, so a city can keep "
-         "growing far past the shipped caps. The taller growth stages need CAM's building packs or other large growables.",
+         "growing far past the shipped caps.",
          kCam, {}, CamDemand()},
+        {"camplaystyle", "CAM Growth Stages",
+         "Residential and commercial lots grow through 15 stages and industry through 10, instead of 8, with the "
+         "desirability each stage needs as in the Colossus Addon Mod's PlayStyle Extended; middle and high wealth need "
+         "desirability 90 and 120, and slopes count against a lot. The higher stages need CAM's building packs or other "
+         "large growables.",
+         kCam, {}, CamPlayStyle()},
         {"cambudget", "CAM Taxes and Income",
          "Default tax rates of 9, 8.5 and 8 percent for low, middle and high wealth, and the Colossus Addon Mod's income "
          "and cost factors.",
@@ -350,7 +356,7 @@ int ModSlot(const std::string& key) {
                                         "lowbridges", "privateschoolfunding", "viewmovesim", "hugecities",
                                         "nodemolitionanim", "noplopsmoke", "quietcrews", "gamblingincome",
                                         "nopower", "nowater", "unlimitedmoney", "mayorterraform", "allrewards",
-                                        "camdemand", "cambudget", "campolice", "camresidential", "camutilities"};
+                                        "camdemand", "cambudget", "campolice", "camresidential", "camutilities", "camplaystyle"};
     for (int i = 0; i < static_cast<int>(std::size(slots)); ++i)
         if (key == slots[i]) return i;
     return -1;
