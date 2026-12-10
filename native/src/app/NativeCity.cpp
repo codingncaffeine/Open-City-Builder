@@ -166,6 +166,14 @@ struct CityHost final : sc4::ICityHost {
         if (cGZCheatCodeManager* cheats = native::GameCheatCodeManager())
             cheats->SetCheatCodeSaveData(static_cast<const char*>(data), size);
     }
+    // cSC4City::Read (Windows 0x0045cb10): the name and mayor string records (group 0x6aaee931 / 0x6aaee932) of the UI
+    // language, RZ::LM() vslot 0x1c, whose SetCityName posts the name message the toolbar caption follows; and an
+    // unestablished city's default name, SC4LoadString(0x6a231eaa, 0xaa738c4e)
+    int GetUILanguage() override { cIGZLanguageManager* lm = RZ::LM(); return lm ? static_cast<int>(lm->GetCurrentLanguage()) : 1; }
+    bool ReadStringRecord(cIGZPersistDBSegment* segment, std::uint32_t group, int language, cIGZString& out) override {
+        return segment && sc4::SC4ReadStringRecord(segment, group, static_cast<std::uint32_t>(language), out);
+    }
+    void LoadDefaultCityName(cIGZString& name) override { native::LoadLocalizedString(0x6a231eaa, 0xaa738c4e, name); }
     // RZ::LM() GetCurrentLanguage / GetCurrentCountry: the language and country a new city records as its original ones
     void GetCurrentLanguageAndCountry(int& language, int& country) override {
         cIGZLanguageManager* lm = RZ::LM();
