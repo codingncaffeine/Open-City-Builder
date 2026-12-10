@@ -976,9 +976,9 @@ void NativeBudgetReport() {
             for (cSC4LineItem* item : items) {
                 cRZString itemName;
                 item->GetName(itemName);
-                std::printf("budget   line %u \"%s\" full %lld current %lld local %d flags %u\n", item->GetID(), itemName.ToChar(),
+                std::printf("budget   line %u \"%s\" full %lld current %lld local %d flags %u income %lld\n", item->GetID(), itemName.ToChar(),
                             static_cast<long long>(item->GetFullExpenses()), static_cast<long long>(item->GetCurrentExpenses()),
-                            item->IsLocalFundingItem() ? 1 : 0, item->GetDisplayFlags());
+                            item->IsLocalFundingItem() ? 1 : 0, item->GetDisplayFlags(), static_cast<long long>(item->GetIncome()));
                 item->Release();
             }
         }

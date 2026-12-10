@@ -56,6 +56,7 @@
 #include "app/NativeNam.h"
 #include "app/NativeDllMods.h"
 #include "app/NativeLuaExtensions.h"
+#include "app/NativeCustomBudgetDepartments.h"
 #include "app/NativeGamePause.h"
 #include "app/NativeTerrainView.h"
 #include "app/NativeTutorial.h"
@@ -1382,6 +1383,7 @@ bool Boot() {
     native::RegisterExemplarFactories();   // tuning exemplars are read on the region screen too (the audio options)
     native::InstallDllMods();   // SC4SIM.dll and the platform DLLs, found like NAM.dll (phase 11c)
     native::InstallLuaExtensions();   // _SC4LuaExtensions.dll's Lua functions, when the DLL is in a Plugins folder
+    native::InstallCustomBudgetDepartments();   // CustomBudgetDepartments.dll's departments, when the DLL is in a Plugins folder
     native::InstallNam();   // NAM.dll's behaviors, when the player put the DLL in a Plugins folder (city-init message)
     // The framework's HookPostAppInit: the audio director reads the sound configuration and starts the game's sound services.
     if (native::BootFramework()) native::AudioPostAppInit(*native::BootFramework());
