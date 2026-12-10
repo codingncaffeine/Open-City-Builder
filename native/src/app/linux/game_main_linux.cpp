@@ -39,6 +39,7 @@
 #include "rz/cRZCOMDllDirector.h"
 #include "platform/GameDataPath.h"
 #include "platform/PointerState.h"
+#include "sc4/PowerLineTool.h"
 #include "sc4/WinMapView.h"
 #include "sc4/EffectsManager.h"
 #include "sc4/AutoHelpers.h"
@@ -2184,6 +2185,12 @@ int RunScenario(const std::string& path) {
         } else if (command == "zonealpha") {   // zonealpha N: the zone overlay's alpha as a data view sets it (-1: back to the default)
             int alpha = -1; words >> alpha;
             native::NativeZoneAlpha(alpha);
+        } else if (command == "polestyle") {   // polestyle [back]: SC4SIM.dll's pole style switch, as Tab (Shift+Tab) with the power line tool
+            std::string back;
+            words >> back;
+            const bool taken = sc4::cSC4PowerLineTool::CyclePoleStyle(back == "back");
+            const native::PowerPoleStyle* style = sc4::cSC4PowerLineTool::ActivePoleStyle();
+            std::printf("polestyle: %s, active %s\n", taken ? "switched" : "no SC4SIM.dll power poles", style ? style->name.c_str() : "vanilla");
         } else if (command == "netline") {   // netline TYPE X1 Z1 X2 Z2: a network tool lays a line as the drag's release does (neighbor connections too)
             std::uint32_t type = 0;
             int x1 = 0, z1 = 0, x2 = 0, z2 = 0;

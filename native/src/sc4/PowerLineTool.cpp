@@ -48,6 +48,42 @@ bool DezoneUnderPolesOn() {
 }
 }  // namespace
 
+// ---- SC4SIM.dll's pole styles ([PowerPoles.NAME] in SC4SIM.ini): style 0 is vanilla; Tab / Shift+Tab with the power line tool
+// cycles them; the active one picks the pole of each direction mask (vanilla for a mask it leaves out) and the pole spacing.
+namespace {
+std::size_t g_activePoleStyle = 0;
+bool g_keepWires = false;   // the keepwires cheat
+}  // namespace
+
+const native::PowerPoleStyle* cSC4PowerLineTool::ActivePoleStyle() {
+    const native::DllMods& mods = native::DllModsOn();
+    if (!mods.sim || !mods.simSettings.powerPoles || g_activePoleStyle == 0 || g_activePoleStyle > mods.simSettings.styles.size()) return nullptr;
+    return &mods.simSettings.styles[g_activePoleStyle - 1];
+}
+
+std::uint32_t cSC4PowerLineTool::PoleInstanceForMask(std::uint32_t mask) {
+    const native::PowerPoleStyle* style = ActivePoleStyle();
+    return style && style->regular[mask & 0x0f] ? style->regular[mask & 0x0f] : sPowerPoleForDirectionsFlag[mask & 0x0f];
+}
+
+bool cSC4PowerLineTool::CyclePoleStyle(bool backward) {
+    const native::DllMods& mods = native::DllModsOn();
+    if (!mods.sim || !mods.simSettings.powerPoles) return false;
+    const std::size_t count = mods.simSettings.styles.size() + 1;   // + vanilla
+    g_activePoleStyle = count == 1 ? 0 : (g_activePoleStyle + (backward ? count - 1 : 1)) % count;
+    std::fprintf(stderr, "SC4SIM: active pole style -> \"%s\" (%zu of %zu): applies to newly placed poles\n",
+                 g_activePoleStyle == 0 ? "vanilla" : mods.simSettings.styles[g_activePoleStyle - 1].name.c_str(), g_activePoleStyle,
+                 count - 1);
+    return true;
+}
+
+bool cSC4PowerLineTool::ToggleKeepWires() {
+    g_keepWires = !g_keepWires;
+    std::fprintf(stderr, "SC4SIM: keepwires %s: zone changes %s the power line reroute\n", g_keepWires ? "ENABLED" : "disabled",
+                 g_keepWires ? "skip" : "run");
+    return g_keepWires;
+}
+
 void cSC4PowerLineTool::RecordPendingPoleCells() {
     if (!DezoneUnderPolesOn() || unknown98_ != 0) return;
     g_pendingPoleCells.clear();
@@ -372,7 +408,7 @@ void cSC4PowerLineTool::CreatePowerPole(tPoleInfo& info) {
         info.occupant = pole;
         if (pole != nullptr) pole->AddRef();
         info.created = true;
-        cIGZUnknown* exemplar = GetOccupantExemplar(sPowerPoleForDirectionsFlag[directionMask & 0x0f], 0);
+        cIGZUnknown* exemplar = GetOccupantExemplar(PoleInstanceForMask(directionMask & 0x0f), 0);
         if (exemplar != nullptr) {
             if (pole != nullptr) pole->InitFromExemplar(exemplar, directionMask);
             exemplar->Release();
@@ -381,7 +417,7 @@ void cSC4PowerLineTool::CreatePowerPole(tPoleInfo& info) {
         info.occupant = existing;
         // The existing pole's direction flags are read before they are overwritten.
         directionMask = directionMask | (existing != nullptr ? existing->DirectionFlags() : 0u);
-        cIGZUnknown* exemplar = GetOccupantExemplar(sPowerPoleForDirectionsFlag[directionMask & 0x0f], 0);
+        cIGZUnknown* exemplar = GetOccupantExemplar(PoleInstanceForMask(directionMask & 0x0f), 0);
         if (exemplar != nullptr) {
             if (existing != nullptr) existing->SetExemplar(exemplar);
             exemplar->Release();
@@ -442,6 +478,13 @@ void ReleaseIntersection(tIntersectionInfo& info) {
 // and breaks the chain; a lot or another network (2, 3) sets the failure reason. validSteps ends after the last step
 // that placed a pole or a wire cell.
 void cSC4PowerLineTool::DeterminePolePositions() {
+    // SC4SIM.dll: the active pole style's InterPoleDistance in force for this solve only (the field's only reader).
+    struct SpacingScope {
+        int& field;
+        int saved;
+        ~SpacingScope() { field = saved; }
+    } spacing{poleSpacing_, poleSpacing_};
+    if (const native::PowerPoleStyle* style = ActivePoleStyle(); style && style->maxCellsBetweenPoles > 0) poleSpacing_ = style->maxCellsBetweenPoles;
     IPowerLineToolHost* host = GetPowerLineToolHost();
     std::vector<tLineInfo> segment;
     const int anchorCount = static_cast<int>(anchors_.size());
@@ -904,6 +947,7 @@ void cSC4PowerLineTool::PlacePoles(bool resolve) {
 // (FindNewPolePosition from the pole's end); every wire cell in the rectangle whose two poles both survive (one per pole
 // pair) disconnects them and reroutes both halves the same way.
 void cSC4PowerLineTool::UpdateOnZoneChange(SC4RectU rect, std::uint32_t network) {
+    if (g_keepWires) return;   // SC4SIM.dll's keepwires cheat: the whole remove / reposition / rebuild is skipped
     if (network == 0) return;
     unknown98_ = true;
     IPowerLineToolHost* host = GetPowerLineToolHost();

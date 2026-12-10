@@ -28,6 +28,7 @@
 #include "sc4/Occupant.h"
 #include "sc4/OccupantManager.h"
 #include "sc4/PlumbingSimulator.h"
+#include "sc4/PowerLineTool.h"
 #include "sc4/SC4UI.h"
 #include "sc4/SCPropertyHelp.h"
 #include "sc4/SLString.h"
@@ -280,6 +281,8 @@ void SimPostCityInit() {
 // ---- SC4SIM.dll's Advanced Water Management: the monthly check of fresh and salt water pumps and the ScanPumps cheat -----
 constexpr std::uint32_t kMsgSimNewMonth = 0x66956816, kMsgCheat = 0x230e27ac, kScanPumpsCheat = 0x8e9f3621;
 constexpr std::uint32_t kOccupantTypeBuilding = 0x278128a0, kOccupantGroupWater = 0x1401;
+constexpr std::uint32_t kKeepWiresCheat = 0xb07e1002;   // SC4SIM.dll's power poles: keepwires
+bool PowerPolesOn() { return DllModsOn().sim && DllModsOn().simSettings.powerPoles; }
 
 bool AdvancedWaterOn() { return DllModsOn().sim && DllModsOn().simSettings.advancedWater; }
 
@@ -324,6 +327,8 @@ public:
     bool DoMessage(cIGZMessage2* message) override {
         const std::uint32_t type = message->GetType();
         if (type == kMsgCityInitDone && DllModsOn().sim) SimPostCityInit();
+        if (PowerPolesOn() && type == kMsgCheat && static_cast<std::uint32_t>(static_cast<cRZMessage2Standard*>(message)->GetData1()) == kKeepWiresCheat)
+            sc4::cSC4PowerLineTool::ToggleKeepWires();
         if (AdvancedWaterOn() && (type == kMsgSimNewMonth ||
                                   (type == kMsgCheat && static_cast<std::uint32_t>(static_cast<cRZMessage2Standard*>(message)->GetData1()) == kScanPumpsCheat)))
             ScanPumps();
@@ -347,6 +352,7 @@ void InstallDllMods() {
     g_dllModsHook = &FoundDllMods;
     if (SL::spMS2) for (std::uint32_t type : {kMsgCityInitDone, kMsgSimNewMonth}) SL::spMS2->AddNotification(&g_target, type);
     if (AdvancedWaterOn() && RegisterGameCheat(kScanPumpsCheat, "ScanPumps")) AddGameCheatListener(static_cast<cIGZMessageTarget2*>(&g_target), kScanPumpsCheat);
+    if (PowerPolesOn() && RegisterGameCheat(kKeepWiresCheat, "keepwires")) AddGameCheatListener(static_cast<cIGZMessageTarget2*>(&g_target), kKeepWiresCheat);
 }
 
 }  // namespace native

@@ -35,6 +35,7 @@
 #include <list>
 #include <vector>
 
+#include "sc4/DllMods.h"
 #include "gz/cIGZMessage2.h"
 #include "gz/cIGZUnknown.h"
 #include "gz/cIGZString.h"
@@ -267,6 +268,11 @@ public:
     // down forgets them, its mouse up dezones those still zoned (lots with a building kept, farm fields only with
     // DezoneFieldCells).
     static void ForgetPendingPoleCells();
+    // SC4SIM.dll's pole styles and keepwires cheat (see PowerLineTool.cpp).
+    static const native::PowerPoleStyle* ActivePoleStyle();
+    static std::uint32_t PoleInstanceForMask(std::uint32_t mask);
+    static bool CyclePoleStyle(bool backward);   // false when SC4SIM.dll's power poles are off (the key is not taken)
+    static bool ToggleKeepWires();
     static void DezonePendingPoleCells();
     void RecordPendingPoleCells();
     void FindNewPolePosition(SC4CellRect rect, int startIndex, int endIndex, int step,
