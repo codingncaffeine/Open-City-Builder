@@ -607,8 +607,9 @@ bool FinishCityRenderStack(cISC4City* cityInterface) {
     native::InstallDemolishTool(view);
     native::InstallDispatchTool(view);
     native::ConfigureCityPanels(view);   // DoPostCityInit's gauges: RCI bars and opinion polls
-    // ... and the toolbar readouts the date / funds / population / name messages refresh in the game
-    view.UpdateCityName();
+    // ... and the toolbar readouts the date / funds / population messages refresh in the game. The name is not refreshed
+    // here: the GOG build changes it only on the city's name message and on establishing, so an unfounded city keeps the
+    // script's "City Name".
     view.UpdateBudget();
     view.UpdatePopulation();
     view.UpdateSimulationClock();
