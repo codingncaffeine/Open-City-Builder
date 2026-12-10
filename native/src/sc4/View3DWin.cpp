@@ -2,6 +2,7 @@
 #include "platform/CrashLog.h"
 #include "sc4/ViewInputControlCitySituations.h"
 #include "sc4/View3DWin.h"
+#include "sc4/NamSettings.h"
 #include "rz/cRZFile.h"
 #include "rz/cRZDirectory.h"
 #include "sc4/CoverageRadiusEffectHelper.h"
@@ -1931,6 +1932,12 @@ void cSC4View3DWin::DoTransportMenu(cIGZWin* sender, std::uint32_t button) {
         case 0xa99234a6u: include.insert(0x1519u); state = &catalogStates_[18]; break;
         case 0xe99234b3u: include.insert(0x1508u); state = &catalogStates_[17]; break;
         default: break;   // the original falls through with an empty catalog
+    }
+    // NAM.dll's transport menu patch (Windows 007f3d3b / 007f3d1e): the seaport and airport catalogs also list the network
+    // items of groups 0x4006 and 0x4007, so NAM's water and air network pieces can sit in them.
+    if (const native::NamSettings* nam = native::NamOn(); nam && nam->transportMenu) {
+        if (button == 0xa99234a6u) lotItemType = 0x4006u;
+        else if (button == 0xe99234b3u) lotItemType = 0x4007u;
     }
     if (tertiaryMenuState_ == button) {
         CloseTertiaryMenu();

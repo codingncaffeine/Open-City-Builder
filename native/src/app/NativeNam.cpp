@@ -13,7 +13,9 @@
 #include <vector>
 
 #include "app/NativeBoot.h"
+#include "app/NativeUi.h"
 #include "gz/WinHTML.h"
+#include "gz/WinKeyAcceleratorRes.h"
 #include "lua/ISCLua.h"
 #include "rz/cRZMessage2Standard.h"
 #include "rz/cRZString.h"
@@ -21,11 +23,15 @@
 #include "sc4/App.h"
 #include "sc4/AppResources.h"
 #include "sc4/ServiceLocator.h"
+#include "sc4/View3DWin.h"
+#include "sc4/ViewInputControlNetworkTool.h"
 
 namespace native {
 namespace {
 
 constexpr std::uint32_t kMsgCityInitDone = 0x26d31ec1;
+constexpr std::uint32_t kNamShortcutCommands[4] = {0x8be098f4, 0x4be098f7, 0x6be098fa, 0x4be098fd};   // monorail, one-way, dirt, ground hwy
+constexpr std::uint32_t kNamKeyTableGroup = 0xfb577fa1, kNamKeyTableInstance = 0xbafc749c;
 
 std::string Lower(std::string text) {
     std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -139,10 +145,38 @@ public:
     }
     std::uint32_t AddRef() override { return 2; }
     std::uint32_t Release() override { return 1; }
-    // The DLL's PostCityInit: nam_dll_version in the city's advisor scripts, which NAM's own scripts check to warn about a
-    // missing DLL.
     bool DoMessage(cIGZMessage2* message) override {
-        if (message->GetType() != kMsgCityInitDone || !Nam()) return true;
+        const std::uint32_t type = message->GetType();
+        const NamSettings* nam = Nam();
+        if (!nam) return true;
+        // The DLL's ProcessKeyboardShortcut: the monorail, one-way road, dirt road and ground highway tool commands NAM's key
+        // tables bind (the city view does not listen for them) go to the city view as its own commands.
+        for (std::uint32_t command : kNamShortcutCommands)
+            if (type == command) {
+                auto* view = dynamic_cast<sc4::cSC4View3DWin*>(SL::spView3DWin);
+                if (!view) return true;
+                view->DoMessage(message);
+                auto* tool = dynamic_cast<sc4::cSC4ViewInputControlNetworkTool*>(view->GetCurrentViewInputControl());
+                if (std::getenv("SC4_DEBUG"))
+                    std::printf("NAM: shortcut %08x: city view tool %s %d\n", type, tool ? "network" : "other", tool ? int(tool->NetworkType()) : -1);
+                return true;
+            }
+        if (type != kMsgCityInitDone) return true;
+        // The DLL's RegisterKeyboardShortcuts (EnableKeyboardShortcuts): its own key table {a2e3d533, fb577fa1, bafc749c},
+        // when the data has it, joins the city view's accelerator. NAM 50 instead overrides the city view's table itself.
+        if (nam->keyboardShortcuts) {
+            auto* view = dynamic_cast<sc4::cSC4View3DWin*>(SL::spView3DWin);
+            cIGZWinKeyAccelerator* keys = view ? view->GetKeyAccelerator() : nullptr;
+            std::vector<std::uint8_t> bytes;
+            if (keys && LoadResourceBytes(gz::kKeyAcceleratorResType, kNamKeyTableGroup, kNamKeyTableInstance, bytes)) {
+                gz::cRZWinKeyAcceleratorRes table;
+                table.SerialRead(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+                table.ApplyTo(keys);
+                std::fprintf(stderr, "NAM: key table: %zu bindings\n", table.Bindings().size());
+            }
+        }
+        // The DLL's PostCityInit: nam_dll_version in the city's advisor scripts, which NAM's own scripts check to warn about a
+        // missing DLL.
         sc4::cSC4AdvisorSystem* system = sc4::cSC4AdvisorSystem::Instance();
         cISCLua* lua = system ? system->GetScriptingContext() : nullptr;
         if (!lua) return true;
@@ -188,7 +222,9 @@ const NamSettings* Nam() {
 
 void InstallNam() {
     g_namSettingsHook = &Nam;
-    if (SL::spMS2) SL::spMS2->AddNotification(&g_namTarget, kMsgCityInitDone);
+    if (!SL::spMS2) return;
+    SL::spMS2->AddNotification(&g_namTarget, kMsgCityInitDone);
+    for (std::uint32_t command : kNamShortcutCommands) SL::spMS2->AddNotification(&g_namTarget, command);
 }
 
 }  // namespace native

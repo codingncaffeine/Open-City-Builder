@@ -49,6 +49,7 @@ void SetNetworkInputToolHost(INetworkInputToolHost* host);
 class cSC4ViewInputControlNetworkTool final : public cSC4ViewInputControl, public cIGZMessageTarget2 {
 public:
     explicit cSC4ViewInputControlNetworkTool(std::uint32_t networkType);   // @ 0x002aeab4
+    std::uint32_t NetworkType() const { return networkType_; }   // the network type the tool lays
     ~cSC4ViewInputControlNetworkTool() override;                          // @ 0x002aeb50
 
     bool QueryInterface(std::uint32_t iid, void** out) override;          // @ 0x002ae21a
