@@ -1054,6 +1054,8 @@ void InstallAdvisorHosts() {
 
 // Runs `code` in the app's Lua (the advisors' VM) and prints its results: the scenario runner's `alua CODE`.
 void NativeRunAppLua(const char* code) {
+    // the advisors' VM lives with the city: after the city closes (back to the region) its state is gone
+    if (!HostCity()) { std::printf("alua: %s -> no city open\n", code); return; }
     cISCLua* lua = AppLua();
     if (!lua) { std::printf("alua: no app Lua\n"); return; }
     const int top = lua->GetTop();
