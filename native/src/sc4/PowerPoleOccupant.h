@@ -168,6 +168,9 @@ private:
     void GetLineConnectionPoints(std::uint8_t direction, cS3DVector3 (&out)[4]);   // 0x10031faaa
     void GetAttachPoints(std::uint8_t direction, std::vector<cS3DVector3>& out);   // SC4SIM.dll: custom or vanilla points
     std::uint32_t FoundationTexture(bool floor);                                    // SC4SIM.dll: custom or vanilla pad texture
+    bool FollowSpanYaw(float& yaw) const;                                           // SC4SIM.dll: the pad's turn
+    void RefreshFollowSpanPad();
+    void TurnPadWithSpan();
 public:
     static void ForgetCustomizations();   // SC4SIM.dll: the cached exemplar customizations (city shutdown)
 private:

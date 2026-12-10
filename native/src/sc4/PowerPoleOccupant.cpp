@@ -464,6 +464,7 @@ void cSC4PowerPoleOccupant::CreateFloor() {
         v.v = kTextureV[i];
         floor_.push_back(v);
     }
+    TurnPadWithSpan();   // SC4SIM.dll: Power Pole Foundation Follow Span
 }
 
 // 0x100320be8: the two foundation sides that face the camera, by the model's rotation.
@@ -559,6 +560,7 @@ struct PoleCustom {
     // textures (0 = vanilla): wire 0xb22a000f, buoy 0xb22a0010, pad floor 0xb22a000b, pad walls 0xb22a000c; an id is taken
     // only when its FSH (group 0x1abe787d) exists, then it joins the pole texture registry
     std::uint32_t wireTexture = 0, buoyTexture = 0, floorTexture = 0, wallTexture = 0;
+    bool followSpan = false;   // 0xb22a0011: the pad turns with the span
     float Width(std::size_t i) const { return i < widthScales.size() ? widthScales[i] : widthScale; }
     float Sag(std::size_t i) const { return i < sagScales.size() ? sagScales[i] : sagScale; }
     float MaxSag(std::size_t i) const { return i < maxSags.size() ? maxSags[i] : maxSag; }
@@ -626,6 +628,7 @@ const PoleCustom* CustomOf(cISCResExemplar* exemplar) {
         if (RegisterPoleTexture(instance)) out = instance;
         else std::fprintf(stderr, "SC4SIM: power pole %s texture 0x%08x has no FSH in group 0x1abe787d: vanilla kept\n", use, instance);
     };
+    cSCPropertyHelp::GetPropertyValue(holder, 0xb22a0011, c.followSpan);
     texture(0xb22a000f, c.wireTexture, "wire");
     texture(0xb22a0010, c.buoyTexture, "buoy");
     texture(0xb22a000b, c.floorTexture, "floor");
@@ -670,6 +673,51 @@ void cSC4PowerPoleOccupant::GetAttachPoints(std::uint8_t direction, std::vector<
 }
 
 void cSC4PowerPoleOccupant::ForgetCustomizations() { g_poleCustoms.clear(); }
+
+// SC4SIM.dll's PoleFoundationYaw: when every connection runs along one bearing, the pad's turn off the nearest axis
+// ((-45, 45] degrees); a junction whose spans disagree, or an axis-aligned span, keeps the vanilla pad.
+bool cSC4PowerPoleOccupant::FollowSpanYaw(float& yaw) const {
+    constexpr float kPi = 3.14159265358979f, kEpsilon = 0.01f;
+    auto wrap = [&](float d) { while (d > kPi / 2.0f) d -= kPi; while (d <= -kPi / 2.0f) d += kPi; return d; };
+    bool have = false;
+    float bearing = 0.0f;
+    for (const tConnection& connection : connections_) {
+        if (!connection.pole) continue;
+        const float dx = connection.pole->position_[0] - position_[0], dz = connection.pole->position_[2] - position_[2];
+        if (dx == 0.0f && dz == 0.0f) continue;
+        float b = std::atan2(dz, dx);
+        if (b < 0.0f) b += kPi;
+        if (!have) { bearing = b; have = true; }
+        else if (std::fabs(wrap(b - bearing)) > kEpsilon) return false;
+    }
+    if (!have) return false;
+    float y = std::fmod(bearing, kPi / 2.0f);
+    if (y > kPi / 4.0f) y -= kPi / 2.0f;
+    if (std::fabs(y) <= kEpsilon) return false;
+    yaw = y;
+    return true;
+}
+
+// SC4SIM.dll's Power Pole Foundation Follow Span (0xb22a0011): the floor turns with its span (TransformFoundationFloor).
+void cSC4PowerPoleOccupant::TurnPadWithSpan() {
+    const PoleCustom* custom = CustomOf(GetDefaultExemplar());
+    float yaw = 0.0f;
+    if (!custom || !custom->followSpan || !FollowSpanYaw(yaw)) return;
+    const float cy = std::cos(yaw), sy = std::sin(yaw);
+    for (UndergroundVertex& v : floor_) {
+        const float dx = v.x - position_[0], dz = v.z - position_[2];
+        v.x = position_[0] + dx * cy - dz * sy;
+        v.z = position_[2] + dx * sy + dz * cy;
+    }
+}
+
+// The pad again after a connection changed, for a follow-span pole (SC4SIM.dll rebuilds it on the spot).
+void cSC4PowerPoleOccupant::RefreshFollowSpanPad() {
+    const PoleCustom* custom = CustomOf(GetDefaultExemplar());
+    if (!custom || !custom->followSpan) return;
+    CreateFloor();
+    CreateWalls();
+}
 
 // The pad's floor or wall texture: SC4SIM.dll's 0xb22a000b / 0xb22a000c when registered, else the vanilla one.
 std::uint32_t cSC4PowerPoleOccupant::FoundationTexture(bool floor) {
@@ -763,6 +811,7 @@ void cSC4PowerPoleOccupant::AddConnection(cSC4PowerPoleOccupant* pole, std::vect
     }
     boundsDirty_ = true;
     connections_.push_back(std::move(connection));
+    RefreshFollowSpanPad();
 }
 
 // 0x10031f406: the connection keeps a reference to every wire occupant of the segment.
@@ -787,12 +836,16 @@ void cSC4PowerPoleOccupant::UpdateConnection(cSC4PowerPoleOccupant* pole) {
         CellOfPosition(x, z);
         if (otherX == x && otherZ == z) return;
         connection.curvesA.clear();
+        // SC4SIM.dll rebuilds a water span's buoy strands too (the original never clears them here, so every update of a
+        // water span adds another copy)
+        if (PoleCustomizationOn()) connection.curvesB.clear();
         IPowerPoleOccupantHost* host = g_poleHost;
         const int direction = host ? host->Get0To3Direction(static_cast<int>(x), static_cast<int>(z), static_cast<int>(otherX), static_cast<int>(otherZ)) : 0;
         const bool overWater = host && (host->CellHasWater(cellX_, cellZ_) || host->CellHasWater(static_cast<int>(otherX), static_cast<int>(otherZ)));
         BuildCurves(pole, static_cast<std::uint8_t>(direction), overWater, connection);
         PostOccupantMessage(kMessageOccupantChanged, 0);
         boundsDirty_ = true;
+        RefreshFollowSpanPad();
         return;
     }
 }
@@ -822,6 +875,7 @@ void cSC4PowerPoleOccupant::RemoveConnection(cSC4PowerPoleOccupant* pole, bool q
         if (it->pole != pole) continue;
         RemoveConnection(*it, quiet);
         connections_.erase(it);
+        RefreshFollowSpanPad();
         return;
     }
 }
