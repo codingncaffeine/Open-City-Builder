@@ -204,7 +204,10 @@ public:
         cSC4ZoneManager* zones = PoleZones();
         if (!zones) return false;
         SC4CellRegion<int> region = SC4CellRegion<int>::Make(SC4Rect<int>{x, z, x, z}, true);
-        return zones->PlaceZone(region, 0, true, true, false, true, true, nullptr, nullptr, nullptr);
+        // SC4SIM.dll's DezoneFieldCells: "the game demolishes that field lot" (SC4SIM.ini). The tool only gets here for a
+        // field lot (one without a building), so the dezone takes the whole lot instead of leaving the cell of a larger lot.
+        const bool fieldLot = NativeLotAtCell(x, z, false) != nullptr;
+        return zones->PlaceZone(region, 0, true, true, false, true, !fieldLot, nullptr, nullptr, nullptr);
     }
     bool LotAtHasBuilding(int x, int z) override {
         cSC4Lot* lot = NativeLotAtCell(x, z, false);
