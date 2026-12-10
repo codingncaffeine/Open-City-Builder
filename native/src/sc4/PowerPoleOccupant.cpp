@@ -19,6 +19,8 @@
 
 namespace sc4 {
 
+namespace { bool PoleCustomizationOn(); }
+
 namespace {
 
 void WriteVertices(cIGZOStream& stream, const std::vector<UndergroundVertex>& vertices) {
@@ -394,7 +396,10 @@ bool cSC4PowerPoleOccupant::LoadModel() {
     if (!host || !exemplar) return false;
     cGZPersistResourceKey key{0x5ad0e817, 0xbadb57f1, 0};
     cSCPropertyHelp::GetPropertyValue(exemplar->AsISCPropertyHolder(), 0x27812821, key);
-    const int state = (style_ == 1 || style_ == 8) ? 1 : 0;
+    int state = (style_ == 1 || style_ == 8) ? 1 : 0;
+    // SC4SIM.dll: Power Pole Invert Model Quarter Turn (0xb22a000e) swaps the unturned and quarter-turned model choice
+    bool invert = false;
+    if (PoleCustomizationOn() && cSCPropertyHelp::GetPropertyValue(exemplar->AsISCPropertyHolder(), 0xb22a000e, invert) && invert) state ^= 1;
     key.instance = host->ModelInstanceID(static_cast<cISC4Occupant*>(this), modelZoom_, modelRotation_, state);
     s3d::cIS3DModelInstance* model = host->CreateModelInstance(key);
     if (!model) return false;
