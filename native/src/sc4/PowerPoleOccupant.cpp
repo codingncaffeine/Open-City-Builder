@@ -556,6 +556,9 @@ struct PoleCustom {
     bool buoy = false;         // any buoy property
     float buoySize = 1.0f;
     int buoyPoints = 3;
+    // textures (0 = vanilla): wire 0xb22a000f, buoy 0xb22a0010, pad floor 0xb22a000b, pad walls 0xb22a000c; an id is taken
+    // only when its FSH (group 0x1abe787d) exists, then it joins the pole texture registry
+    std::uint32_t wireTexture = 0, buoyTexture = 0, floorTexture = 0, wallTexture = 0;
     float Width(std::size_t i) const { return i < widthScales.size() ? widthScales[i] : widthScale; }
     float Sag(std::size_t i) const { return i < sagScales.size() ? sagScales[i] : sagScale; }
     float MaxSag(std::size_t i) const { return i < maxSags.size() ? maxSags[i] : maxSag; }
@@ -571,6 +574,17 @@ bool Floats(const cISCPropertyHolder* holder, std::uint32_t id, std::vector<floa
     return cSCPropertyHelp::GetPropertyValue(holder, id, out) && !out.empty();
 }
 bool Valid(float v) { return std::isfinite(v) && v >= 0.0f; }
+
+// SC4SIM.dll's RegisterPoleTexture: a custom id joins the pole texture registry when its FSH exists (else Draw would bind
+// nothing); bound at once and again at every zoom change with the vanilla four.
+bool RegisterPoleTexture(std::uint32_t instance) {
+    if (sTexResIdToInfoMap.count(instance)) return true;
+    IPowerPoleOccupantHost* host = g_poleHost;
+    const int texture = host ? host->TextureId(instance) : 0;
+    if (texture == 0) return false;
+    sTexResIdToInfoMap[instance] = texture;
+    return true;
+}
 
 const PoleCustom* CustomOf(cISCResExemplar* exemplar) {
     if (!exemplar || !PoleCustomizationOn()) return nullptr;
@@ -606,6 +620,16 @@ const PoleCustom* CustomOf(cISCResExemplar* exemplar) {
     if (cSCPropertyHelp::GetPropertyValue(holder, 0xb22a0012, v) && Valid(v)) { c.buoySize = v; c.buoy = true; }
     std::uint32_t points = 0;
     if (cSCPropertyHelp::GetPropertyValue(holder, 0xb22a0013, points)) { c.buoyPoints = static_cast<int>(std::clamp(points, 2u, 17u)); c.buoy = true; }
+    auto texture = [&](std::uint32_t id, std::uint32_t& out, const char* use) {
+        std::uint32_t instance = 0;
+        if (!cSCPropertyHelp::GetPropertyValue(holder, id, instance) || instance == 0) return;
+        if (RegisterPoleTexture(instance)) out = instance;
+        else std::fprintf(stderr, "SC4SIM: power pole %s texture 0x%08x has no FSH in group 0x1abe787d: vanilla kept\n", use, instance);
+    };
+    texture(0xb22a000f, c.wireTexture, "wire");
+    texture(0xb22a0010, c.buoyTexture, "buoy");
+    texture(0xb22a000b, c.floorTexture, "floor");
+    texture(0xb22a000c, c.wallTexture, "wall");
     return &g_poleCustoms.emplace(exemplar, std::move(c)).first->second;
 }
 
@@ -646,6 +670,13 @@ void cSC4PowerPoleOccupant::GetAttachPoints(std::uint8_t direction, std::vector<
 }
 
 void cSC4PowerPoleOccupant::ForgetCustomizations() { g_poleCustoms.clear(); }
+
+// The pad's floor or wall texture: SC4SIM.dll's 0xb22a000b / 0xb22a000c when registered, else the vanilla one.
+std::uint32_t cSC4PowerPoleOccupant::FoundationTexture(bool floor) {
+    const PoleCustom* custom = CustomOf(GetDefaultExemplar());
+    const std::uint32_t id = custom ? (floor ? custom->floorTexture : custom->wallTexture) : 0;
+    return id ? id : (floor ? kFoundationTopTexture : kFoundationWallTexture);
+}
 
 // The four wire curves (and the river buoys when either end stands in water) from this pole to `other`.
 void cSC4PowerPoleOccupant::BuildCurves(cSC4PowerPoleOccupant* other, std::uint8_t direction, bool overWater,
@@ -965,13 +996,13 @@ int cSC4PowerPoleOccupant::Draw(SC4DrawContext* context, bool highlight) {
         shadeFor(floor_);
         context->SetTexFiltering(1, 1, 0);
         context->SetTexWrapModes(2, 2, 0);
-        context->SetTexture(Texture(kFoundationTopTexture), 0);
+        context->SetTexture(Texture(FoundationTexture(true)), 0);
         context->DrawPrims(6, 10, static_cast<int>(floor_.size()), floor_.data());
         context->ResetShade();
     }
     context->SetTexFiltering(1, 1, 0);
     context->SetTexWrapModes(3, 3, 0);
-    context->SetTexture(Texture(kFoundationWallTexture), 0);
+    context->SetTexture(Texture(FoundationTexture(false)), 0);
     for (const std::vector<UndergroundVertex>& wall : walls_) {
         if (wall.size() < 3) continue;
         shadeFor(wall);
@@ -996,7 +1027,12 @@ void cSC4PowerPoleOccupant::DrawPowerlines(SC4DrawContext* context) {
         const PoleCustom* theirCustom = connection.pole ? CustomOf(connection.pole->GetDefaultExemplar()) : nullptr;
         const PoleCustom* look = Appearance(mineCustom, theirCustom);
         const PoleCustom* buoys = BuoySource(mineCustom, theirCustom);
-        context->SetTexture(Texture(kPowerLineTexture), 0);
+        // the wire and buoy textures: the drawing pole's, else the other end's
+        auto pick = [&](std::uint32_t PoleCustom::*field, std::uint32_t vanilla) {
+            if (mineCustom && mineCustom->*field) return mineCustom->*field;
+            return theirCustom && theirCustom->*field ? theirCustom->*field : vanilla;
+        };
+        context->SetTexture(Texture(pick(&PoleCustom::wireTexture, kPowerLineTexture)), 0);
         std::size_t wire = 0;
         for (const std::vector<cS3DVector3>& curve : connection.curvesA) {
             const float width = look ? baseWidth * look->Width(wire) : baseWidth;
@@ -1023,7 +1059,7 @@ void cSC4PowerPoleOccupant::DrawPowerlines(SC4DrawContext* context) {
             }
         }
         if (connection.curvesB.empty()) continue;
-        context->SetTexture(Texture(kPowerLineBuoyTexture), 0);
+        context->SetTexture(Texture(pick(&PoleCustom::buoyTexture, kPowerLineBuoyTexture)), 0);
         const float width = buoys ? baseWidth * buoys->buoySize : baseWidth;
         for (const std::vector<cS3DVector3>& curve : connection.curvesB) {
             for (std::size_t i = 0; i + 1 < curve.size(); ++i) {
