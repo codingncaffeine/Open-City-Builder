@@ -1,3 +1,6 @@
+#include "sc4/DllMods.h"
+#include <limits>
+#include <algorithm>
 #include "sc4/PowerPoleOccupant.h"
 #include "platform/Unwired.h"
 
@@ -202,6 +205,7 @@ void cSC4PowerPoleOccupant::DrawStatics(std::vector<float>& widths, int textures
 bool cSC4PowerPoleOccupant::StaticShutdown() {
     if (sbInited) {
         sbInited = false;
+        ForgetCustomizations();   // SC4SIM.dll customizations keyed by exemplar
         sTexResIdToInfoMap.clear();
     }
     return true;
@@ -526,9 +530,150 @@ IPowerPoleOccupant* cSC4PowerPoleOccupant::GetConnectionOccupant(int index) {
     return connections_[static_cast<std::size_t>(index)].pole;
 }
 
+// ---- SC4SIM.dll's power pole customization (the sc4-render-services "custom-powerlines" sample in SC4SIM 1.4.0): a pole
+// prop exemplar may give each direction its own wire attach points (0xb22a0000 + direction: model-local X,Y,Z triples, any
+// count up to MaxPointsPerDirection) and the span's look: width (0xb22a0004, per wire 0xb22a0007), sag (0xb22a0005 /
+// 0xb22a0008) and its cap (0xb22a0006 / 0xb22a0009), the water buoys' size (0xb22a0012) and points per strand (0xb22a0013).
+// Read once per exemplar.
+namespace {
+struct PoleCustom {
+    std::vector<cS3DVector3> attach[4];
+    bool appearance = false;   // any width / sag property
+    bool sag = false;          // any sag property
+    float widthScale = 1.0f, sagScale = 1.0f, maxSag = std::numeric_limits<float>::infinity();
+    std::vector<float> widthScales, sagScales, maxSags;
+    bool buoy = false;         // any buoy property
+    float buoySize = 1.0f;
+    int buoyPoints = 3;
+    float Width(std::size_t i) const { return i < widthScales.size() ? widthScales[i] : widthScale; }
+    float Sag(std::size_t i) const { return i < sagScales.size() ? sagScales[i] : sagScale; }
+    float MaxSag(std::size_t i) const { return i < maxSags.size() ? maxSags[i] : maxSag; }
+};
+std::map<const void*, PoleCustom> g_poleCustoms;
+
+bool PoleCustomizationOn() {
+    const native::DllMods& mods = native::DllModsOn();
+    return mods.sim && mods.simSettings.powerPoles;
+}
+bool Floats(const cISCPropertyHolder* holder, std::uint32_t id, std::vector<float>& out) {
+    out.clear();
+    return cSCPropertyHelp::GetPropertyValue(holder, id, out) && !out.empty();
+}
+bool Valid(float v) { return std::isfinite(v) && v >= 0.0f; }
+
+const PoleCustom* CustomOf(cISCResExemplar* exemplar) {
+    if (!exemplar || !PoleCustomizationOn()) return nullptr;
+    auto found = g_poleCustoms.find(exemplar);
+    if (found != g_poleCustoms.end()) return &found->second;
+    PoleCustom c;
+    const cISCPropertyHolder* holder = exemplar->AsISCPropertyHolder();
+    const std::size_t maxPoints = static_cast<std::size_t>(native::DllModsOn().simSettings.maxPointsPerDirection);
+    std::vector<float> values;
+    for (int d = 0; d < 4; ++d)
+        if (Floats(holder, 0xb22a0000u + static_cast<std::uint32_t>(d), values) && values.size() % 3 == 0) {
+            bool ok = true;
+            for (float v : values) ok = ok && std::isfinite(v);
+            for (std::size_t i = 0; ok && i + 2 < values.size() && c.attach[d].size() < maxPoints; i += 3)
+                c.attach[d].push_back(cS3DVector3{values[i], values[i + 1], values[i + 2]});
+        }
+    float v = 0.0f;
+    if (cSCPropertyHelp::GetPropertyValue(holder, 0xb22a0004, v) && Valid(v)) { c.widthScale = v; c.appearance = true; }
+    if (cSCPropertyHelp::GetPropertyValue(holder, 0xb22a0005, v) && Valid(v)) { c.sagScale = v; c.appearance = c.sag = true; }
+    if (cSCPropertyHelp::GetPropertyValue(holder, 0xb22a0006, v) && Valid(v)) { c.maxSag = v; c.appearance = c.sag = true; }
+    auto list = [&](std::uint32_t id, std::vector<float>& out, bool sag) {
+        if (!Floats(holder, id, values)) return;
+        for (std::size_t i = 0; i < values.size() && i < maxPoints; ++i) out.push_back(Valid(values[i]) ? values[i] : (sag ? c.sagScale : c.widthScale));
+        c.appearance = true;
+        c.sag = c.sag || sag;
+    };
+    list(0xb22a0007, c.widthScales, false);
+    list(0xb22a0008, c.sagScales, true);
+    if (Floats(holder, 0xb22a0009, values)) {
+        for (std::size_t i = 0; i < values.size() && i < maxPoints; ++i) c.maxSags.push_back(Valid(values[i]) ? values[i] : c.maxSag);
+        c.appearance = c.sag = true;
+    }
+    if (cSCPropertyHelp::GetPropertyValue(holder, 0xb22a0012, v) && Valid(v)) { c.buoySize = v; c.buoy = true; }
+    std::uint32_t points = 0;
+    if (cSCPropertyHelp::GetPropertyValue(holder, 0xb22a0013, points)) { c.buoyPoints = static_cast<int>(std::clamp(points, 2u, 17u)); c.buoy = true; }
+    return &g_poleCustoms.emplace(exemplar, std::move(c)).first->second;
+}
+
+// AdjustControlPointSag: the control point's drop below the straight line between the ends, scaled and capped.
+void AdjustSag(cS3DVector3& control, const cS3DVector3& a, const cS3DVector3& b, float scale, float cap) {
+    const float dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+    const float lengthSquared = dx * dx + dy * dy + dz * dz;
+    if (lengthSquared <= std::numeric_limits<float>::epsilon()) return;
+    const float along = ((control.x - a.x) * dx + (control.y - a.y) * dy + (control.z - a.z) * dz) / lengthSquared;
+    const float line = a.y + dy * along;
+    const float sag = std::max(0.0f, line - control.y);
+    control.y = line - std::min(sag * scale, cap);
+}
+}  // namespace
+
+// The span's look: the drawing pole's customization when it has any, else the other end's (FindAppearanceOverride).
+static const PoleCustom* Appearance(const PoleCustom* owner, const PoleCustom* other) {
+    if (owner && owner->appearance) return owner;
+    return other && other->appearance ? other : nullptr;
+}
+static const PoleCustom* BuoySource(const PoleCustom* owner, const PoleCustom* other) {
+    if (owner && owner->buoy) return owner;
+    return other && other->buoy ? other : nullptr;
+}
+
+// The attach points of one direction in world space: the exemplar's own when it has them, else the vanilla four.
+void cSC4PowerPoleOccupant::GetAttachPoints(std::uint8_t direction, std::vector<cS3DVector3>& out) {
+    out.clear();
+    const PoleCustom* custom = CustomOf(GetDefaultExemplar());
+    if (custom && !custom->attach[direction & 3].empty()) {
+        for (const cS3DVector3& p : custom->attach[direction & 3])
+            out.push_back(cS3DVector3{p.x + position_[0], p.y + position_[1], p.z + position_[2]});
+        return;
+    }
+    cS3DVector3 points[4];
+    GetLineConnectionPoints(direction, points);
+    out.assign(points, points + 4);
+}
+
+void cSC4PowerPoleOccupant::ForgetCustomizations() { g_poleCustoms.clear(); }
+
 // The four wire curves (and the river buoys when either end stands in water) from this pole to `other`.
 void cSC4PowerPoleOccupant::BuildCurves(cSC4PowerPoleOccupant* other, std::uint8_t direction, bool overWater,
                                         tConnection& connection) {
+    const PoleCustom* mineCustom = CustomOf(GetDefaultExemplar());
+    const PoleCustom* theirCustom = other ? CustomOf(other->GetDefaultExemplar()) : nullptr;
+    const PoleCustom* look = Appearance(mineCustom, theirCustom);
+    const bool custom = (mineCustom && !mineCustom->attach[direction & 3].empty()) ||
+                        (theirCustom && !theirCustom->attach[direction & 3].empty()) || (look && look->sag);
+    if (custom) {
+        // SC4SIM.dll's ApplyConnectionCustomization: as many strands as the poles share, wire i to wire i, the sag of each
+        // scaled and capped; over water the buoy strands get the source pole's point count (t = k / count, k = 1..count).
+        std::vector<cS3DVector3> mine, theirs;
+        GetAttachPoints(direction, mine);
+        other->GetAttachPoints(direction, theirs);
+        const std::size_t count = std::min(mine.size(), theirs.size());
+        const PoleCustom* buoys = overWater ? BuoySource(mineCustom, theirCustom) : nullptr;
+        const int buoyPoints = buoys ? buoys->buoyPoints : 3;
+        for (std::size_t i = 0; i < count; ++i) {
+            cS3DVector3 control0, control1;
+            int segments = 0;
+            GetPowerLineControlPoints(sTunables, mine[i], theirs[i], control0, control1, segments);
+            if (look) {
+                AdjustSag(control0, mine[i], theirs[i], look->Sag(i), look->MaxSag(i));
+                AdjustSag(control1, mine[i], theirs[i], look->Sag(i), look->MaxSag(i));
+            }
+            segments = std::clamp(segments, 2, 64);
+            std::vector<cS3DVector3> curve(static_cast<std::size_t>(segments));
+            curve[0] = mine[i];
+            Bezier3D4ControlsArray(mine[i], control0, control1, theirs[i], &curve[1], segments - 1);
+            connection.curvesA.push_back(std::move(curve));
+            if (overWater) {
+                std::vector<cS3DVector3> points(static_cast<std::size_t>(buoyPoints));
+                Bezier3D4ControlsArray(mine[i], control0, control1, theirs[i], points.data(), buoyPoints);
+                connection.curvesB.push_back(std::move(points));
+            }
+        }
+        return;
+    }
     cS3DVector3 mine[4], theirs[4];
     GetLineConnectionPoints(direction, mine);
     other->GetLineConnectionPoints(direction, theirs);
@@ -831,12 +976,21 @@ int cSC4PowerPoleOccupant::Draw(SC4DrawContext* context, bool highlight) {
 void cSC4PowerPoleOccupant::DrawPowerlines(SC4DrawContext* context) {
     const std::size_t zoom = static_cast<std::size_t>(modelZoom_ < 0 ? 0 : modelZoom_);
     if (zoom >= sPowerLineWidthFactors.size()) return;
-    const float width = sPowerLineWidthFactors[zoom];
-    if (!(0.0f < width)) return;
+    const float baseWidth = sPowerLineWidthFactors[zoom];
+    if (!(0.0f < baseWidth)) return;
+    const PoleCustom* mineCustom = CustomOf(GetDefaultExemplar());
     for (const tConnection& connection : connections_) {
         if (!connection.drawsWire) continue;
+        // SC4SIM.dll: the span's width scale per wire and the buoys' size, from the drawing pole or the other end
+        const PoleCustom* theirCustom = connection.pole ? CustomOf(connection.pole->GetDefaultExemplar()) : nullptr;
+        const PoleCustom* look = Appearance(mineCustom, theirCustom);
+        const PoleCustom* buoys = BuoySource(mineCustom, theirCustom);
         context->SetTexture(Texture(kPowerLineTexture), 0);
+        std::size_t wire = 0;
         for (const std::vector<cS3DVector3>& curve : connection.curvesA) {
+            const float width = look ? baseWidth * look->Width(wire) : baseWidth;
+            ++wire;
+            if (!(width > 0.0f)) continue;
             for (std::size_t i = 0; i + 1 < curve.size(); ++i) {
                 const cS3DVector3& a = curve[i];
                 const cS3DVector3& b = curve[i + 1];
@@ -859,6 +1013,7 @@ void cSC4PowerPoleOccupant::DrawPowerlines(SC4DrawContext* context) {
         }
         if (connection.curvesB.empty()) continue;
         context->SetTexture(Texture(kPowerLineBuoyTexture), 0);
+        const float width = buoys ? baseWidth * buoys->buoySize : baseWidth;
         for (const std::vector<cS3DVector3>& curve : connection.curvesB) {
             for (std::size_t i = 0; i + 1 < curve.size(); ++i) {
                 const cS3DVector3& p = curve[i];

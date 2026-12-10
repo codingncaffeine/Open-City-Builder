@@ -1,6 +1,9 @@
 // cSC4PowerPoleOccupant: the connections between poles (which end draws the wire, its four curves and the buoys over
 // water, the wire occupants it keeps), hiding / removing a connection, the wire cells, the highlight state and the
 // foundation geometry SetPosition builds. The engine is a fake IPowerPoleOccupantHost.
+#include "sc4/SCPropertyHelp.h"
+#include "sc4/Exemplar.h"
+#include "sc4/DllMods.h"
 #include "rz/PortMemoryStreams.h"
 #include <cmath>
 #include <cstdio>
@@ -81,6 +84,45 @@ int main() {
         CHECK(Near(maxXyz[1], 20.0f + 60.0f));   // 60 m above the pole
         CHECK(Near(minXyz[0], 48.0f) && Near(maxXyz[0], 64.0f));
         pole->Release();
+    }
+
+    // ---- SC4SIM.dll's customization: six attach points in direction 2 (z), sag 0 = straight wires; without the DLL the same
+    // exemplars give the vanilla four sagging wires ---------------------------------------------------------------------
+    {
+        static native::DllMods mods;
+        mods.sim = true;
+        auto* exemplar = new cSCResExemplar();
+        exemplar->AddRef();
+        cISCPropertyHolder* holder = exemplar->AsISCPropertyHolder();
+        std::vector<float> points;
+        for (int i = 0; i < 6; ++i) { points.push_back(-5.0f + 2.0f * i); points.push_back(12.0f); points.push_back(0.0f); }
+        cSCPropertyHelp::SetPropertyValue(holder, 0xb22a0002, points);   // direction 2: the z axis (Get0To3Direction)
+        cSCPropertyHelp::SetPropertyValue(holder, 0xb22a0005, 0.0f);   // sag scale 0
+        for (int pass = 0; pass < 2; ++pass) {
+            native::g_dllModsHook = pass == 0 ? +[] { return static_cast<const native::DllMods*>(&mods); } : nullptr;
+            cSC4PowerPoleOccupant* p = MakePole(9, 2, 20.0f);
+            cSC4PowerPoleOccupant* q = MakePole(9, 6, 20.0f);
+            p->SetExemplar(static_cast<cISCResExemplar*>(exemplar));
+            q->SetExemplar(static_cast<cISCResExemplar*>(exemplar));
+            p->AddConnection(q, nullptr);
+            const auto& c = p->Connections()[0];
+            if (pass == 0) {
+                CHECK(c.curvesA.size() == 6);
+                bool straight = !c.curvesA.empty();
+                for (const auto& curve : c.curvesA)
+                    for (const cS3DVector3& v : curve) straight = straight && Near(v.y, 32.0f);   // 20 + 12, no sag
+                CHECK(straight);
+                if (c.curvesA.size() == 6) CHECK(Near(c.curvesA[5].front().x, 9 * 16.0f + 8.0f + 5.0f));
+            } else {
+                CHECK(c.curvesA.size() == 4);   // retail: the vanilla table
+            }
+            p->RemoveConnection(q, true);
+            p->Release();
+            q->Release();
+            cSC4PowerPoleOccupant::ForgetCustomizations();
+        }
+        native::g_dllModsHook = nullptr;
+        exemplar->Release();
     }
 
     // ---- AddConnection: the lower cell draws the wire (four curves from its connection points) -----------------------

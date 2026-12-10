@@ -166,6 +166,10 @@ public:
 private:
     static void UpdateLineOccupants(tConnection& connection, std::vector<tLineInfo>* lines);   // 0x10031f406
     void GetLineConnectionPoints(std::uint8_t direction, cS3DVector3 (&out)[4]);   // 0x10031faaa
+    void GetAttachPoints(std::uint8_t direction, std::vector<cS3DVector3>& out);   // SC4SIM.dll: custom or vanilla points
+public:
+    static void ForgetCustomizations();   // SC4SIM.dll: the cached exemplar customizations (city shutdown)
+private:
     void InitConnectionPoints();                                // 0x100321c76
     bool LoadModel();                                           // 0x10032069e
     void SetModelPosition();                                    // 0x100321ce6
