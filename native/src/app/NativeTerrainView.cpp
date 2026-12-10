@@ -526,6 +526,7 @@ bool AttachTerrainView(sc4::cSC43DRender& render, sc4::cSTETerrain& terrain, gd:
         if (std::getenv("SC4_DEBUG")) {
             const auto& verts = terrain.Vertices();
             for (std::size_t idx : {std::size_t(129 * 64 + 64), std::size_t(129 * 30 + 40), std::size_t(129 * 100 + 90)}) {
+                if (idx >= verts.size()) continue;   // a small city's grid (65 x 65) has fewer vertices
                 const auto& v = verts[idx];
                 std::fprintf(stderr, "terrain vertex %zu alt %.1f surface:", idx, v.altitude);
                 for (int k = 0; k < 0x12; ++k) std::fprintf(stderr, " %02x", v.surface[k]);
