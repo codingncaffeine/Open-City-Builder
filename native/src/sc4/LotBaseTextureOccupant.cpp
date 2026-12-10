@@ -2,6 +2,8 @@
 #include "sc4/CellKey.h"
 #include "sc4/LotBaseTextureOccupant.h"
 
+#include "sc4/DllMods.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -191,6 +193,17 @@ bool cSC4LotBaseTextureOccupant::IsCellCovered(int x, int z, bool* covered) cons
     for (const LotBaseTextureSpecification& spec : specs_) {
         if (static_cast<std::uint32_t>(x) == spec.cellX) {
             if (static_cast<std::uint32_t>(z) == spec.cellZ) found = true;
+            if (static_cast<std::uint32_t>(z) == spec.cellZ && covered && native::DllModsOn().transparentTextureFix) {
+                // memo.transparent-texture-fix.dll (Windows 005df34e): a texture of instance 0 marks the cell covered (the
+                // light rail to subway hole stays a hole); an opaque one ends the scan NOT covered, so the terrain is drawn
+                // under a lot's overlay textures that have no base texture (the underground-view "water bug").
+                if (spec.textureId == 0) {
+                    *covered = true;
+                    return true;
+                }
+                if (spec.alpha == 0xff) return true;
+                continue;
+            }
             // only an opaque spec finishes the scan early; other specs on the same cell keep the search going
             if (static_cast<std::uint32_t>(z) == spec.cellZ && covered && spec.alpha == 0xff) {
                 *covered = true;

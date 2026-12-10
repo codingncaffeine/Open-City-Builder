@@ -201,6 +201,14 @@ public:
 
 }  // namespace
 
+std::filesystem::path FindPluginFile(const std::string& lowerName) {
+    for (const std::string& folder : PluginFolders()) {
+        const std::filesystem::path file = FindFile(folder, lowerName);
+        if (!file.empty()) return file;
+    }
+    return {};
+}
+
 const NamSettings* Nam() {
     static bool searched = false;
     static NamSettings settings;

@@ -5,6 +5,9 @@
 // "false"). Reference for what each behavior does: the LGPL nam-dll sources (version 1.4.2); the code is our own.
 #pragma once
 
+#include <filesystem>
+#include <string>
+
 #include "sc4/NamSettings.h"
 
 namespace native {
@@ -12,6 +15,10 @@ namespace native {
 // The behaviors in force: null when no NAM.dll is in a Plugins folder (the retail game). Found once, on first use, after
 // the app knows its folders.
 const NamSettings* Nam();
+
+// The first file with this lower-case name (any letter case on disk) at the top level of a Plugins folder: the player's
+// own folder first, then the installers' default folder, then the game's; empty when none. Windows DLLs are found this way.
+std::filesystem::path FindPluginFile(const std::string& lowerName);
 
 // The version the native behaviors follow, given to NAM's scripts as the Lua global nam_dll_version.
 inline constexpr const char* kNamDllVersion = "1.4.2";

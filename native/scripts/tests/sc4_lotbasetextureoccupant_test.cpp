@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "rz/PortMemoryStreams.h"
+#include "sc4/DllMods.h"
 #include "sc4/Lot.h"
 #include "sc4/LotBaseTextureOccupant.h"
 #include "sc4/PlaceableObject.h"
@@ -469,6 +470,31 @@ int main() {
         CHECK(!cellCovered);
         CHECK(!occupant->IsCellCovered(-1, 1, nullptr));   // the comparison is unsigned
         CHECK(!occupant->IsCellCovered(1, -1, nullptr));
+        occupant->Release();
+    }
+
+    // ------------------------------------------------------------------ cell coverage with the Transparent Texture Fix DLL
+    {
+        static native::DllMods mods;
+        mods.transparentTextureFix = true;
+        native::g_dllModsHook = [] { return static_cast<const native::DllMods*>(&mods); };
+        auto* occupant = new cSC4LotBaseTextureOccupant();
+        occupant->AddRef();
+        // (1,1): translucent then opaque = an overlay with no base: NOT covered, so the terrain is drawn under it;
+        // (2,3): instance 0 = a hole: covered; (5,5): translucent only: not covered
+        LotBaseTextureSpecification specs[4] = {MakeSpec(1, 1, 1, 0x80), MakeSpec(2, 1, 1, 0xff), MakeSpec(0, 2, 3, 0x80),
+                                                MakeSpec(4, 5, 5, 0x80)};
+        occupant->SetTextureSpecification(specs, 4, nullptr);
+        bool cellCovered = true;
+        CHECK(occupant->IsCellCovered(1, 1, &cellCovered));
+        CHECK(!cellCovered);
+        CHECK(occupant->IsCellCovered(2, 3, &cellCovered));
+        CHECK(cellCovered);
+        CHECK(occupant->IsCellCovered(5, 5, &cellCovered));
+        CHECK(!cellCovered);
+        native::g_dllModsHook = nullptr;   // retail: the opaque texture covers (1,1)
+        CHECK(occupant->IsCellCovered(1, 1, &cellCovered));
+        CHECK(cellCovered);
         occupant->Release();
     }
 
