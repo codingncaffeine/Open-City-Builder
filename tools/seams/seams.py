@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# tools/seams/seams.py [native/src]: the port's silent seams, where ported code asks the host and a host that never
+# tools/seams/seams.py [--check] [native/src]: the port's silent seams, where ported code asks the host and a host that never
 # answers leaves a default the GOG build does not have (s159: ICityHost::GetUILanguage answered 0, so no city name
 # record was ever read). Four kinds, one TSV row each (kind, place, seam, default, detail):
 #   default   a virtual with a body in a port interface (I...) that a production class implements without overriding
@@ -13,9 +13,18 @@
 #   unwired   an SC4_UNWIRED(...) site: a call the port already names as not wired
 # Production = every source under native/src but src/tools (dev probes) and src/experimental_host; tests
 # (native/scripts/tests) are outside src. A row is a candidate: the phase answers it against the GOG build's function (wired, or default = original).
+# A row the GOG decompile proved needs no wiring is listed in tools/seams/answers.tsv (kind, seam, verdict, the Windows
+# evidence) and drops out. --check: exit 1 while any silent row (every kind but unwired) is left unanswered.
 import glob, os, re, sys
 
-root = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "../../native/src"))
+args = [a for a in sys.argv[1:] if a != "--check"]
+check = "--check" in sys.argv[1:]
+here = os.path.dirname(os.path.abspath(__file__))
+root = os.path.abspath(args[0] if args else os.path.join(here, "../../native/src"))
+answered = set()
+for line in open(os.path.join(here, "answers.tsv")):
+    if line.strip() and not line.startswith("#"):
+        kind, seam = line.split("\t")[:2]; answered.add((kind, seam))
 # the game's sources: not the dev probes (src/tools) nor the early test host (src/experimental_host)
 files = [f for f in glob.glob(root + "/**/*", recursive=True) if f.endswith((".cpp", ".h", ".hpp", ".mm", ".inl"))
          and not re.search(r'/(tools|experimental_host)/', os.path.relpath(f, root).join("//"))
@@ -144,7 +153,8 @@ for f, s2 in text.items():
 
 seen = set()
 for r in sorted(rows):
-    if r in seen: continue
+    if r in seen or (r[0], r[2]) in answered: continue
     seen.add(r); print("\t".join(r))
 from collections import Counter
-print("# " + ", ".join(f"{k} {v}" for k, v in sorted(Counter(r[0] for r in seen).items())), file=sys.stderr)
+print("# " + ", ".join(f"{k} {v}" for k, v in sorted(Counter(r[0] for r in seen).items())) + f" ({len(answered)} answered)", file=sys.stderr)
+if check and any(r[0] != "unwired" for r in seen): sys.exit(1)

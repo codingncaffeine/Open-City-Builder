@@ -255,13 +255,37 @@ struct CityHost final : sc4::ICityHost {
     }
     // SetEstablished: the simulator's SetCityEstablished (vslot 0x108) switches the agents of an established city on.
     void OnEstablishedChanged(bool established) override {
+        if (sc4::cSC4Simulator* simulator = HostSimulator()) simulator->SetCityEstablished(established);
+    }
+    // cSC4City::Init (Windows 0x0045bd20), once the simulator (+0x158) and the history warehouse are up: +0x48 takes the
+    // simulator's vslot 0x1c (its date, +0xe8) -> cIGZDate vslot 0x68 DayNumber.
+    std::uint32_t GetSimulatorDate() override {
+        sc4::cSC4Simulator* simulator = HostSimulator();
+        return simulator ? simulator->GetSimDateNumber() : 0;
+    }
+    // cSC4City::Init: a city that was not read from a file clears the cheat code history (cheat manager vslot 0x28,
+    // 0x00921310: erases the history vector at +0x40).
+    void OnCityNotLoaded() override {
+        if (cGZCheatCodeManager* cheats = native::GameCheatCodeManager()) cheats->ClearCheatCodeHistory();
+    }
+    // cSC4City::Init: SL::spSC4 vslot 0x9c GetNewCitySpecification(), +0x204 = the obliterated city's segment: a city made in
+    // place of an obliterated one starts established.
+    bool ShouldEstablishNewCity() override {
+        cSC4App* app = BootApplication();
+        return app && app->ObliterationSegment() != nullptr;
+    }
+
+private:
+    static sc4::cSC4Simulator* HostSimulator() {
         sc4::cSC4City* city = HostCity();
         cIGZUnknown* object = city ? city->GetComponent(sc4::CityComponent::Simulator) : nullptr;
         void* raw = nullptr;
-        if (!object || !object->QueryInterface(0xe4fda3d4, &raw) || !raw) return;
+        if (!object || !object->QueryInterface(0xe4fda3d4, &raw) || !raw) return nullptr;
         auto* serializable = static_cast<cIGZSerializable*>(raw);
-        if (serializable->GetGZCLSID() == sc4::kGZCLSID_cSC4Simulator) static_cast<sc4::cSC4Simulator*>(serializable)->SetCityEstablished(established);
-        serializable->Release();
+        sc4::cSC4Simulator* simulator = serializable->GetGZCLSID() == sc4::kGZCLSID_cSC4Simulator
+                                            ? static_cast<sc4::cSC4Simulator*>(serializable) : nullptr;
+        serializable->Release();   // the city keeps its own reference
+        return simulator;
     }
 };
 

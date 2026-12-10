@@ -96,14 +96,14 @@ public:
     // default asks for cIGZInitShutdown, which only test doubles answer.
     virtual void InitComponent(CityComponent component, cIGZUnknown* object);
     virtual void ShutdownComponent(CityComponent component, cIGZUnknown* object);
-    virtual void OnCityNotLoaded() {}                                            // cheat manager reset (slot 0x50)
-    virtual bool ShouldEstablishNewCity() { return false; }                      // application flag at +0x208
+    virtual void OnCityNotLoaded() {}                                            // cheat manager ClearCheatCodeHistory
+    virtual bool ShouldEstablishNewCity() { return false; }                      // new-city spec has an obliterated segment
     // Windows cSC4City::Init (0x0045bd20) adds the city to message server 2 for its seven command ids and registers their
     // names with the command server; Shutdown (0x0045b960..) removes and unregisters them. A command message reaches
     // cSC4City::DoCommand.
     virtual void RegisterCityCommands(class cSC4City* /*city*/) {}
     virtual void UnregisterCityCommands(class cSC4City* /*city*/) {}
-    virtual std::uint32_t GetSimulatorDate() { return 0; }                       // simulator -> clock -> date
+    virtual std::uint32_t GetSimulatorDate() { return 0; }                       // simulator date DayNumber
     virtual void OnEstablishedChanged(bool /*established*/) {}                   // simulator slot 0x108
     virtual void LoadDefaultCityName(cIGZString& /*name*/) {}                    // SC4LoadString(0x6a231eaa, 0xaa738c4e)
     // SaveObliterated: the terrain (slot SaveObliterated) and then the flora simulator (slot 24) write themselves into the

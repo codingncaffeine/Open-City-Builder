@@ -1,0 +1,3 @@
+# Seams the GOG build's own code shows need no wiring (tools/seams/seams.py drops them): kind, seam, verdict, evidence.
+# verdict: original = the default is what the Windows function does; port-only = the port's own call, no Windows counterpart.
+default	ICityHost::OnCityCreated	port-only	cSC4City constructor notification of the port; Windows cSC4City::Init 0x0045bd20 and the constructor call no host
