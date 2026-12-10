@@ -40,6 +40,7 @@ src/gz/Cursor.cpp
 src/rz/cRZTimer.cpp
 src/sc4/AppShutdown.cpp
 src/sc4/SC4UI.cpp
+src/sc4/Submenus.cpp
 src/sc4audio/AudioEventHandler.cpp
 src/gz/cGZMessageQueue2.cpp
 src/rz/cRZCallbackTimer.cpp

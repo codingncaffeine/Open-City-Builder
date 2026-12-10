@@ -14,6 +14,10 @@
 #include "app/NativeCitySystems.h"
 #include "app/NativeRuntimeWire.h"
 #include "app/NativeCity.h"
+#include "app/NativeBuildingDevelopment.h"
+#include "app/NativeTutorial.h"
+#include "sc4/Exemplar.h"
+#include "sc4/Submenus.h"
 #include "app/NativeLotConstruction.h"
 #include "app/NativeProps.h"
 #include "app/NativeCityView.h"
@@ -476,6 +480,23 @@ bool LoadCityFile(cSC4App& app, const std::string& path, cRZAutoRefCount<cISC4Re
     const bool loaded = app.LoadCity(cRZString(path.c_str()), holder);
     // the weather simulator's catch-up ran on the city's "init done" message (0x26d31ec1) during the load: report it
     if (loaded) WeatherPostCityInit();
+    // memo.submenus.dll's PostCityInit: the submenu buttons, items and buildings of the Plugins
+    if (loaded && sc4::submenus::On()) {
+        sc4::submenus::BeginCityInit(NativeTutorialRunning());
+        std::vector<std::uint32_t> types;
+        NativeAllBuildingTypes(types);
+        cIGZPersistResourceManager* manager = SL::RM();
+        for (std::uint32_t type : types) {
+            cGZPersistResourceKey key{};
+            sc4::cISCResExemplar* exemplar = nullptr;
+            if (!manager || !NativeBuildingKeyFromType(type, key) ||
+                !manager->GetResource(key, sc4::kGZIID_cISCResExemplar, reinterpret_cast<void**>(&exemplar), 0, nullptr) || !exemplar)
+                continue;
+            sc4::submenus::NoteBuilding(exemplar->AsISCPropertyHolder());
+            exemplar->Release();
+        }
+        sc4::submenus::FinishCityInit();
+    }
     // SC4_ROUNDTRIP=1 (dev switch, sandboxed tests only): the first city opened is saved over its own file at once and the
     // saved file is opened again, so one headless run shows whether every class reads back what it wrote.
     static bool roundTripDone = false;

@@ -23,6 +23,7 @@
 #include "sc4/ServiceLocator.h"
 #include "sc4/SLBuffer.h"
 #include "sc4/StringDetokenizer.h"
+#include "sc4/Submenus.h"
 #include "sc4/WinCatalogView.h"
 #include "sc4/WinProcs.h"
 
@@ -231,6 +232,12 @@ void CreateCatalogItemList(std::multimap<int, sc4::cISC4CatalogItem*>& items, sc
     detokenizer->AddRef();
 
     cIGZPersistResourceManager* manager = SL::RM();   // SL::spRM
+    // memo.submenus.dll: each list starts with no item ids seen; an item's menu is its Item Submenu Parent ID (0x8a2602ca, the
+    // DLL rewrites the property id at Windows 0078f00f), and submenu buttons, submenu network items and unreachable flora follow
+    // the DLL's rules (Windows 0078efac / 0078eff1 / 0078f028).
+    namespace sm = sc4::submenus;
+    const bool submenus = sm::On();
+    if (submenus) sm::ClearItemIds();
     if (manager) {
         // The exemplars (0x6534284a) of the catalog's group (cGZPersistResourceKeyFilterByTypeAndGroup on the stack).
         cGZPersistResourceKeyFilterByTypeAndGroup filter(0x6534284a, itemType);
@@ -241,6 +248,7 @@ void CreateCatalogItemList(std::multimap<int, sc4::cISC4CatalogItem*>& items, sc
             for (std::uint32_t i = 0; i < count; ++i) {
                 const cGZPersistResourceKey* key = keys->GetKey(i);
                 if (!key) continue;
+                const bool discard = submenus && sm::DiscardItem(key->instance);
                 sc4::cISCResExemplar* exemplar = nullptr;
                 if (!manager->GetResource(*key, sc4::kGZIID_cISCResExemplar,
                                           reinterpret_cast<void**>(&exemplar), 0, nullptr))
@@ -248,8 +256,27 @@ void CreateCatalogItemList(std::multimap<int, sc4::cISC4CatalogItem*>& items, sc
                 if (!exemplar) continue;
                 sc4::cISCPropertyHolder* holder = exemplar->AsISCPropertyHolder();
                 std::uint32_t type = 0;
-                sc4::cSCPropertyHelp::GetPropertyValue(holder, 0x8a2602ba, type);
-                if (type == typeFilter && (propertyFilter == 0 || holder->HasProperty(propertyFilter))) {
+                sc4::cSCPropertyHelp::GetPropertyValue(holder, submenus ? sm::kItemSubmenuParentProp : 0x8a2602bau, type);
+                const auto regular = [&] { return propertyFilter == 0 || holder->HasProperty(propertyFilter); };
+                bool add = type == typeFilter && regular();
+                if (submenus) {
+                    if (discard) {
+                        add = false;
+                    } else if (id == sm::kToolPlopFlora && !sm::Nested() && sm::NonReachableFlora(holder)) {
+                        add = true;
+                    } else if (type != typeFilter) {
+                        add = false;
+                    } else if (id == sm::kSubmenuItemType || (sm::Nested() && id == sm::kToolPlopNetwork)) {
+                        std::uint32_t buttonClass = 0;
+                        if (!holder->HasProperty(sm::kItemButtonClassProp)) {
+                            add = false;
+                        } else {
+                            sc4::cSCPropertyHelp::GetPropertyValue(holder, sm::kItemButtonClassProp, buttonClass);
+                            add = buttonClass == propertyFilter || regular();
+                        }
+                    }
+                }
+                if (add) {
                     cIGZWin* window = view ? view->AsIGZWin() : nullptr;
                     sc4::cSC4CatalogItem* item = CreateCatalogItemFromExemplar(exemplar, window, id, detokenizer);
                     if (item) {
@@ -272,6 +299,18 @@ sc4::cSC4WinCatalogView* CreateCatalogView(std::uint32_t itemType, std::uint32_t
     auto* view = new sc4::cSC4WinCatalogView(Host()->WindowManager());
     std::multimap<int, sc4::cISC4CatalogItem*> items;
     CreateCatalogItemList(items, view, itemType, id, typeFilter, propertyFilter);
+    // memo.submenus.dll (Windows 0078f16a): the flora palette and a zone list get their submenu buttons.
+    namespace sm = sc4::submenus;
+    if (sm::On()) {
+        std::uint32_t parent = 0;
+        if (id == sm::kToolPlopFlora) {
+            parent = sm::kFloraButton;
+        } else if (sm::Current().buttonForCreateMenu != 0) {
+            parent = sm::Current().buttonForCreateMenu;
+            sm::Current().buttonForCreateMenu = 0;
+        }
+        if (parent != 0) CreateCatalogItemList(items, view, sm::kMiscCatalogGroup, sm::kSubmenuItemType, parent, sm::kClassSubmenu);
+    }
     for (auto& entry : items) {
         view->AddItem(entry.second);   // original vslot 0x20
         if (entry.second) entry.second->Release();

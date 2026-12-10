@@ -1,3 +1,4 @@
+#include "sc4/Submenus.h"
 #include "sc4/WinCatalogView.h"
 
 namespace sc4 {
@@ -315,7 +316,12 @@ bool cSC4WinCatalogView::GZOnMouseUpL(int, int, std::uint32_t) {
         return true;
     }
     cISC4CatalogItem* item = items_[highlighted_];
-    PostMsg(notify_, kGZMsgCommand, kCatalogMsgItemChosen, item->GetItemType(), item->GetItemID());
+    // memo.submenus.dll (Windows 0079a984): a submenu button is sent to the toolbar window it was opened from as that window's
+    // button click, with the submenu as its id.
+    if (submenus::On() && item->GetItemType() == submenus::kSubmenuItemType && submenus::Current().lastTarget)
+        PostMsg(submenus::Current().lastTarget, kGZMsgCommand, 0x287259f6u, submenus::kVirtualSubmenuButton, item->GetItemID());
+    else
+        PostMsg(notify_, kGZMsgCommand, kCatalogMsgItemChosen, item->GetItemType(), item->GetItemID());
     selected_ = highlighted_;
     Sound(kCatalogSoundScroll);
     return true;

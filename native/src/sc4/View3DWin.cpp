@@ -2,6 +2,7 @@
 #include "platform/CrashLog.h"
 #include "sc4/ViewInputControlCitySituations.h"
 #include "sc4/View3DWin.h"
+#include "sc4/Submenus.h"
 #include "sc4/NamSettings.h"
 #include "rz/cRZFile.h"
 #include "rz/cRZDirectory.h"
@@ -1641,6 +1642,10 @@ void cSC4View3DWin::InvokeTertiaryMenu(std::uint32_t menuId, cIGZWin* sender, st
         callout->Release();
     }
     RemoveAllViewInputControls(false);
+    if (submenus::On()) {   // memo.submenus.dll (Windows 007eb009): the toolbar window and button the palette opens from
+        submenus::Current().lastTarget = sender;
+        submenus::Current().lastPhysicalButton = alignId;
+    }
     cIGZWin* button = sender->GetChildWindowFromID(alignId);
     if (!button) return;
     const int anchorX = button->GetW() / 2 + button->GetL() + sender->GetL();
@@ -1744,6 +1749,7 @@ void cSC4View3DWin::InvokeSecondaryMenu(std::uint32_t menuId, cIGZWin* sender, s
 // DoZoneCatalogView (0x100790c4a): the zone-type list of a zoning button.
 void cSC4View3DWin::DoZoneCatalogView(cIGZWin* sender, std::uint32_t alignId, std::uint32_t propertyFilter, std::uint32_t catalogId,
                                       CatalogState* state) {
+    if (submenus::On()) submenus::Current().lastVirtualButton = submenus::Current().buttonForCreateMenu = alignId;   // 007ec6e5
     cSC4WinCatalogView* catalog = nSC4UI::CreateCatalogView(0x2a3858e4, catalogId, 0, propertyFilter);
     if (catalog) catalog->AddRef();
     InvokeTertiaryMenu(propertyFilter + 0x8a3f003fu, sender, alignId, catalog, 0x14215ed1u, state);
@@ -1919,11 +1925,20 @@ void cSC4View3DWin::DoVehicleMenu(cIGZWin* sender, std::uint32_t button) {
 
 // DoTransportMenu (0x10078dd12): the transport building catalogs. Each button picks the lot item type of the catalog and, for some,
 // one building occupant group to include; the same button again closes its palette.
-void cSC4View3DWin::DoTransportMenu(cIGZWin* sender, std::uint32_t button) {
+void cSC4View3DWin::DoTransportMenu(cIGZWin* sender, std::uint32_t button, std::uint32_t data3) {
     std::set<std::uint32_t> include, exclude;
     std::uint32_t lotItemType = 0;
     CatalogState* state = nullptr;
-    switch (button) {
+    namespace sm = submenus;
+    const bool submenusOn = sm::On();
+    // memo.submenus.dll (Windows 007f3d04): a submenu button (ids 0x9a6c1200..0x9a6c12ff) lists the buildings of its submenu id
+    // (the message's third word), no network items; the submenu becomes its toolbar button's newest layer.
+    if (submenusOn && button >= sm::kTransportExtraMin && button <= sm::kTransportExtraMax) {
+        sm::Current().occupantGroup = data3;
+        include.insert(data3);
+        sm::StoreMenuLayer(sm::Current().lastPhysicalButton, data3);
+        state = &submenuCatalogStates_[data3];
+    } else switch (button) {
         case 0x29u: include.insert(0x1300u); lotItemType = 0x4001u; state = &catalogStates_[15]; break;
         case 0x31u: lotItemType = 0x4005u; state = &catalogStates_[14]; break;
         case 0x299237bfu: include.insert(0x130au); lotItemType = 0x4002u; state = &catalogStates_[16]; break;
@@ -1943,8 +1958,15 @@ void cSC4View3DWin::DoTransportMenu(cIGZWin* sender, std::uint32_t button) {
         CloseTertiaryMenu();
         return;
     }
+    if (submenusOn) sm::Current().lastVirtualButton = sm::Current().buttonForCreateMenu = button;   // 007f3d68
     cSC4WinCatalogView* catalog = CreateBuildingMenu(0x07bddf1cu, include, exclude, lotItemType, -1);
-    InvokeTertiaryMenu(button, sender, button, catalog, 0x14215ed2u, state);
+    // 007f3d86: a submenu opens beside its toolbar button, in that menu's frame, and is known by its submenu id (two clicks on
+    // submenu buttons would otherwise read as the same menu and close it).
+    if (submenusOn && button == sm::kVirtualSubmenuButton)
+        InvokeTertiaryMenu(sm::Current().occupantGroup, sender, sm::Current().lastPhysicalButton, catalog,
+                           sm::FrameImageFor(sm::Current().lastPhysicalButton), state);
+    else
+        InvokeTertiaryMenu(button, sender, button, catalog, 0x14215ed2u, state);
     if (catalog) catalog->Release();
 }
 
@@ -1988,6 +2010,7 @@ void cSC4View3DWin::DoUtilitiesMenu(cIGZWin* sender, std::uint32_t button) {
         CloseTertiaryMenu();
         return;
     }
+    if (submenus::On()) submenus::Current().lastVirtualButton = submenus::Current().buttonForCreateMenu = button;   // 007f3b5d
     cSC4WinCatalogView* catalog = CreateBuildingMenu(0xc8dbccbau, include, exclude, lotItemType, zoneItemType);
     InvokeTertiaryMenu(button, sender, button, catalog, 0x14215ed3u, state);
     if (catalog) catalog->Release();
@@ -2038,6 +2061,22 @@ cSC4WinCatalogView* cSC4View3DWin::CreateBuildingMenu(std::uint32_t menuId, cons
     catalog->AddRef();
     if (lotItemType != 0) nSC4UI::CreateCatalogItemList(items, catalog, 0x2a3858e4u, 0x4a2b2467u, 0, lotItemType);
     if (0 < zoneItemType) nSC4UI::CreateCatalogItemList(items, catalog, 0x2a3858e4u, 0x4a2b2466u, 0, static_cast<std::uint32_t>(zoneItemType));
+    // memo.submenus.dll (Windows 007f074e): the menu's submenu buttons, then in a submenu its flora and (from a transport toolbar
+    // button) its network items.
+    namespace sm = submenus;
+    if (sm::On()) {
+        sm::State& st = sm::Current();
+        if (st.buttonForCreateMenu != 0) {
+            const std::uint32_t parent = st.buttonForCreateMenu == sm::kVirtualSubmenuButton ? st.occupantGroup : st.buttonForCreateMenu;
+            st.buttonForCreateMenu = 0;
+            nSC4UI::CreateCatalogItemList(items, catalog, sm::kMiscCatalogGroup, sm::kSubmenuItemType, parent, sm::kClassSubmenu);
+        }
+        if (sm::Nested()) {
+            nSC4UI::CreateCatalogItemList(items, catalog, sm::kFloraGroup, sm::kToolPlopFlora, st.occupantGroup, sm::kItemButtonIdProp);
+            if (sm::IsTransportButton(st.lastPhysicalButton))
+                nSC4UI::CreateCatalogItemList(items, catalog, sm::kMiscCatalogGroup, sm::kToolPlopNetwork, st.occupantGroup, sm::kClassNetwork);
+        }
+    }
     if (host_) host_->AddBuildingsToItemList(menuId, include, exclude, items);
     for (auto& entry : items) {
         catalog->AddItem(entry.second);
@@ -3140,11 +3179,32 @@ bool In(std::uint32_t value, std::initializer_list<std::uint32_t> list) {
 }  // namespace
 
 void cSC4View3DWin::HandleButtonActivated(cIGZWin* sender, cGZMessage& message) {
-    const auto button = static_cast<std::uint32_t>(message.param2);
+    auto button = static_cast<std::uint32_t>(message.param2);
     AddRef();
     auto command = [this](std::uint32_t id) { if (host_) host_->ExecuteCommand(id); };
     bool done = false;
-    for (const ButtonCommand& entry : kButtonCommands)
+    namespace sm = submenus;
+    if (sm::On()) {
+        // memo.submenus.dll (Windows 007f46a3): a toolbar button whose menu tree has a submenu layer reopens that layer (or,
+        // while that layer is open, its parent) as a submenu click.
+        if (button != sm::kVirtualSubmenuButton) {
+            const std::uint32_t layer = sm::ReopenLayer(tertiaryMenuState_, button);
+            if (layer != 0 && layer != button) {
+                sm::Current().lastPhysicalButton = button;
+                sm::Current().occupantGroup = layer;
+                sm::Current().lastVirtualButton = sm::kVirtualSubmenuButton;
+                message.param3 = layer;
+                message.param2 = sm::kVirtualSubmenuButton;
+                button = sm::kVirtualSubmenuButton;
+            }
+        }
+        // 007f46aa: the submenu button range goes to DoTransportMenu
+        if (button >= sm::kTransportExtraMin && button <= sm::kTransportExtraMax) {
+            if (sender) DoTransportMenu(sender, button, static_cast<std::uint32_t>(message.param3));
+            done = true;
+        }
+    }
+    if (!done) for (const ButtonCommand& entry : kButtonCommands)
         if (entry.button == button) { command(entry.command); done = true; break; }
     if (!done) for (const SecondaryMenu& menu : kSecondaryMenus)
         if (menu.button == button) { if (sender) InvokeSecondaryMenu(menu.script, menu.window, button); done = true; break; }
@@ -3154,9 +3214,11 @@ void cSC4View3DWin::HandleButtonActivated(cIGZWin* sender, cGZMessage& message) 
         if (!sender) break;
         std::set<std::uint32_t> include(civic.groups, civic.groups + civic.count), exclude;
         CatalogState* state = civic.state >= 0 ? &catalogStates_[civic.state] : nullptr;
+        if (sm::On() && button == sm::kRewardButton) state = &submenuCatalogStates_[button];   // 007f4dbe: the reward menu's memory
         if (tertiaryMenuState_ == button) {
             CloseTertiaryMenu();
         } else {
+            if (sm::On()) sm::Current().lastVirtualButton = sm::Current().buttonForCreateMenu = button;   // 007f4eb5
             cSC4WinCatalogView* catalog = CreateBuildingMenu(0xc8dbccbau, include, exclude, 0, -1);
             InvokeTertiaryMenu(button, sender, button, catalog, 0x14215ed4u, state);
             if (catalog) catalog->Release();

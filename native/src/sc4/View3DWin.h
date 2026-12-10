@@ -958,7 +958,8 @@ public:
     void DoLandscapeMenu(cIGZWin* sender, std::uint32_t button);            // @ 0x10078c690
     void DoDisasterCopingMenu(cIGZWin* sender, std::uint32_t button);       // @ 0x10078dbb0
     void DoVehicleMenu(cIGZWin* sender, std::uint32_t button);              // @ 0x10078e108
-    void DoTransportMenu(cIGZWin* sender, std::uint32_t button);            // @ 0x10078dd12
+    // data3: the message's third word (memo.submenus.dll's submenu id for its submenu buttons)
+    void DoTransportMenu(cIGZWin* sender, std::uint32_t button, std::uint32_t data3 = 0);   // @ 0x10078dd12
     void DoUtilitiesMenu(cIGZWin* sender, std::uint32_t button);            // @ 0x10078cbb4
     void DoLandscapeCatalogView(cIGZWin* sender, std::uint32_t alignId, std::uint32_t menuId, std::uint32_t catalogId,
                                 CatalogState* state);                       // @ 0x100790aa0
@@ -1040,6 +1041,8 @@ public:
     void HandleButtonActivated(cIGZWin* window, cGZMessage& message);   // @ 0x10078afde (PARTIAL)
     void DoPanelCommandGUI(std::uint32_t command);                 // @ 0x10078c2dc (PARTIAL)
     cIGZWin* PanelWindow() const { return panelWindow_; }        // the toolbar panel (+0x280) holding the panel toggles
+    cIGZWin* TertiaryMenu() const { return tertiaryMenu_; }       // the open palette (kits)
+    std::uint32_t TertiaryMenuState() const { return tertiaryMenuState_; }
     void ShowPanel(std::uint32_t panel);                           // @ 0x10078ac02
     void HidePanel(std::uint32_t panel);                           // @ 0x10078aade
     void ShowMayorSubPanel(std::uint32_t panel);                   // @ 0x10078ad68
@@ -1154,6 +1157,7 @@ protected:
     cIGZWin* secondaryMenu_ = nullptr;                  // +0x358 (referenced; CloseSecondaryMenu ChildDeletes it)
     std::uint32_t secondaryMenuState_ = 0;              // +0x368
     CatalogState catalogStates_[25];                    // +0x378..+0x440, one per catalog menu (index = (offset - 0x378) / 8)
+    std::map<std::uint32_t, CatalogState> submenuCatalogStates_;   // memo.submenus.dll: per submenu (and the reward menu)
     CatalogState* tertiaryState_ = nullptr;             // +0x370
     cIGZWin* tertiaryMenu_ = nullptr;                   // +0x360 (referenced)
     std::uint32_t tertiaryMenuState_ = 0;               // +0x36c

@@ -129,6 +129,8 @@
 #include "app/NativeJobs.h"
 #include "app/NativeRuntimeWire.h"
 #include "sc4/View3DWin.h"
+#include "sc4/WinCatalogView.h"
+#include "sc4/CatalogItem.h"
 #include "gz/WinBtn.h"
 #include "gz/WinCombo.h"
 #include "gz/WinListBox.h"
@@ -2088,6 +2090,44 @@ int RunScenario(const std::string& path) {
             native::NativeCityViewReport();
         } else if (command == "registry") {   // registry: the game-data registry's entry tree
             native::NativeRegistryReport();
+        } else if (command == "menubutton" || command == "menuitem" || command == "menureport") {
+            // menubutton HEXID: the toolbar button's click as its window sends it (cSC4View3DWin::HandleButtonActivated);
+            // menuitem HEXID: the open palette's item with that id clicked (the catalog's own mouse up, so its message is posted);
+            // menureport: the open palette's menu id and items (type, id, name)
+            std::string text;
+            words >> text;
+            const std::uint32_t id = static_cast<std::uint32_t>(std::strtoul(text.c_str(), nullptr, 16));
+            sc4::cSC4View3DWin* view = gAppWindow ? gAppWindow->View3D() : nullptr;
+            if (!view) { std::printf("%s: no city view\n", command.c_str()); continue; }
+            auto catalogOf = [&]() -> sc4::cSC4WinCatalogView* {
+                cIGZWin* frame = view->TertiaryMenu();
+                cIGZWin* window = frame ? frame->GetChildWindowFromID(0x8a2cad8bu) : nullptr;
+                return window ? dynamic_cast<sc4::cSC4WinCatalogView*>(window) : nullptr;
+            };
+            if (command == "menubutton") {
+                cIGZWin* button = gMgr->GetMainWindow()->GetChildWindowFromIDRecursive(id);
+                cIGZWin* sender = button ? button->GetParentWin() : nullptr;
+                if (!sender) { std::printf("menubutton %08x: not found\n", id); continue; }
+                cGZMessage message{3, 0x287259f6u, id, 0};
+                view->HandleButtonActivated(sender, message);
+                std::printf("menubutton %08x: open menu %08x\n", id, view->TertiaryMenuState());
+            } else if (command == "menuitem") {
+                sc4::cSC4WinCatalogView* catalog = catalogOf();
+                int index = -1;
+                for (int i = 0; catalog && i < catalog->GetItemCount(); ++i)
+                    if (catalog->ItemAt(i)->GetItemID() == id) index = i;
+                if (index < 0) { std::printf("menuitem %08x: not in the open palette\n", id); continue; }
+                catalog->SetHighlightedItem(index);
+                catalog->GZOnMouseUpL(0, 0, 0);
+                std::printf("menuitem %08x: clicked\n", id);
+            } else {
+                sc4::cSC4WinCatalogView* catalog = catalogOf();
+                std::printf("menureport: open menu %08x, %d items\n", view->TertiaryMenuState(), catalog ? catalog->GetItemCount() : -1);
+                for (int i = 0; catalog && i < catalog->GetItemCount(); ++i) {
+                    sc4::cISC4CatalogItem* item = catalog->ItemAt(i);
+                    std::printf("menuitem type %08x id %08x %s\n", item->GetItemType(), item->GetItemID(), item->GetName().ToChar());
+                }
+            }
         } else if (command == "daynight") {   // daynight HEXID: the city view's day / night menu button (ca35cb74 cycle, ca35cb76 day, ca35cb78 night), in process
             std::string id;
             words >> id;

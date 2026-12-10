@@ -1,6 +1,7 @@
 // The civic building menus and the place-lot tool's services on the native application.
 #include "app/NativeMods.h"
 #include "app/NativePlaceLot.h"
+#include "sc4/Submenus.h"
 #include "platform/Unwired.h"
 #include "app/NativeTutorial.h"
 
@@ -129,10 +130,12 @@ void AddBuildingsToItemList(const std::set<std::uint32_t>& include, const std::s
         cISCResExemplar* exemplar = nullptr;
         if (!manager->GetResource(key, kGZIID_cISCResExemplar, reinterpret_cast<void**>(&exemplar), 0, nullptr) || !exemplar) continue;
         cISCPropertyHolder* holder = exemplar->AsISCPropertyHolder();
-        // Shown when one occupant group is included and none is excluded.
+        // Shown when one occupant group is included and none is excluded. memo.submenus.dll (Windows 007f0073) decides first
+        // where its submenus and rules place the building, the occupant groups only when they leave it open.
         std::vector<std::uint32_t> groups;
-        const bool listed = cSCPropertyHelp::GetPropertyValue(holder, kPropOccupantGroups, groups) && AnyIn(groups, include) &&
-                            !AnyIn(groups, exclude);
+        const int inMenu = sc4::submenus::On() ? sc4::submenus::BuildingInMenu(holder) : 2;
+        const bool listed = inMenu == 1 || (inMenu == 2 && cSCPropertyHelp::GetPropertyValue(holder, kPropOccupantGroups, groups) &&
+                                            AnyIn(groups, include) && !AnyIn(groups, exclude));
         std::uint32_t lot = 0;
         if (listed) cSCPropertyHelp::GetPropertyValue(holder, kPropLotConfiguration, lot);
         if (lot != 0 && (!lots || !lots->GetLotConfiguration(lot))) lot = 0;
@@ -160,6 +163,7 @@ void AddBuildingsToItemList(const std::set<std::uint32_t>& include, const std::s
         cSCPropertyHelp::GetPropertyValue(holder, kPropItemCost, cost);
         cSCPropertyHelp::GetPropertyValue(holder, kPropConditional, conditional);
         cSCPropertyHelp::GetPropertyValue(holder, kPropItemIcon, icon);
+        if (sc4::submenus::On()) icon = sc4::submenus::IconOrMissing(icon);   // 007f036a: a missing icon shows the missing thumb
 
         // A unique building that already stands is greyed out with the reason in its tooltip.
         bool enabled = true;
@@ -183,7 +187,7 @@ void AddBuildingsToItemList(const std::set<std::uint32_t>& include, const std::s
                 description.AppendString(status->text);
                 enabled = false;
             }
-            shown = !status || (status->state & 1) == 0;
+            shown = !status || (status->state & 1) == 0 || (sc4::submenus::On() && sc4::submenus::UnhideInSubmenu(holder));   // 007f0493
             ferryCheck = enabled;
             if (rewardsUnlocked) shown = ferryCheck = true;
         } else if (conditional) {

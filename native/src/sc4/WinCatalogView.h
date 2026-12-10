@@ -105,6 +105,7 @@ public:
     void SetCalloutBox(cISC4WinCalloutBox* box) override;   // @ 0x1002fd41a
 
     void SetHighlightedItem(int index);                // @ 0x1002fda84
+    cISC4CatalogItem* ItemAt(int index) const { return index >= 0 && index < static_cast<int>(items_.size()) ? items_[index] : nullptr; }   // kits
     void ChangeScrollPos(int delta);                   // @ 0x1002fd968
 
     // The flash timer's callback (catalog_flash_timer_callback @ 0x1002fd7e0): posts the tick message to the window itself.
