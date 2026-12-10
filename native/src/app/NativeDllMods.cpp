@@ -22,6 +22,7 @@
 #include "app/NativeNam.h"
 #include "app/NativePlumbing.h"
 #include "lua/ISCLua.h"
+#include "lua/RealLuaApi.h"
 #include "lua/SCLuaInstance.h"
 #include "rz/cRZMessage2Standard.h"
 #include "sc4/AdvisorSystem.h"
@@ -350,6 +351,7 @@ const DllMods* FoundDllMods() {
 
 void InstallDllMods() {
     g_dllModsHook = &FoundDllMods;
+    if (FoundDllMods()->luaSandbox) lua5::SandboxOpenStates();   // the app's Lua opened at boot, before the DLLs were found
     if (SL::spMS2) for (std::uint32_t type : {kMsgCityInitDone, kMsgSimNewMonth}) SL::spMS2->AddNotification(&g_target, type);
     if (AdvancedWaterOn() && RegisterGameCheat(kScanPumpsCheat, "ScanPumps")) AddGameCheatListener(static_cast<cIGZMessageTarget2*>(&g_target), kScanPumpsCheat);
     if (PowerPolesOn() && RegisterGameCheat(kKeepWiresCheat, "keepwires")) AddGameCheatListener(static_cast<cIGZMessageTarget2*>(&g_target), kKeepWiresCheat);

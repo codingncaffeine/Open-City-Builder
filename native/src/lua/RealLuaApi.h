@@ -5,6 +5,9 @@
 namespace lua5 {
 
 ILuaApi* RealLuaApi();
+// memo.lua-sandbox.dll: sandboxes the Lua states opened before the DLLs were found (a state opened later is sandboxed as it
+// opens its libraries).
+void SandboxOpenStates();
 
 // The debug API calls the script server's host makes (cGZLuaScriptServer: the auto-yield line hook and the breakpoint
 // check). `ar` points at storage for a lua_Debug (the server's LuaDebug has the same layout through currentline).

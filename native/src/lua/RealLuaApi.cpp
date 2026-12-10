@@ -5,6 +5,7 @@
 #include "lua/RealLuaApi.h"
 
 #include <cstdio>
+#include <map>
 #include <cstring>
 #include <string>
 
@@ -60,9 +61,18 @@ void Block(::lua_State* L, const char* field, const char* shown, ::lua_CFunction
     lua_rawset(L, -3);
 }
 
+// Every open main state and the libraries it opened (bit = lib), and whether the sandbox already went over them: a state
+// opened before the DLLs were found (the app's Lua opens at boot) is sandboxed when they are (SandboxOpenStates).
+struct OpenState { unsigned libs = 0; bool sandboxed = false; };
+std::map<::lua_State*, OpenState>& OpenStates() {
+    static std::map<::lua_State*, OpenState> states;
+    return states;
+}
+
 void SandboxLibrary(::lua_State* L, int lib) {
     const native::DllMods& mods = native::DllModsOn();
     if (!mods.luaSandbox) return;
+    if (auto found = OpenStates().find(L); found != OpenStates().end()) found->second.sandboxed = true;
     const bool read = mods.luaSandboxAllowReadingFiles;
     switch (lib) {
         case 0:
@@ -72,14 +82,17 @@ void SandboxLibrary(::lua_State* L, int lib) {
             break;
         case 1:
             lua_getglobal(L, "os");
+            if (lua_istable(L, -1))
             for (const char* name : {"date", "execute", "exit", "getenv", "remove", "rename", "tmpname"})
                 Block(L, name, (std::string("os.") + name).c_str());
-            Block(L, "setlocale", "os.setlocale", &SandboxSetlocale);
+            if (lua_istable(L, -1)) Block(L, "setlocale", "os.setlocale", &SandboxSetlocale);
             lua_pop(L, 1);
             lua_getglobal(L, "io");
+            if (lua_istable(L, -1)) {
             for (const char* name : {"input", "output", "close", "popen", "read", "tmpfile", "type"})
                 Block(L, name, (std::string("io.") + name).c_str());
             if (!read) for (const char* name : {"lines", "open"}) Block(L, name, (std::string("io.") + name).c_str());
+            }
             lua_pop(L, 1);
             luaL_getmetatable(L, "FILE*");
             if (lua_istable(L, -1)) {
@@ -90,12 +103,12 @@ void SandboxLibrary(::lua_State* L, int lib) {
             break;
         case 2:
             lua_getglobal(L, "string");
-            Block(L, "dump", "string.dump");
+            if (lua_istable(L, -1)) Block(L, "dump", "string.dump");
             lua_pop(L, 1);
             break;
         case 3:
             lua_getglobal(L, "math");
-            Block(L, "randomseed", "math.randomseed");
+            if (lua_istable(L, -1)) Block(L, "randomseed", "math.randomseed");
             lua_pop(L, 1);
             break;
         default:
@@ -212,10 +225,15 @@ public:
     lua_State* open() override {
         ::lua_State* L = lua_open();
         if (L) Slot(L) = nullptr;
+        if (L) OpenStates()[L] = OpenState{};
         return W(L);
     }
-    void close(lua_State* L) override { lua_close(R(L)); }
+    void close(lua_State* L) override {
+        OpenStates().erase(R(L));
+        lua_close(R(L));
+    }
     void openlib(lua_State* L, int lib) override {
+        if (auto found = OpenStates().find(R(L)); found != OpenStates().end() && lib >= 0 && lib < 8) found->second.libs |= 1u << lib;
         switch (lib) {
             case 0: luaopen_base(R(L)); SandboxLibrary(R(L), 0); break;
             case 1: luaopen_io(R(L)); SandboxLibrary(R(L), 1); break;
@@ -250,6 +268,16 @@ public:
 };
 
 }  // namespace
+
+void SandboxOpenStates() {
+    if (!native::DllModsOn().luaSandbox) return;
+    for (auto& [L, state] : OpenStates()) {
+        if (state.sandboxed) continue;
+        for (int lib = 0; lib < 4; ++lib)
+            if (state.libs & (1u << lib)) SandboxLibrary(L, lib);
+        state.sandboxed = true;
+    }
+}
 
 ILuaApi* RealLuaApi() {
     static RealApi api;

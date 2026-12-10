@@ -6,6 +6,7 @@
 #include <utility>
 #include <vector>
 
+#include "lua/RealLuaApi.h"
 #include "sc4/DllMods.h"
 #include "lua/SCLuaInstance.h"
 #include "lua/SCLuaScripts.h"
@@ -248,6 +249,16 @@ void TestSandbox() {
         lua->Close();
         CHECK(lua->Release() == 0);
     }
+    // a state opened before the DLL was found (the app's Lua at boot) is sandboxed once it is
+    mods.luaSandbox = false;
+    cISCLua* early = NewOpenLua();
+    CHECK(early->DoString("e = os.getenv('HOME')") == 0);
+    mods.luaSandbox = true;
+    lua5::SandboxOpenStates();
+    CHECK(early->DoString("e = os.getenv('HOME')") != 0);
+    CHECK(early->DoString("l = os.setlocale()") == 0);
+    early->Close();
+    CHECK(early->Release() == 0);
     native::g_dllModsHook = nullptr;
 }
 
