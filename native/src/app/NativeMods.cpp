@@ -167,6 +167,13 @@ std::string Join(const std::vector<std::string>& lines) {
 }
 
 // Sets `key=value` in a script line (replacing the old value, or adding it before the closing '>').
+// A UI script attribute value in double quotes: the script has no escape, so a double quote inside the text (it would end
+// the value and break the whole window's script) is written as a single one.
+std::string Quoted(std::string text) {
+    std::replace(text.begin(), text.end(), '"', '\'');
+    return "\"" + text + "\"";
+}
+
 std::string SetKey(std::string line, const std::string& key, const std::string& value) {
     const std::string tag = " " + key + "=";
     const auto at = line.find(tag);
@@ -318,8 +325,13 @@ bool BuildModsScript(const std::string& options, const std::string& slider, cons
               box = FindLine(in, "id=0x4a7f19f2"), on = FindLine(in, "caption=\"On\""), ok = FindLine(in, "id=0xea57da59"),
               cancel = FindLine(in, "id=0x6a57da48"), warning = FindLine(in, "id=0x2a57dc83");
     if (title < 0 || label < 0 || box < 0 || on < 0 || ok < 0 || cancel < 0 || warning < 0 || slider.empty() || button.empty() ||
-        frameModel.empty() || listModel.empty() || scrollModel.empty())
+        frameModel.empty() || listModel.empty() || scrollModel.empty()) {
+        if (std::getenv("SC4_DEBUG"))
+            std::fprintf(stderr, "mods: script pieces: title %d label %d box %d on %d ok %d cancel %d warning %d slider %d button %d frame %d list %d scroll %d\n",
+                         title, label, box, on, ok, cancel, warning, int(!slider.empty()), int(!button.empty()), int(!frameModel.empty()),
+                         int(!listModel.empty()), int(!scrollModel.empty()));
         return false;
+    }
     const std::vector<ModPlace> places = Places();
     std::vector<std::string> lines;
     int depth = 0;
@@ -364,7 +376,7 @@ bool BuildModsScript(const std::string& options, const std::string& slider, cons
                     const int width = 24 + 7 * static_cast<int>(std::strlen(mods::CategoryName(static_cast<mods::Category>(c))));
                     std::string category = SetKey(SetKey(button, "id", Hex(kModsCategoryBase + static_cast<std::uint32_t>(c))), "area", Area(left, 4, left + width, 22));
                     left += width + 8;
-                    lines.push_back(DropKey(SetKey(category, "caption", "\"" + Spaced(mods::CategoryName(static_cast<mods::Category>(c))) + "\""), "captionres"));
+                    lines.push_back(DropKey(SetKey(category, "caption", Quoted(Spaced(mods::CategoryName(static_cast<mods::Category>(c))))), "captionres"));
                 }
                 // the list frame (as shipped: buffered, filled with the page's own color 218,224,229) and the list it scrolls
                 const std::string frame = SetKey(SetKey(frameModel, "id", Hex(kModsListFrame)), "area", Area(0, kModsListTop, kModsListWidth, kModsListBottom));
@@ -377,15 +389,15 @@ bool BuildModsScript(const std::string& options, const std::string& slider, cons
                     const BuiltinMod& mod = BuiltinMods()[m];
                     const int top = kLine * places[m].line;
                     const std::string visible = mod.category == 0 ? "yes" : "no";
-                    std::string text = DropKey(SetKey(in[label], "caption", "\"" + Spaced(mod.name) + "\""), "captionres");
+                    std::string text = DropKey(SetKey(in[label], "caption", Quoted(Spaced(mod.name))), "captionres");
                     text = SetKey(SetKey(SetKey(text, "id", Hex(ControlId(kModsLabelBase, m))), "area", Area(0, top, 273, top + kLine)), "winflag_visible", visible);
                     lines.push_back(text);
                     std::string check = SetKey(in[box], "area", Area(279, top + 3, 295, top + 19));
                     check = SetKey(SetKey(check, "id", Hex(ControlId(kModsCheckBoxBase, m))), "winflag_visible", visible);
-                    lines.push_back(SetKey(SetKey(check, "tips", "yes"), "tiptext", std::string("\"") + mod.tip + "\""));
+                    lines.push_back(SetKey(SetKey(check, "tips", "yes"), "tiptext", Quoted(mod.tip)));
                     if (!mod.amount.Present()) continue;
                     const int below = top + kLine;
-                    std::string amount = DropKey(SetKey(in[label], "caption", "\"" + AmountCaption(mod, mod.amount.def) + "\""), "captionres");
+                    std::string amount = DropKey(SetKey(in[label], "caption", Quoted(AmountCaption(mod, mod.amount.def))), "captionres");
                     amount = SetKey(SetKey(SetKey(amount, "id", Hex(ControlId(kModsAmountTextBase, m))), "area", Area(16, below, 175, below + kLine)), "winflag_visible", visible);
                     lines.push_back(amount);
                     std::string bar = SetKey(SetKey(slider, "id", Hex(ControlId(kModsSliderBase, m))), "area", Area(175, below + 1, 295, below + 19));
@@ -513,11 +525,17 @@ bool ScriptSource(std::uint32_t type, std::uint32_t group, std::uint32_t instanc
     if (instance == kOptionsScript && found) return PatchOptionsScript(group, text);
     if (instance == kModsScript && !found) {
         std::vector<std::uint8_t> bytes;
-        if (!LoadResourceBytes(0, group, kOptionsScript, bytes) && !LoadResourceBytes(0, sc4::kUIScriptGroup, kOptionsScript, bytes)) return false;
-        return BuildModsScript(std::string(bytes.begin(), bytes.end()), ScriptLine(group, kAudioOptionsScript, kAudioSoundSlider),
+        const bool loaded = LoadResourceBytes(0, group, kOptionsScript, bytes) || LoadResourceBytes(0, sc4::kUIScriptGroup, kOptionsScript, bytes);
+        if (std::getenv("SC4_DEBUG")) std::fprintf(stderr, "mods: script source group %08x: options script %s (%zu bytes)\n", group, loaded ? "loaded" : "missing", bytes.size());
+        if (!loaded) return false;
+        const bool built = BuildModsScript(std::string(bytes.begin(), bytes.end()), ScriptLine(group, kAudioOptionsScript, kAudioSoundSlider),
                                ScriptLine(group, kGraphsScript, kGraphsCrimeButton), ScriptLine(group, kBridgeChooserScript, kBridgeListFrame),
                                ScriptLine(group, kBridgeChooserScript, kBridgeList),
                                ScriptLine(group, kBridgeChooserScript, kBridgeScrollBar), text);
+        if (const char* dump = std::getenv("SC4_MODSDUMP")) {
+            if (FILE* f = std::fopen(dump, "wb")) { std::fwrite(text.data(), 1, text.size(), f); std::fclose(f); }
+        }
+        return built;
     }
     return false;
 }
