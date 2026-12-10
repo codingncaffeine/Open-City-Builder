@@ -125,6 +125,34 @@ int main() {
         exemplar->Release();
     }
 
+    // ---- SC4SIM.dll's span bearing: a 1:2 span (a FAR span) classifies as diagonal; with the DLL each end's attach points
+    // turn from 45 degrees onto the span's 26.6, without it the wires leave the vanilla diagonal points -----------------------
+    {
+        static native::DllMods mods;
+        mods.sim = true;
+        cS3DVector3 starts[2];
+        for (int pass = 0; pass < 2; ++pass) {
+            native::g_dllModsHook = pass == 0 ? +[] { return static_cast<const native::DllMods*>(&mods); } : nullptr;
+            cSC4PowerPoleOccupant* p = MakePole(2, 2, 20.0f);
+            cSC4PowerPoleOccupant* q = MakePole(4, 3, 20.0f);
+            p->AddConnection(q, nullptr);
+            const auto& c = p->Connections()[0];
+            CHECK(c.curvesA.size() == 4);
+            if (!c.curvesA.empty()) starts[pass] = c.curvesA[0].front();
+            p->RemoveConnection(q, true);
+            p->Release();
+            q->Release();
+            cSC4PowerPoleOccupant::ForgetCustomizations();
+        }
+        native::g_dllModsHook = nullptr;
+        CHECK(!(Near(starts[0].x, starts[1].x) && Near(starts[0].z, starts[1].z)));   // turned
+        CHECK(Near(starts[0].y, starts[1].y));                                          // about the vertical
+        // the same distance from the pole either way (a turn, not a move)
+        const float cx = 2 * 16.0f + 8.0f, cz = 2 * 16.0f + 8.0f;
+        const auto r2 = [&](const cS3DVector3& v) { return (v.x - cx) * (v.x - cx) + (v.z - cz) * (v.z - cz); };
+        CHECK(std::fabs(r2(starts[0]) - r2(starts[1])) < 0.01f);
+    }
+
     // ---- AddConnection: the lower cell draws the wire (four curves from its connection points) -----------------------
     cSC4PowerPoleOccupant* a = MakePole(2, 2, 20.0f);
     cSC4PowerPoleOccupant* b = MakePole(2, 6, 20.0f);

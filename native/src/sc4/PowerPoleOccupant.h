@@ -166,7 +166,10 @@ public:
 private:
     static void UpdateLineOccupants(tConnection& connection, std::vector<tLineInfo>* lines);   // 0x10031f406
     void GetLineConnectionPoints(std::uint8_t direction, cS3DVector3 (&out)[4]);   // 0x10031faaa
-    void GetAttachPoints(std::uint8_t direction, std::vector<cS3DVector3>& out);   // SC4SIM.dll: custom or vanilla points
+    // SC4SIM.dll: custom or vanilla points, the model-local offsets turned by `yaw` about the vertical (a span off its
+    // direction's nominal angle, FAR spans among them).
+    void GetAttachPoints(std::uint8_t direction, std::vector<cS3DVector3>& out, float yaw = 0.0f);
+    float AttachBasis(std::uint8_t direction);   // SC4SIM.dll's AttachBasisAngle
     std::uint32_t FoundationTexture(bool floor);                                    // SC4SIM.dll: custom or vanilla pad texture
     bool FollowSpanYaw(float& yaw) const;                                           // SC4SIM.dll: the pad's turn
     void RefreshFollowSpanPad();

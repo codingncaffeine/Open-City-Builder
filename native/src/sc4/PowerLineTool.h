@@ -270,7 +270,11 @@ public:
     // SC4SIM.dll's pole styles and keepwires cheat (see PowerLineTool.cpp).
     static const native::PowerPoleStyle* ActivePoleStyle();
     static std::uint32_t PoleInstanceForMask(std::uint32_t mask);
-    static bool CyclePoleStyle(bool backward);   // false when SC4SIM.dll's power poles are off (the key is not taken)
+    static bool CyclePoleStyle(bool backward);
+    // SC4SIM.dll's FAR drag: the power tool's DrawNetworkLine slot, and its drag state (heading = ratio index * 4 + orient).
+    bool DrawNetworkLine(SC4PointU& start, SC4PointU& end, bool allowDiagonals, std::uint32_t networkType) override;
+    static bool FarDragActive(std::uint32_t* heading = nullptr);
+    static void ForgetFarDrag();   // false when SC4SIM.dll's power poles are off (the key is not taken)
     static bool ToggleKeepWires();
     static void DezonePendingPoleCells();
     void RecordPendingPoleCells();

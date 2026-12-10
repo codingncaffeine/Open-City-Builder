@@ -4,6 +4,7 @@
 #include "sc4/DllMods.h"
 #include "sc4/PowerLineTool.h"
 #include "platform/Unwired.h"
+#include "platform/WinCompat.h"
 
 #include <cstdio>
 #include <algorithm>
@@ -61,9 +62,205 @@ const native::PowerPoleStyle* cSC4PowerLineTool::ActivePoleStyle() {
     return &mods.simSettings.styles[g_activePoleStyle - 1];
 }
 
+// ---- SC4SIM.dll's FAR (fractional-angle) power lines: a drag whose heading is nearer one of the FAR slopes (rise:run 2:3,
+// 1:2, 1:3, 1:6) than to an axis or the 45-degree diagonal is laid as whole FAR periods, a pole on every period's node.
+// Shift keeps the drag regular. Its heading picks the [PowerPoles.*] FAR-ratio.orient pole for a lone-diagonal pole.
+namespace {
+struct FarRatio { std::uint32_t run, rise; };
+constexpr FarRatio kFarRatios[4] = {{3, 2}, {2, 1}, {3, 1}, {6, 1}};
+constexpr const char* kFarRatioLabels[4] = {"1.5", "2", "3", "6"};
+constexpr const char* kFarOrientNames[4] = {"XP", "XN", "ZP", "ZN"};
+constexpr std::uint32_t kAxisCandidate = 0, kDiagonalCandidate = 5;   // 1..4 = kFarRatios
+constexpr float kSnapHysteresis = 0.01745329251994329577f;            // 1 degree
+bool g_farDragActive = false;            // the latest DrawNetworkLine laid a FAR path
+std::uint32_t g_farDragRun = 0;          // its major-axis cells per period
+std::uint32_t g_farDragHeading = 0;      // ratio index * 4 + orient (XP, XN, ZP, ZN)
+bool g_farSnapAnchorValid = false;
+std::uint32_t g_farSnapAnchorX = 0, g_farSnapAnchorZ = 0, g_farSnapCandidate = kAxisCandidate;
+
+float SnapCandidateAngle(std::uint32_t candidate) {
+    if (candidate == kAxisCandidate) return 0.0f;
+    if (candidate == kDiagonalCandidate) return 0.78539816339744830962f;
+    const FarRatio& ratio = kFarRatios[candidate - 1];
+    return std::atan2(static_cast<float>(ratio.rise), static_cast<float>(ratio.run));
+}
+
+// SC4SIM.dll's SelectSnapCandidate: the nearest heading in the first octant (a regular one wins a tie), kept while the
+// previous one from the same start is within a degree of the best.
+std::uint32_t SelectSnapCandidate(std::uint32_t startX, std::uint32_t startZ, std::uint32_t adx, std::uint32_t adz) {
+    const float angle = std::atan2(static_cast<float>(std::min(adx, adz)), static_cast<float>(std::max(adx, adz)));
+    std::uint32_t best = kAxisCandidate;
+    float bestDifference = std::fabs(angle - SnapCandidateAngle(best));
+    for (std::uint32_t candidate = 1; candidate <= kDiagonalCandidate; ++candidate) {
+        const float difference = std::fabs(angle - SnapCandidateAngle(candidate));
+        const bool regular = candidate == kAxisCandidate || candidate == kDiagonalCandidate;
+        const bool bestRegular = best == kAxisCandidate || best == kDiagonalCandidate;
+        if (difference < bestDifference || (difference == bestDifference && regular && !bestRegular)) {
+            best = candidate;
+            bestDifference = difference;
+        }
+    }
+    if (g_farSnapAnchorValid && g_farSnapAnchorX == startX && g_farSnapAnchorZ == startZ &&
+        std::fabs(angle - SnapCandidateAngle(g_farSnapCandidate)) <= bestDifference + kSnapHysteresis)
+        best = g_farSnapCandidate;
+    g_farSnapAnchorValid = true;
+    g_farSnapAnchorX = startX;
+    g_farSnapAnchorZ = startZ;
+    g_farSnapCandidate = best;
+    return best;
+}
+}  // namespace
+
+void cSC4PowerLineTool::ForgetFarDrag() {
+    g_farDragActive = false;
+    g_farSnapAnchorValid = false;
+}
+
+bool cSC4PowerLineTool::FarDragActive(std::uint32_t* heading) {
+    if (heading) *heading = g_farDragHeading;
+    return g_farDragActive;
+}
+
 std::uint32_t cSC4PowerLineTool::PoleInstanceForMask(std::uint32_t mask) {
     const native::PowerPoleStyle* style = ActivePoleStyle();
-    return style && style->regular[mask & 0x0f] ? style->regular[mask & 0x0f] : sPowerPoleForDirectionsFlag[mask & 0x0f];
+    mask &= 0x0f;
+    // SC4SIM.dll's ResolvePoleInstanceForDirectionMask: a lone-diagonal pole of a FAR drag takes the drag heading's FAR key of
+    // the active style, else of [PowerPoles.FAR]; junctions and everything else the regular table.
+    if (g_farDragActive && (mask == 0x2 || mask == 0x8)) {
+        const native::SimSettings& sim = native::DllModsOn().simSettings;
+        std::uint32_t resolved = style ? style->far[g_farDragHeading] : 0;
+        const char* source = "active style";
+        if (!resolved && sim.hasFarDefault && sim.farDefault.far[g_farDragHeading]) {
+            resolved = sim.farDefault.far[g_farDragHeading];
+            source = "[PowerPoles.FAR] default";
+        }
+        if (sim.debugLog)
+            std::fprintf(stderr, "SC4SIM: [FAR] model select FAR-%s.%s (mask 0x%X) -> %s\n", kFarRatioLabels[g_farDragHeading / 4],
+                         kFarOrientNames[g_farDragHeading % 4], mask, resolved ? source : "REG/vanilla fallback (no FAR key)");
+        if (resolved) return resolved;
+    }
+    return style && style->regular[mask] ? style->regular[mask] : sPowerPoleForDirectionsFlag[mask];
+}
+
+// SC4SIM.dll's FarDrawNetworkLineHook (the power tool's DrawNetworkLine slot). Off (SC4SIM's power poles off, Shift held, a
+// heading nearest an axis or the diagonal, no whole period inside the city) it is the base drag. Otherwise the cursor snaps
+// to the nearest whole number of FAR periods and the drag becomes one single-cell straight step per period node; a drag that
+// ends on the city's edge keeps the periods that fit and steps on to the edge cell, so the neighbor connection sees it leave.
+bool cSC4PowerLineTool::DrawNetworkLine(SC4PointU& start, SC4PointU& end, bool allowDiagonals, std::uint32_t networkType) {
+    g_farDragActive = false;
+    const native::DllMods& mods = native::DllModsOn();
+    if (!mods.sim || !mods.simSettings.powerPoles || (wincompat::GetAsyncKeyState(0x10) & 0x8000) != 0) {
+        g_farSnapAnchorValid = false;
+        return cSC4NetworkTool::DrawNetworkLine(start, end, allowDiagonals, networkType);
+    }
+    const std::int32_t dx = static_cast<std::int32_t>(end.x) - static_cast<std::int32_t>(start.x);
+    const std::int32_t dz = static_cast<std::int32_t>(end.z) - static_cast<std::int32_t>(start.z);
+    const auto adx = static_cast<std::uint32_t>(std::abs(dx)), adz = static_cast<std::uint32_t>(std::abs(dz));
+    if (adx == 0 && adz == 0) {
+        g_farSnapAnchorValid = false;
+        return cSC4NetworkTool::DrawNetworkLine(start, end, allowDiagonals, networkType);
+    }
+    const std::uint32_t candidate = SelectSnapCandidate(start.x, start.z, adx, adz);
+    if (candidate == kAxisCandidate || candidate == kDiagonalCandidate)
+        return cSC4NetworkTool::DrawNetworkLine(start, end, allowDiagonals, networkType);
+
+    const FarRatio ratio = kFarRatios[candidate - 1];
+    const auto cityX = static_cast<std::uint32_t>(cityWidth_), cityZ = static_cast<std::uint32_t>(cityHeight_);
+    const bool majorIsX = adx >= adz;
+    const std::uint32_t majorLen = majorIsX ? adx : adz, minorLen = majorIsX ? adz : adx;
+    const int majorSign = (majorIsX ? dx : dz) > 0 ? 1 : -1;
+    const int minorSign = (majorIsX ? dz : dx) > 0 ? 1 : -1;
+    const SC4PointU requested{end.x, end.z};
+    const bool exitsNegX = dx < 0 && requested.x == 0, exitsPosX = dx > 0 && requested.x + 1 == cityX;
+    const bool exitsNegZ = dz < 0 && requested.z == 0, exitsPosZ = dz > 0 && requested.z + 1 == cityZ;
+    const bool boundaryTerminal = exitsNegX || exitsPosX || exitsNegZ || exitsPosZ;
+    std::uint32_t periods = boundaryTerminal ? std::min(majorLen / ratio.run, minorLen / ratio.rise)
+                                             : (majorLen + ratio.run / 2) / ratio.run;
+    const auto nodeCell = [&](std::uint32_t period) {
+        const int du = majorSign * static_cast<int>(period * ratio.run);
+        const int dv = minorSign * static_cast<int>(period * ratio.rise);
+        return SC4PointU{static_cast<std::uint32_t>(static_cast<int>(start.x) + (majorIsX ? du : dv)),
+                         static_cast<std::uint32_t>(static_cast<int>(start.z) + (majorIsX ? dv : du))};
+    };
+    for (; periods >= 1; --periods) {
+        const SC4PointU last = nodeCell(periods);
+        if (last.x < cityX && last.z < cityZ) break;
+    }
+    if (periods < 1) return cSC4NetworkTool::DrawNetworkLine(start, end, allowDiagonals, networkType);
+
+    const SC4PointU lastNode = nodeCell(periods);
+    const SC4PointU terminal = boundaryTerminal ? requested : lastNode;
+    std::vector<SC4PointU> cells;
+    for (std::uint32_t p = 0; p < periods; ++p) cells.push_back(nodeCell(p));
+    if (!(terminal == lastNode)) {
+        const int tailMajor = majorIsX ? static_cast<int>(terminal.x) - static_cast<int>(lastNode.x)
+                                       : static_cast<int>(terminal.z) - static_cast<int>(lastNode.z);
+        const int tailMinor = majorIsX ? static_cast<int>(terminal.z) - static_cast<int>(lastNode.z)
+                                       : static_cast<int>(terminal.x) - static_cast<int>(lastNode.x);
+        if (tailMajor * majorSign < 0 || tailMinor * minorSign < 0) {
+            std::fprintf(stderr, "SC4SIM: [FAR] boundary transition reverses direction; falling back\n");
+            return cSC4NetworkTool::DrawNetworkLine(start, end, allowDiagonals, networkType);
+        }
+        cells.push_back(lastNode);
+    }
+    cells.push_back(terminal);
+
+    // The DLL lets the base tool lay a straight drag of as many cells along the city's edge row first (its buffers, and the
+    // rest of the base drag's state), then writes the node steps over it.
+    const auto total = static_cast<std::uint32_t>(cells.size());
+    SC4PointU fakeStart{}, fakeEnd{};
+    if (total <= cityX) {
+        fakeStart = SC4PointU{0, start.z};
+        fakeEnd = SC4PointU{total - 1, start.z};
+    } else if (total <= cityZ) {
+        fakeStart = SC4PointU{start.x, 0};
+        fakeEnd = SC4PointU{start.x, total - 1};
+    } else {
+        std::fprintf(stderr, "SC4SIM: [FAR] route needs %u cells, exceeds city bounds (%ux%u); falling back to vanilla drag\n",
+                     total, cityX, cityZ);
+        return cSC4NetworkTool::DrawNetworkLine(start, end, allowDiagonals, networkType);
+    }
+    if (!cSC4NetworkTool::DrawNetworkLine(fakeStart, fakeEnd, allowDiagonals, networkType)) {
+        std::fprintf(stderr, "SC4SIM: [FAR] vanilla allocation drag failed; falling back\n");
+        return cSC4NetworkTool::DrawNetworkLine(start, end, allowDiagonals, networkType);
+    }
+    if (steps_.size() < total || cells_.size() < total) {
+        std::fprintf(stderr, "SC4SIM: [FAR] vanilla drag produced %zu steps/%zu cells, need %u/%u; falling back\n", steps_.size(),
+                     cells_.size(), total, total);
+        return cSC4NetworkTool::DrawNetworkLine(start, end, allowDiagonals, networkType);
+    }
+    cells_.assign(cells.begin(), cells.end());
+    steps_.resize(total);
+    for (std::uint32_t i = 0; i < total; ++i) steps_[i] = tDraggedStep{i, i, 0};
+    totalSteps_ = static_cast<int>(total);
+    straightSteps_ = static_cast<int>(total);
+    stepIsHorizontal_ = false;
+    // AttemptNeighborConnections' outward probe: the crossed edge (at a corner the major axis's), else the major direction.
+    int neighborDirection = 0;
+    if ((majorIsX && (exitsNegX || exitsPosX)) || (!majorIsX && !(exitsNegZ || exitsPosZ) && (exitsNegX || exitsPosX)))
+        neighborDirection = exitsPosX ? 4 : 0;
+    else if (exitsNegZ || exitsPosZ)
+        neighborDirection = exitsPosZ ? 6 : 2;
+    else if (majorIsX)
+        neighborDirection = majorSign > 0 ? 4 : 0;
+    else
+        neighborDirection = majorSign > 0 ? 6 : 2;
+    directionA_ = neighborDirection;
+    directionB_ = neighborDirection;
+    end = terminal;
+    const bool signsAgree = majorSign == minorSign;
+    const std::uint32_t orient = majorIsX ? (signsAgree ? 0u : 1u) : (signsAgree ? 2u : 3u);
+    const std::uint32_t heading = (candidate - 1) * 4 + orient;
+    static std::uint32_t lastLogged = 0xffffffffu;
+    if (mods.simSettings.debugLog && heading != lastLogged)
+        std::fprintf(stderr, "SC4SIM: [FAR] drag snapped to FAR-%s.%s (%s-major, run/rise=%u/%u, majorSign=%d, minorSign=%d)\n",
+                     kFarRatioLabels[candidate - 1], kFarOrientNames[orient], majorIsX ? "x" : "z", ratio.run, ratio.rise, majorSign,
+                     minorSign);
+    lastLogged = heading;
+    g_farDragHeading = heading;
+    g_farDragRun = ratio.run;
+    g_farDragActive = true;
+    return true;
 }
 
 bool cSC4PowerLineTool::CyclePoleStyle(bool backward) {
@@ -485,6 +682,9 @@ void cSC4PowerLineTool::DeterminePolePositions() {
         ~SpacingScope() { field = saved; }
     } spacing{poleSpacing_, poleSpacing_};
     if (const native::PowerPoleStyle* style = ActivePoleStyle(); style && style->maxCellsBetweenPoles > 0) poleSpacing_ = style->maxCellsBetweenPoles;
+    // A FAR drag's steps are whole periods: the spacing in cells becomes the nearest number of periods (at least one).
+    if (g_farDragActive && g_farDragRun > 0)
+        poleSpacing_ = std::max(1, (poleSpacing_ + static_cast<int>(g_farDragRun / 2)) / static_cast<int>(g_farDragRun));
     IPowerLineToolHost* host = GetPowerLineToolHost();
     std::vector<tLineInfo> segment;
     const int anchorCount = static_cast<int>(anchors_.size());
@@ -1204,6 +1404,7 @@ void cSC4PowerLineTool::ReadPowerPoleInfos() {
 
 // 0x1002ed32a
 bool cSC4PowerLineTool::Shutdown() {
+    ForgetFarDrag();   // SC4SIM.dll flushes its drag state with the city
     if (powerLineInited_) {
         powerLineInited_ = false;
         return cSC4NetworkTool::Shutdown();

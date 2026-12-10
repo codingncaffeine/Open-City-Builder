@@ -13,6 +13,7 @@
 #include "rz/cRZString.h"
 #include "sc4/PowerLineOccupant.h"
 #include "sc4/PowerLineTool.h"
+#include "sc4/DllMods.h"
 
 static int failures = 0;
 #define CHECK(c)                                                       \
@@ -36,6 +37,7 @@ struct NetworkToolTestAccess {
     static int& StraightSteps(cSC4NetworkTool& t) { return t.straightSteps_; }
     static bool& Unknown98(cSC4NetworkTool& t) { return t.unknown98_; }
     static int& FailureReason(cSC4NetworkTool& t) { return t.failureReason_; }
+    static int& DirectionA(cSC4NetworkTool& t) { return t.directionA_; }
 };
 
 // Access to the derived members the public interface cannot reach (PowerLineTool.h friend).
@@ -1098,6 +1100,53 @@ int main() {
         CHECK(pole->refs == 1);  // quirk: the destructor drops the list without releasing the pole
         SetNetworkToolHost(nullptr);
         SetPowerLineToolHost(nullptr);
+    }
+
+    // ---- SC4SIM.dll's FAR drags (40 x 40 city) -------------------------------------------------------------------------------
+    {
+        static native::DllMods mods;
+        mods.sim = true;
+        mods.simSettings.hasFarDefault = true;
+        mods.simSettings.farDefault.far[4] = 0xabcd0004u;   // FAR-2.XP
+        for (int pass = 0; pass < 2; ++pass) {
+            native::g_dllModsHook = pass == 0 ? +[] { return static_cast<const native::DllMods*>(&mods); } : nullptr;
+            Fixture f;
+            auto& cells = NetworkToolTestAccess::Cells(*f.tool);
+            auto& steps = NetworkToolTestAccess::Steps(*f.tool);
+            // 10 x 5 is the 1:2 slope: five whole periods, one single-cell straight step per node
+            SC4PointU start = Point(5, 5), end = Point(15, 10);
+            CHECK(f.tool->DrawNetworkLine(start, end, true, 5));
+            std::uint32_t heading = 99;
+            if (pass == 0) {
+                CHECK(cSC4PowerLineTool::FarDragActive(&heading) && heading == 4);
+                CHECK(cells.size() == 6 && steps.size() == 6 && NetworkToolTestAccess::TotalSteps(*f.tool) == 6);
+                CHECK(NetworkToolTestAccess::StraightSteps(*f.tool) == 6);
+                if (cells.size() == 6) CHECK(cells[1] == Point(7, 6) && cells[5] == Point(15, 10));
+                if (steps.size() == 6) CHECK(steps[3].firstCell == 3 && steps[3].lastCell == 3);
+                CHECK(end == Point(15, 10));
+                // a lone-diagonal pole of the drag takes the FAR key ([PowerPoles.FAR] here), a junction the regular table
+                CHECK(cSC4PowerLineTool::PoleInstanceForMask(0x2) == 0xabcd0004u);
+                CHECK(cSC4PowerLineTool::PoleInstanceForMask(0x3) == cSC4PowerLineTool::sPowerPoleForDirectionsFlag[3]);
+                // the cursor between nodes snaps to the nearest whole period along the major axis: 9 x 5 -> five periods
+                end = Point(14, 10);
+                CHECK(f.tool->DrawNetworkLine(start, end, true, 5) && end == Point(15, 10));
+                // a drag ending on the east edge keeps the periods that fit and steps on to the edge cell
+                end = Point(39, 20);
+                CHECK(f.tool->DrawNetworkLine(start, end, true, 5));
+                CHECK(cells.size() == 17 && end == Point(39, 20));
+                if (cells.size() == 17) CHECK(cells[14] == Point(33, 19) && cells[15] == Point(35, 20) && cells[16] == Point(39, 20));
+                CHECK(NetworkToolTestAccess::DirectionA(*f.tool) == 4);
+                // an axis or 45-degree heading is the regular drag
+                end = Point(15, 15);
+                CHECK(f.tool->DrawNetworkLine(start, end, true, 5) && !cSC4PowerLineTool::FarDragActive());
+            } else {
+                CHECK(!cSC4PowerLineTool::FarDragActive());   // retail: the regular drag
+                CHECK(cells.size() > 6);
+                CHECK(cSC4PowerLineTool::PoleInstanceForMask(0x2) == cSC4PowerLineTool::sPowerPoleForDirectionsFlag[2]);
+            }
+            cSC4PowerLineTool::ForgetFarDrag();
+        }
+        native::g_dllModsHook = nullptr;
     }
 
     SetNetworkToolHost(nullptr);

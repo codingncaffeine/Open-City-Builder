@@ -561,6 +561,10 @@ struct PoleCustom {
     // only when its FSH (group 0x1abe787d) exists, then it joins the pole texture registry
     std::uint32_t wireTexture = 0, buoyTexture = 0, floorTexture = 0, wallTexture = 0;
     bool followSpan = false;   // 0xb22a0011: the pad turns with the span
+    // 0xb22a000d: the heading (degrees) the custom attach points were made for, kept in [0, pi) radians; without it the
+    // direction's nominal 0 / 45 / 90 / 135 degrees
+    bool hasAttachBasis = false;
+    float attachBasis = 0.0f;
     float Width(std::size_t i) const { return i < widthScales.size() ? widthScales[i] : widthScale; }
     float Sag(std::size_t i) const { return i < sagScales.size() ? sagScales[i] : sagScale; }
     float MaxSag(std::size_t i) const { return i < maxSags.size() ? maxSags[i] : maxSag; }
@@ -629,6 +633,12 @@ const PoleCustom* CustomOf(cISCResExemplar* exemplar) {
         else std::fprintf(stderr, "SC4SIM: power pole %s texture 0x%08x has no FSH in group 0x1abe787d: vanilla kept\n", use, instance);
     };
     cSCPropertyHelp::GetPropertyValue(holder, 0xb22a0011, c.followSpan);
+    if (cSCPropertyHelp::GetPropertyValue(holder, 0xb22a000d, v) && std::isfinite(v)) {
+        constexpr float kPi = 3.14159265358979323846f;
+        c.attachBasis = std::fmod(v * (kPi / 180.0f), kPi);
+        if (c.attachBasis < 0.0f) c.attachBasis += kPi;
+        c.hasAttachBasis = true;
+    }
     texture(0xb22a000f, c.wireTexture, "wire");
     texture(0xb22a0010, c.buoyTexture, "buoy");
     texture(0xb22a000b, c.floorTexture, "floor");
@@ -658,18 +668,36 @@ static const PoleCustom* BuoySource(const PoleCustom* owner, const PoleCustom* o
     return other && other->buoy ? other : nullptr;
 }
 
-// The attach points of one direction in world space: the exemplar's own when it has them, else the vanilla four.
-void cSC4PowerPoleOccupant::GetAttachPoints(std::uint8_t direction, std::vector<cS3DVector3>& out) {
+// The attach points of one direction in world space: the exemplar's own when it has them, else the vanilla four; SC4SIM.dll
+// turns each model-local offset by `yaw` first (RotateOffsetAroundY).
+void cSC4PowerPoleOccupant::GetAttachPoints(std::uint8_t direction, std::vector<cS3DVector3>& out, float yaw) {
     out.clear();
+    const float c = std::cos(yaw), s = std::sin(yaw);
+    const auto place = [&](float x, float y, float z) {
+        if (yaw != 0.0f) {
+            const float turnedX = x * c - z * s;
+            z = x * s + z * c;
+            x = turnedX;
+        }
+        out.push_back(cS3DVector3{x + position_[0], y + position_[1], z + position_[2]});
+    };
     const PoleCustom* custom = CustomOf(GetDefaultExemplar());
     if (custom && !custom->attach[direction & 3].empty()) {
-        for (const cS3DVector3& p : custom->attach[direction & 3])
-            out.push_back(cS3DVector3{p.x + position_[0], p.y + position_[1], p.z + position_[2]});
+        for (const cS3DVector3& p : custom->attach[direction & 3]) place(p.x, p.y, p.z);
         return;
     }
     cS3DVector3 points[4];
     GetLineConnectionPoints(direction, points);
-    out.assign(points, points + 4);
+    for (const cS3DVector3& p : points) place(p.x - position_[0], p.y - position_[1], p.z - position_[2]);
+}
+
+// SC4SIM.dll's AttachBasisAngle: the heading this pole's attach points were made for in a direction, the exemplar's basis
+// when it has custom points there, else the direction's nominal angle.
+float cSC4PowerPoleOccupant::AttachBasis(std::uint8_t direction) {
+    constexpr float kPi = 3.14159265358979323846f;
+    const PoleCustom* custom = CustomOf(GetDefaultExemplar());
+    if (custom && custom->hasAttachBasis && !custom->attach[direction & 3].empty()) return custom->attachBasis;
+    return static_cast<float>(direction & 3) * (kPi / 4.0f);
 }
 
 void cSC4PowerPoleOccupant::ForgetCustomizations() { g_poleCustoms.clear(); }
@@ -732,14 +760,34 @@ void cSC4PowerPoleOccupant::BuildCurves(cSC4PowerPoleOccupant* other, std::uint8
     const PoleCustom* mineCustom = CustomOf(GetDefaultExemplar());
     const PoleCustom* theirCustom = other ? CustomOf(other->GetDefaultExemplar()) : nullptr;
     const PoleCustom* look = Appearance(mineCustom, theirCustom);
+    // SC4SIM.dll's ComputeSpanBearing + WrapYaw: each end's turn from the heading its points were made for to the span's real
+    // bearing (undirected, [0, pi)); zero on every span at its nominal angle.
+    float yawMine = 0.0f, yawTheirs = 0.0f;
+    if (other && PoleCustomizationOn()) {
+        constexpr float kPi = 3.14159265358979323846f;
+        const float dx = other->position_[0] - position_[0], dz = other->position_[2] - position_[2];
+        if (dx != 0.0f || dz != 0.0f) {
+            float bearing = std::atan2(dz, dx);
+            if (bearing < 0.0f) bearing += kPi;
+            const auto wrap = [&](float delta) {
+                while (delta > kPi / 2.0f) delta -= kPi;
+                while (delta <= -kPi / 2.0f) delta += kPi;
+                return delta;
+            };
+            yawMine = wrap(bearing - AttachBasis(direction));
+            yawTheirs = wrap(bearing - other->AttachBasis(direction));
+        }
+    }
+    constexpr float kYawEpsilon = 0.01f;
     const bool custom = (mineCustom && !mineCustom->attach[direction & 3].empty()) ||
-                        (theirCustom && !theirCustom->attach[direction & 3].empty()) || (look && look->sag);
+                        (theirCustom && !theirCustom->attach[direction & 3].empty()) || (look && look->sag) ||
+                        std::fabs(yawMine) > kYawEpsilon || std::fabs(yawTheirs) > kYawEpsilon;
     if (custom) {
         // SC4SIM.dll's ApplyConnectionCustomization: as many strands as the poles share, wire i to wire i, the sag of each
         // scaled and capped; over water the buoy strands get the source pole's point count (t = k / count, k = 1..count).
         std::vector<cS3DVector3> mine, theirs;
-        GetAttachPoints(direction, mine);
-        other->GetAttachPoints(direction, theirs);
+        GetAttachPoints(direction, mine, yawMine);
+        other->GetAttachPoints(direction, theirs, yawTheirs);
         const std::size_t count = std::min(mine.size(), theirs.size());
         const PoleCustom* buoys = overWater ? BuoySource(mineCustom, theirCustom) : nullptr;
         const int buoyPoints = buoys ? buoys->buoyPoints : 3;
