@@ -2,6 +2,7 @@
 #include "platform/DetTrace.h"
 #include "platform/SimClock.h"
 #include "sc4/PathFinder.h"
+#include "sc4/NamSettings.h"
 
 #include <algorithm>
 #include <chrono>
@@ -394,9 +395,13 @@ bool cSC4PathFinder::FindNearestStandardDest() {
         if (((destinationFlags_ >> k) & 1) && host_->FreeDestinations(k) != 0) any = true;
     if (!any) return false;
     SC4RectInt32 bounds{-1, -1, cityWidth_, cityDepth_};
-    if (startRect_.x0 < 0) { bounds.x0 = 0; excludeRect_ = {-1, -1, -1, cityDepth_}; }
+    // NAM.dll's commute loop patch (Windows 006d7ebe / 006d7ef0): a trip from the west or north neighbor leaves the north-west
+    // corner edges out of the search too, so it cannot settle on the other of those two neighbors.
+    const native::NamSettings* nam = native::NamOn();
+    const bool namCommuteLoop = nam && nam->commuteLoop;
+    if (startRect_.x0 < 0) { bounds.x0 = 0; if (namCommuteLoop) bounds.z0 = 0; excludeRect_ = {-1, -1, -1, cityDepth_}; }
     else if (startRect_.x1 == cityWidth_) { bounds.x1 = cityWidth_ - 1; excludeRect_ = {cityWidth_, -1, cityWidth_, cityDepth_}; }
-    else if (startRect_.z0 < 0) { bounds.z0 = 0; excludeRect_ = {-1, -1, cityWidth_, -1}; }
+    else if (startRect_.z0 < 0) { bounds.z0 = 0; if (namCommuteLoop) bounds.x0 = 0; excludeRect_ = {-1, -1, cityWidth_, -1}; }
     else if (startRect_.z1 == cityDepth_) { bounds.z1 = cityDepth_ - 1; excludeRect_ = {-1, cityDepth_, cityWidth_, cityDepth_}; }
     SC4RectInt32 r = startRect_;
     std::vector<std::pair<int, int>> candidates;
@@ -532,7 +537,11 @@ bool cSC4PathFinder::AtGoal(TripNode* node, bool cannotEnd) {
     const int x = node->x, z = node->z;
     auto inCity = [&](int cx, int cz) { return unsigned(cx) < unsigned(cityWidth_) && unsigned(cz) < unsigned(cityDepth_); };
     if (destinationFilter_ == 0) {
-        if (inCity(x, z) || InRect(startRect_, x, z) || InRect(excludeRect_, x, z)) {
+        // NAM.dll (Windows 006d79bf): a node on the west or north edge of a trip that came in from the west or north never ends
+        // in that neighbor's pool, which would be a neighbor-to-neighbor route between the two.
+        const native::NamSettings* nam = native::NamOn();
+        const bool namNorthWestLoop = nam && nam->commuteLoop && (x == -1 || z == -1) && excludeRect_.x0 == -1 && excludeRect_.z0 == -1;
+        if (inCity(x, z) || InRect(startRect_, x, z) || InRect(excludeRect_, x, z) || namNorthWestLoop) {
             if (cannotEnd) return false;
             for (int d = 0; d < 4; ++d) {
                 const int nx = x + kCellStepX[d], nz = z + kCellStepZ[d];
@@ -597,6 +606,8 @@ bool cSC4PathFinder::AtGoal(TripNode* node, bool cannotEnd) {
 int cSC4PathFinder::FindPath() {
     if (!initialized_) return 0;
     platform::DetTrace("findpath", (std::uint64_t(maxWorkTime_) << 32) | tripFlags_);
+    const native::NamSettings* namSettings = native::NamOn();
+    const bool namRailPrior = namSettings && namSettings->verticalPathSeparation;
     using Clock = std::chrono::steady_clock;
     const Clock::time_point deadline = platform::ClockNow() + std::chrono::milliseconds(maxWorkTime_);
     trafficArrived_ = 0;
@@ -671,7 +682,8 @@ int cSC4PathFinder::FindPath() {
             TripNode* p = c->parent;
             std::uint8_t exits = std::uint8_t((host_->Connections(t, x, z) >> (4 * s)) & 0xf);
             if (kProhibitSharpTurns[t] && p) exits = std::uint8_t(exits & ~((1u << s) | (1u << (p->direction & 3))));
-            const bool carCheck = kNetworkOfType[t] == 1 && p;
+            // NAM.dll (Windows hook 006d95b1): the rail travel types check the previous trip connection too, as cars do.
+            const bool carCheck = p && (kNetworkOfType[t] == 1 || (kProhibitSharpTurns[t] && namRailPrior));
             const std::uint16_t prior = carCheck ? host_->PriorCar(s, x, z) : 0;
             const std::uint16_t switches = host_->Switches(t, x, z);
             for (int d = 0; d < 4; ++d) {

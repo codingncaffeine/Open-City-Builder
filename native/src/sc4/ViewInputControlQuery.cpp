@@ -1,5 +1,6 @@
 #include "sc4/CellKey.h"
 #include "sc4/ViewInputControlQuery.h"
+#include "sc4/NamSettings.h"
 #include "platform/Unwired.h"
 
 #include <algorithm>
@@ -3000,7 +3001,8 @@ void cSC4ViewInputControlQuery::GetNetworkOccupantTrafficInfo(cRZString& title, 
     const bool reverse = routes->ButtonToggled(legendMinimized_, 0xebb0f666);
     struct Row { int travelType; std::uint32_t name; };
     static constexpr Row kRoad[] = {{0, 0x2b8b39fe}, {1, 0x2b8b3a10}, {2, 0x8b8b3a1a}, {4, 0x8b8b3ab4}, {7, 0x2bc7e0d2}, {8, 0xcc05a60f}};
-    static constexpr Row kRail[] = {{3, 0x4b8b4693}, {5, 0xcb8c5c08}};
+    // NAM.dll's dual network transit (Windows hook 004d09d1) adds monorail to the rail rows.
+    static constexpr Row kRail[] = {{3, 0x4b8b4693}, {5, 0xcb8c5c08}, {8, 0xcc05a60f}};
     static constexpr Row kSubway[] = {{6, 0xab8b3a4a}};
     // (network type, title, rows) in the order the original asks IsOfType
     struct Kind { int type; std::uint32_t title; const Row* rows; int count; };
@@ -3008,10 +3010,13 @@ void cSC4ViewInputControlQuery::GetNetworkOccupantTrafficInfo(cRZString& title, 
                                       {3, 0x8a558a04, kRoad, 6},       {7, 0x8a558a10, kSubway, 1}, {6, 0x8b8c5cd0, kRoad, 6},
                                       {8, 0x8b8c5cbd, kRoad, 6},       {9, 0x0be09ca2, kRoad, 6},  {10, 0x4bd9fdd8, kRoad, 6},
                                       {11, 0xcbe09c9b, kRoad, 6},      {12, 0x2be09c9e, kRoad, 6}};
+    const native::NamSettings* nam = native::NamOn();
+    const bool namDual = nam && nam->dualNetworkTransit;
     for (const Kind& kind : kKinds) {
         if ((piece.types & (1u << kind.type)) == 0) continue;
         host->LoadString(kStringGroup, kind.title, title);
-        for (int i = 0; i < kind.count; ++i) {
+        const int count = kind.rows == kRail && namDual ? 3 : kind.count;
+        for (int i = 0; i < count; ++i) {
             const std::uint16_t volume = routes->EdgeDensity(piece.rect[0], piece.rect[1], kind.rows[i].travelType, reverse);
             if (volume == 0) continue;
             cRZString name;

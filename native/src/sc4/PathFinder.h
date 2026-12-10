@@ -235,6 +235,7 @@ public:
     void GetCompressedRoute(std::vector<std::uint8_t>& out, std::uint32_t& travelTypes) override;   // §4.15
     // pf2's return-leg setup writes these directly in the original (traffic-simulator.md §4.4).
     SC4RectInt32 StartRect() const { return startRect_; }
+    SC4RectInt32 EndRect() const { return endRect_; }
     std::uint16_t AllowedTravelTypes() const { return std::uint16_t(travelTypes_ & 0xffff); }
     void SetTravelTypeMasks(std::uint16_t allowed, std::uint16_t start) { travelTypes_ = std::uint32_t(allowed) | (std::uint32_t(start) << 16); }
     const float* StartingCosts() const { return startingCosts_; }

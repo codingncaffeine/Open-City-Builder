@@ -777,6 +777,10 @@ void NativeCellConnectionReport(int x0, int z0, int x1, int z1) {
                 if (cell.masks[std::size_t(t)] != 0 || cell.switches[std::size_t(t)] != 0xffff)
                     std::printf(" | type %d exits %04x changes %04x", t, cell.masks[std::size_t(t)], cell.switches[std::size_t(t)]);
             std::printf("\n");
+            // the prior-connection words (traffic-network.md §4.4: cars, and with NAM.dll's vertical path separation the rail types too)
+            const auto& prior = cell.priorCar;
+            if (prior[0] != 0xffff || prior[1] != 0xffff || prior[2] != 0xffff || prior[3] != 0xffff)
+                std::printf("cellprior: %d,%d %04x %04x %04x %04x\n", x, z, prior[0], prior[1], prior[2], prior[3]);
         }
 }
 

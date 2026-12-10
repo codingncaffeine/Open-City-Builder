@@ -33,9 +33,24 @@ namespace {
 
 constexpr int kNetworkOfType[9] = {0, 1, 1, 2, 1, 2, 3, 4, 5};      // net(t)
 constexpr std::uint32_t kPathTypeOfNetwork[6] = {2, 1, 3, 4, 6, 7};  // pt(n)
+// SetConnection 0x0070EAB0 marks the next cell's prior-car word for the car network's travel types; NAM.dll (hook 0070eae7)
+// for every multi-level travel type: car, bus, passenger train, truck, freight train, elevated train, monorail.
+bool PriorMarks(int t) {
+    if (const native::NamSettings* nam = native::NamOn(); nam && nam->verticalPathSeparation) return t != 0 && t != 6;   // not walking, not the subway
+    return kNetworkOfType[t] == 1;
+}
 // Network types that take part in traffic (all but pipes and power lines) and the transit networks each carries.
 constexpr bool kTakesPart[13] = {true, true, true, true, false, false, true, true, true, true, true, true, true};
 constexpr std::uint8_t kTransitMask[13] = {3, 4, 2, 3, 0, 0, 3, 8, 0x10, 0x20, 3, 3, 2};
+// NAM.dll's dual network transit (default off; Windows table 00ab3174): roads, streets and avenues also carry light rail, rail
+// also carries monorail.
+std::uint8_t TransitMaskOf(int k) {
+    if (const native::NamSettings* nam = native::NamOn(); nam && nam->dualNetworkTransit) {
+        if (k == 0 || k == 3 || k == 6) return std::uint8_t(kTransitMask[k] | 0x10);
+        if (k == 1) return std::uint8_t(kTransitMask[k] | 0x20);
+    }
+    return kTransitMask[k];
+}
 constexpr std::uint32_t kNext[20] = {16, 14, 4, 7, 5, 11, 10, 6, 0, 0, 12, 3, 13, 19, 15, 2, 17, 18, 15, 8};
 constexpr int kSideX[4] = {-1, 0, 1, 0}, kSideZ[4] = {0, -1, 0, 1};
 constexpr std::uint32_t kNetworkFlagNoTraffic = 0x200000, kNetworkFlagBridge = 0x40000;
@@ -398,7 +413,7 @@ void cSC4TrafficSimulator::DoConnectionsChanged(int x1, int z1, int x2, int z2) 
     auto setConnection = [&](int x, int z, int entry, int exit, int t) {   // SetConnection 0x0070EAB0
         CellConnections(x, z).masks[std::size_t(t)] |= std::uint16_t(1u << (exit + 4 * entry));
         const int nx = x + kSideX[exit], nz = z + kSideZ[exit];
-        if (kNetworkOfType[t] == 1 && unsigned(nx) < unsigned(cellsX_) && unsigned(nz) < unsigned(cellsZ_))
+        if (PriorMarks(t) && unsigned(nx) < unsigned(cellsX_) && unsigned(nz) < unsigned(cellsZ_))
             CellConnections(nx, nz).priorCar[std::size_t((exit + 2) & 3)] |= std::uint16_t(0x1111u << entry);
     };
     // Lane continuity (RemoveBadElevatedPaths 0x00715940, §4.4): a car leaving through `exit` after entering from `entry` may only
@@ -429,6 +444,39 @@ void cSC4TrafficSimulator::DoConnectionsChanged(int x1, int z1, int x2, int z2) 
             other->Release();
         }
     };
+    // NAM.dll's vertical path separation (Windows hook 0071ab60, nam-dll PathJumping.cpp SetConnections): lane continuity for
+    // cars, trains, light rail and monorail, each on its own path type, the prior-cell bits of every network ORed into the same
+    // word; the entry/exit nibble is cleared first only while it still says "anything". Tunnel portal cells are skipped.
+    const native::NamSettings* nam = native::NamOn();
+    const bool namPaths = nam && nam->verticalPathSeparation;
+    auto namLaneContinuity = [&](int cx, int cz, cISC4PathInfo* paths, int entry, int exit, int n) {
+        std::uint16_t& word = CellConnections(cx, cz).priorCar[std::size_t(entry)];
+        const std::uint16_t keep = std::uint16_t(~(0xfu << (4 * exit)));
+        if ((word | keep) == 0xffff) word &= keep;
+        if (!paths) return;
+        const std::uint32_t pathType = kPathTypeOfNetwork[n];
+        std::vector<std::uint32_t> keys;
+        paths->GetPathsFromEntryEdge(pathType, std::uint8_t(entry), keys);
+        const int px = cx + kSideX[entry], pz = cz + kSideZ[entry];
+        for (std::uint32_t key : keys) {
+            if ((key & 0xff) != std::uint32_t(exit)) continue;
+            const tPath* path = paths->GetPath(key, nullptr);
+            if (!path || path->points.empty()) continue;
+            std::vector<cSC4NetworkOccupant*> previous;
+            if (unsigned(px) < unsigned(cellsX_) && unsigned(pz) < unsigned(cellsZ_)) host_->NetworkOccupantsInRect(px, pz, px, pz, previous);
+            for (cSC4NetworkOccupant* other : previous) {
+                cISC4PathInfo* otherPaths = other->HasAnyNetworkFlag(0x1f4f) ? other->GetPathInfo() : nullptr;
+                if (otherPaths) {
+                    std::uint16_t mask = 0;
+                    for (std::uint32_t k : otherPaths->GetPathsNearEndPoint(pathType, path->points.front(), 0xff,
+                                                                            std::uint8_t((entry + 2) & 3), 4.0f))
+                        mask = std::uint16_t(mask | (1u << ((k >> 8) & 0xff)));
+                    word = std::uint16_t(word | ((mask & 0xf) << (4 * exit)));
+                }
+                other->Release();
+            }
+        }
+    };
     for (cSC4NetworkOccupant* occupant : occupants) {
         bool takesPart = false;
         for (int k = 0; k < 13 && !takesPart; ++k) takesPart = kTakesPart[k] && occupant->IsOfType(std::uint32_t(k));
@@ -452,10 +500,14 @@ void cSC4TrafficSimulator::DoConnectionsChanged(int x1, int z1, int x2, int z2) 
                             for (int t = 0; t < 9; ++t) {
                                 if (kNetworkOfType[t] != n) continue;
                                 CellConnections(cx, cz).masks[std::size_t(t)] |= std::uint16_t(1u << (x + 4 * e));
-                                if (t == 1) {
+                                if (t == 1 && !namPaths) {
                                     if (!pathsFetched) { paths = occupant->GetPathInfo(); pathsFetched = true; }
                                     laneContinuity(cx, cz, paths, e, x);
                                 }
+                            }
+                            if (namPaths && n != 0 && n != 3 && !TunnelAt(cx, cz)) {   // car, train, light rail, monorail networks
+                                if (!pathsFetched) { paths = occupant->GetPathInfo(); pathsFetched = true; }
+                                namLaneContinuity(cx, cz, paths, e, x, n);
                             }
                         }
                         if (!found) {
@@ -481,7 +533,7 @@ void cSC4TrafficSimulator::DoConnectionsChanged(int x1, int z1, int x2, int z2) 
                     if (occupant->HasAnyNetworkFlag(kNetworkFlagBridge)) info->flag7 |= 1;
                     int type = -1;
                     for (int k = 0; k < 13; ++k) {
-                        if (!((kTransitMask[k] >> n) & 1) || !occupant->IsOfType(std::uint32_t(k))) continue;
+                        if (!((TransitMaskOf(k) >> n) & 1) || !occupant->IsOfType(std::uint32_t(k))) continue;
                         if (k == 3 && type != -1) continue;
                         if (k == 0 && type == 2) continue;
                         type = k;
@@ -653,7 +705,7 @@ void cSC4TrafficSimulator::ApplyTransitSwitches(const SC4RectInt32& r1) {
         if (t < 0 || t > 8) return;                                         // port guard: no shipped rule names another type
         CellConnections(x, z).masks[std::size_t(t)] |= std::uint16_t(1u << (exit + 4 * entry));
         const int nx = x + kSideX[exit], nz = z + kSideZ[exit];
-        if (kNetworkOfType[t] == 1 && inCity(nx, nz)) CellConnections(nx, nz).priorCar[std::size_t((exit + 2) & 3)] |= std::uint16_t(0x1111u << entry);
+        if (PriorMarks(t) && inCity(nx, nz)) CellConnections(nx, nz).priorCar[std::size_t((exit + 2) & 3)] |= std::uint16_t(0x1111u << entry);
     };
     const auto hasExit = [&](int x, int z, int t, int exit) {   // some entry of the cell leads out through `exit`
         return ((CellConnections(x, z).masks[std::size_t(t)] >> exit) & 0x1111) != 0;

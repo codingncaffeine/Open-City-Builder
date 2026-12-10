@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <set>
 
+#include "sc4/NamSettings.h"
 #include "sc4/PathFinder.h"
 
 static int failures = 0;
@@ -54,6 +55,27 @@ struct RoadHost : IPathFinderHost {
     float InverseMaxSpeed(int t, int) override { return t == 1 ? 0.5f : 3.4028235e38f; }
     bool AffectedByTraffic(int) override { return false; }
 };
+// A 12 x 9 city entered from the west neighbor at (-1, 2). Destinations: the north neighbor's pool cell (0, -1), three cells
+// away, and an in-city lot at (6, 6), eight away. NAM.dll's commute loop patch keeps a west (or north) trip off the other one.
+struct NorthWestHost : IPathFinderHost {
+    int CityWidthInCells() override { return 12; }
+    int CityDepthInCells() override { return 9; }
+    float TripScaleForDisplay() override { return 1.0f; }
+    std::uint32_t TripCapacityLimit() override { return 0; }
+    std::uint32_t UsedTripCapacity(cISCPropertyHolder*, std::uint32_t) override { return 0; }
+    std::uint32_t MaxTripCapacity(cISCPropertyHolder*, std::uint32_t) override { return 40; }
+    bool NeighborConnectionCost(int, int, float& c) override { c = 0; return true; }
+    std::uint8_t DestinationByte(int x, int z) override { return (x == 0 && z == -1) || (x == 6 && z == 6) ? 1 : 0; }
+    std::uint32_t FreeDestinations(int k) override { return k == 0 ? 2 : 0; }
+    bool LotAtCell(int x, int z, SC4RectInt32& rect, cISCPropertyHolder*& holder) override {
+        if (x == 6 && z == 6) { rect = {6, 6, 6, 6}; holder = reinterpret_cast<cISCPropertyHolder*>(this); return true; }
+        holder = nullptr;
+        return false;
+    }
+    cISCPropertyHolder* NeighborPool(int, int x, int z) override { return x == 0 && z == -1 ? reinterpret_cast<cISCPropertyHolder*>(this) : nullptr; }
+};
+native::NamSettings g_nam;
+const native::NamSettings* NamTest() { return &g_nam; }
 }  // namespace
 
 int main() {
@@ -345,6 +367,39 @@ int main() {
         for (int x = 1; x <= 8; ++x) oneWay.conn[x][5] = std::uint16_t(1u << (2 + 4 * 0));
         run(oneWay, result, route, length, ex, ez, reversible);
         CHECK(result == 1 && !reversible);
+    }
+
+    // --- NAM.dll's commute loop patch (Windows 006d7ebe / 006d7ef0 / 006d79bf) ---
+    {
+        auto trial = [&](bool nam, SC4RectInt32& end, bool& poolGoal) {
+            native::g_namSettingsHook = nam ? &NamTest : nullptr;
+            NorthWestHost host;
+            cSC4PathFinder* pf = new cSC4PathFinder(&host);
+            pf->AddRef();
+            pf->Init();
+            pf->SetTripDestinationFilter(0);
+            pf->ClearAllDestinationFlags();
+            pf->SetDestinationFlag(1);
+            pf->SetStartRect({-1, 2, -1, 2});
+            end = {};
+            const bool found = pf->FindNearestStandardDest();
+            if (found) end = pf->EndRect();
+            TripNode node;
+            node.x = 0; node.z = -1; node.travelType = 1;
+            poolGoal = pf->AtGoal(&node, false);
+            pf->Release();
+            native::g_namSettingsHook = nullptr;
+        };
+        SC4RectInt32 end{};
+        bool poolGoal = false;
+        trial(false, end, poolGoal);   // retail: the north neighbor's cell is the nearest standard destination and a goal
+        CHECK(end.x0 == 0 && end.z0 == -1 && end.x1 == 0 && end.z1 == -1 && poolGoal);
+        trial(true, end, poolGoal);    // NAM: the in-city lot, and the north neighbor's pool is no goal for a west trip
+        CHECK(end.x0 == 6 && end.z0 == 6 && end.x1 == 6 && end.z1 == 6 && !poolGoal);
+        g_nam.commuteLoop = false;     // NAM.ini EnableCommuteLoopPatch=false: retail again
+        trial(true, end, poolGoal);
+        CHECK(end.x0 == 0 && end.z0 == -1 && poolGoal);
+        g_nam.commuteLoop = true;
     }
 
     // --- shutdown ---
