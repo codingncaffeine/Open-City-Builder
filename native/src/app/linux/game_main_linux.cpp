@@ -1398,11 +1398,12 @@ bool Boot() {
         callbacks.createRegionScreen = [] { if (gAppWindow) gAppWindow->CreateRegionScreen(); };
         native::InstallLanguageFormatter();
         native::InstallRegionServices(*app, callbacks);
-        // The app's questions (quit, save) are scripted dialogs answered by a button id, and its quit ends the main loop.
+        // The app's questions (quit, save, go to the region) are nSC4UI::DoScriptedModalDialog: answered by a button id,
+        // placed centered at a third of the main window's height like the GOG build; the app's quit ends the main loop.
         // The city load installs the rest of these hooks; these two are needed from the region screen on.
         app->CityHooks().scriptedModal = [](std::uint32_t instance, std::uint32_t window) {
             if (std::getenv("SC4_DEBUG")) std::fprintf(stderr, "app: scripted dialog %08x window %08x\n", instance, window);
-            return static_cast<int>(sc4::SC4RunScriptedButtonDialog(gMgr->GetMainWindow(), instance, window));
+            return static_cast<int>(nSC4UI::DoScriptedModalDialog(instance, window));
         };
         app->CityHooks().quitFramework = [] { gQuit = true; };
         native::RegionScreenServices screen;
@@ -3245,9 +3246,11 @@ int RunScenario(const std::string& path) {
             int limit = 12;
             words >> limit;
             platform::PrintLiveSites(stdout, limit);
-        } else if (command == "regionview") {   // regionview: back to the region without the save question (RequestGoToRegionView(false), after a savecity)
+        } else if (command == "regionview") {   // regionview [ask]: back to the region; without ask no save question (RequestGoToRegionView(false), after a savecity)
+            std::string ask;
+            words >> ask;
             cSC4App* app = native::BootApplication();
-            std::printf("regionview: %s\n", app && app->RequestGoToRegionView(false) ? "done" : "refused");
+            std::printf("regionview: %s\n", app && app->RequestGoToRegionView(ask == "ask") ? "done" : "refused");
         } else if (command == "regionscroll") {   // regionscroll: the region screen's scroll window (pointer scrolling, its vector, capture, flags)
             auto* screen = gAppWindow ? dynamic_cast<sc4::cSC4WinRegionScreen*>(gAppWindow->CurrentScreen()) : nullptr;
             sc4::cSC4WinRegionScroll* scroll = screen ? screen->Scroll() : nullptr;
