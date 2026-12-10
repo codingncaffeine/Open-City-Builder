@@ -159,7 +159,7 @@ protected:
 class cSC4OrdinanceSimulator : public cIGZSerializable {
 public:
     cSC4OrdinanceSimulator() = default;
-    ~cSC4OrdinanceSimulator();
+    virtual ~cSC4OrdinanceSimulator();
 
     bool QueryInterface(std::uint32_t iid, void** out) override;
     std::uint32_t AddRef() override { return ++refCount_; }

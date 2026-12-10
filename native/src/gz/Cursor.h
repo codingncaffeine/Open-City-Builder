@@ -45,7 +45,7 @@ class cRZCursor : public cIGZCursor {
 public:
     cRZCursor();                                                 // @ 0x1000572a0
     explicit cRZCursor(const cIGZString& path);                  // @ 0x100057346 (loads the .cur file)
-    ~cRZCursor();                                                // @ 0x10005748a
+    virtual ~cRZCursor();                                                // @ 0x10005748a
 
     bool QueryInterface(std::uint32_t iid, void** out) override;                // @ 0x100057558
     std::uint32_t AddRef() override { return ++refCount_; }                     // @ 0x10005752e

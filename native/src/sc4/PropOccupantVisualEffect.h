@@ -136,8 +136,8 @@ public:
     bool StopEffect(bool instant) override;                        // @ 0x1001616cc
 
     // cISC4PropOccupant slots replaced by this class (references in the original's PropOccupant secondary table)
-    bool SetOrientation(std::int32_t orientation);                 // @ 0x1001613b4 (thunk 0x1001613d6)
-    void SetState(std::uint32_t state);                            // @ 0x100161482 (thunk 0x1001614a0)
+    bool SetOrientation(std::int32_t orientation) override;                 // @ 0x1001613b4 (thunk 0x1001613d6)
+    void SetState(std::uint32_t state) override;                            // @ 0x100161482 (thunk 0x1001614a0)
 
     // The two helpers the original also exposes (they are called from Init / RestartEffect / Set*).
     void RestartEffect();                                          // @ 0x100160b8e

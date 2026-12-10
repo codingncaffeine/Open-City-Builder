@@ -61,7 +61,7 @@ public:
     struct cParamRec { std::uint16_t offset = 0, count = 0; };
 
     cSC4VisualEffect();
-    ~cSC4VisualEffect();
+    virtual ~cSC4VisualEffect();
 
     bool QueryInterface(std::uint32_t iid, void** out) override;
     std::uint32_t AddRef() override { return ++refCount_; }

@@ -60,12 +60,6 @@ inline float Clamp01Unit(float value) {     // the [0, 1) clamp of 0x1000e3b30 (
     return value;
 }
 
-inline std::uint8_t ClampByte(int value) {
-    if (value < 0) return 0;
-    if (value > 255) return 255;
-    return static_cast<std::uint8_t>(value);
-}
-
 // The message's cIGZMessage2Standard payload interface (the original reads the payload slots of the object
 // it already holds; the port has to ask for the interface and release it again).
 class StandardMessageRef {

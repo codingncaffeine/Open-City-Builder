@@ -88,15 +88,15 @@ public:
     void SetOrientation(const float* direction);                      // @ 0x1006ce5d6 (vslot 0x70)
     bool DoMessage(cIGZMessage2* message) override;                   // @ 0x1006ce7e4
     bool DoAnimationTick(std::uint32_t data, float milliseconds) override;   // @ 0x1006ce7f4 (vslot 0x278)
-    bool DoPlayerDriveTick(float milliseconds);                       // @ 0x1006cf77c (vslot 0x3d0)
+    bool DoPlayerDriveTick(float milliseconds) override;                       // @ 0x1006cf77c (vslot 0x3d0)
     bool HandleEnterState(tAutomataState* state) override;            // @ 0x1006d2160 (vslot 0x3a8)
     bool HandleExitState(const tAutomataState* state) override;       // @ 0x1006d224a (vslot 0x3b0)
-    bool HandlePlayerDriveCommand(std::uint32_t command, bool on);    // @ 0x1006d22a6 (vslot 0x1e0)
+    bool HandlePlayerDriveCommand(std::uint32_t command, bool on) override;    // @ 0x1006d22a6 (vslot 0x1e0)
     void UpdateEffects();                                             // @ 0x1006d1e62 (vslot 0x378)
-    void SetDispatchState(std::uint32_t state);                       // @ 0x1006d54c6 (vslot 0xc8)
-    std::uint32_t GetDispatchState() const;                           // @ 0x1006d5514 (vslot 0xd0)
-    std::uint16_t GetCallNumber() const;                              // @ 0x1006d54f8 (vslot 0xb8)
-    void SetCallNumber(std::uint16_t callNumber);                     // @ 0x1006d5506 (vslot 0xc0)
+    void SetDispatchState(std::uint32_t state) override;                       // @ 0x1006d54c6 (vslot 0xc8)
+    std::uint32_t GetDispatchState() const override;                           // @ 0x1006d5514 (vslot 0xd0)
+    std::uint16_t GetCallNumber() const override;                              // @ 0x1006d54f8 (vslot 0xb8)
+    void SetCallNumber(std::uint16_t callNumber) override;                     // @ 0x1006d5506 (vslot 0xc0)
     std::uint32_t GetGZCLSID() const override { return kGZCLSID_cSC4Airplane; }   // @ 0x1006d5566
 
     // ---- drive parameters (group template blocks) ---------------------------------------------------------------
@@ -128,7 +128,7 @@ public:
     void PickRunwayDirection(const cS3DVector3& position, cS3DVector3& start, cS3DVector3& direction,
                              bool landing);                       // @ 0x1006d258c
     void PickApproachBox(const cS3DVector3& runwayEnd, const cS3DVector3& direction);   // @ 0x1006d2932
-    bool TranslatePlayerDriveCommands(tAutomataStatePlayerDrive* state, float milliseconds);   // @ 0x1006cf894
+    bool TranslatePlayerDriveCommands(tAutomataStatePlayerDrive* state, float milliseconds) override;   // @ 0x1006cf894
     float EvaluateClearance(const cS3DVector3& start, const cS3DVector3& direction) const;      // @ 0x1006d2454
     bool FindFireNearLocation(const cS3DVector3& location, cS3DVector3& fire) const;            // @ 0x1006d2db0
 

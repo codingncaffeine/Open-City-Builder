@@ -12,12 +12,16 @@ mkdir -p "$OUT" build/generated
 if [ ! -f build/generated/lua_compat.inc ] || [ $LUA/etc/compat.lua -nt build/generated/lua_compat.inc ]; then
   xxd -i < $LUA/etc/compat.lua > build/generated/lua_compat.inc
 fi
+LUA_FLAGS="${LUA_OPT:--O1 -g} -Wno-pointer-to-int-cast -Wno-void-pointer-to-int-cast"
+# a flag change rebuilds every object
+if [ "$(cat "$OUT/.flags" 2>/dev/null)" != "$LUA_FLAGS" ]; then rm -f "$OUT"/*.o "$OUT/liblua50.a"; echo "$LUA_FLAGS" > "$OUT/.flags"; fi
 OBJS=""; CHANGED=""
 for c in $LUA/src/*.c $LUA/src/lib/*.c; do
   o=$OUT/$(basename "$c").o
   OBJS="$OBJS $o"
   if [ ! -f "$o" ] || [ "$c" -nt "$o" ]; then
-    clang ${LUA_OPT:--O1 -g} -w "-DLUA_USERSTATE=void*" -I$LUA/include -I$LUA/src -c "$c" -o "$o"
+    # the compiler's default warnings, less one: ltable.c hashes an address by its low 32 bits (pointer-to-int-cast) on purpose
+    clang $LUA_FLAGS "-DLUA_USERSTATE=void*" -I$LUA/include -I$LUA/src -c "$c" -o "$o"
     CHANGED=1
   fi
 done

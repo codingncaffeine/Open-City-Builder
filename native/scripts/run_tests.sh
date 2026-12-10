@@ -11,7 +11,9 @@ mkdir -p "$OUT/obj"
 # its objects and logs go to their own folder, sc4-tests-thread)
 SANITIZE="address,undefined"
 if [ "${SAN:-}" = thread ]; then SANITIZE=thread; OUT="$OUT-thread"; if [ $# -eq 0 ]; then rm -rf "$OUT"; fi; mkdir -p "$OUT/obj"; fi
-FLAGS=(-std=c++20 -stdlib=libc++ -ffp-contract=off -include cstdlib -include cmath -Wall -Wextra -g -O1 -fsanitize=$SANITIZE -DOCB_THREADCHECK -Isrc -Iscripts/tests/stubs)
+. scripts/warning_flags.sh   # the game's warning set (OCB_WARN); WERROR=1: any warning fails the run
+# shellcheck disable=SC2206
+FLAGS=(-std=c++20 -stdlib=libc++ -ffp-contract=off -include cstdlib -include cmath $OCB_WARN -g -O1 -fsanitize=$SANITIZE -DOCB_THREADCHECK -Isrc -Iscripts/tests/stubs)
 if [ "$(uname)" = Linux ]; then
   # the Mac-derived sources' Darwin names, as scripts/build_linux_game.sh builds them
   FLAGS+=(-include platform/linux_char_traits.h -Dst_atimespec=st_atim -Dst_mtimespec=st_mtim -Dst_ctimespec=st_ctim
@@ -568,9 +570,9 @@ for entry in "${TESTS[@]}"; do
   objs=""; libs=""
   for w in "${words[@]}"; do
     case "$w" in
-      # the source's modification time is part of the key; the compiler's dependency file (OBJ.d) makes an object
+      # the source's modification time and the compiler flags are part of the key; the compiler's dependency file (OBJ.d) makes an object
       # compile again when any header it was built from is newer (a subset run reuses the cache)
-      *.cpp|*.c) key=$(printf '%s|%s|%s' "$w" "$inc" "$(stat -c %Y "$w" 2>/dev/null || stat -f %m "$w")" | cksum | cut -d' ' -f1); obj="$OUT/obj/$(basename "$w").$key.o"
+      *.cpp|*.c) key=$(printf '%s|%s|%s|%s' "$w" "$inc" "$(stat -c %Y "$w" 2>/dev/null || stat -f %m "$w")" "$FLAGS_LINE" | cksum | cut -d' ' -f1); obj="$OUT/obj/$(basename "$w").$key.o"
                  wanted[$obj]="$w|$inc"; objs="$objs $obj" ;;
       -I*) ;;
       *) libs="$libs $w" ;;
@@ -594,6 +596,9 @@ compile() {   # OBJ SRC INCLUDES
 export -f stale compile
 for obj in "${!wanted[@]}"; do v="${wanted[$obj]}"; printf '%s\t%s\t%s\n' "$obj" "${v%%|*}" "${v#*|}"; done |
   tr '\n' '\0' | xargs -0 -n 1 -P "$JOBS" bash -c 'IFS=$'"'"'\t'"'"' read -r o s i <<< "$1"; compile "$o" "$s" "$i"' _
+# every wanted object's warnings (its .log keeps them from its last compile), each once
+WARNINGS=$(for obj in "${!wanted[@]}"; do cat "$obj.log" 2>/dev/null; done | grep -E '^[^ ]+:[0-9]+:[0-9]+: warning:' | sort -u)
+[ -n "$WARNINGS" ] && { echo "$WARNINGS"; echo "$(echo "$WARNINGS" | wc -l) compiler warnings"; }
 
 # 2. link and run each test -> one result line each
 run_one() {   # NAME OBJS LIBS
@@ -617,4 +622,5 @@ tr '\n' '\0' < "$OUT/links.tsv" | xargs -0 -n 1 -P "$JOBS" bash -c 'IFS=$'"'"'\t
   sort -k2 > "$OUT/results.txt"
 cat "$OUT/results.txt"
 echo "$(grep -c '^PASS' "$OUT/results.txt") passed, $(grep -c '^FAIL' "$OUT/results.txt") failed (logs: $OUT/NAME.out, NAME.log)"
+[ -n "$WARNINGS" ] && [ "${WERROR:-0}" = 1 ] && { echo "WERROR=1: warnings fail the run"; exit 1; }
 ! grep -q '^FAIL' "$OUT/results.txt"

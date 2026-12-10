@@ -72,6 +72,7 @@ class cISC4SimGridBase : public cIGZUnknown {};
 template <class T>
 class cSC4SimGrid : public cISC4SimGridBase, public cIGZSerializable {
 public:
+    virtual ~cSC4SimGrid() = default;   // Release deletes through the virtual deleting destructor, as the original
     cSC4SimGrid() = default;
 
     // One implementation serves both interface bases.

@@ -56,7 +56,7 @@ public:
 class cSC4MySimAgentSimulator : public cIGZSerializable, public cIGZMessageTarget2 {
 public:
     explicit cSC4MySimAgentSimulator(IMySimAgentHost* host);                  // @ 0x1007ab82e
-    ~cSC4MySimAgentSimulator();                                               // @ 0x1007ab99c
+    virtual ~cSC4MySimAgentSimulator();                                               // @ 0x1007ab99c
 
     bool QueryInterface(std::uint32_t iid, void** out) override;              // @ 0x1007aba6a
     std::uint32_t AddRef() override { return ++refCount_; }                   // @ 0x1007abad0

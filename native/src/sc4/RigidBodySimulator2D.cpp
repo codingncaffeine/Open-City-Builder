@@ -29,11 +29,6 @@ constexpr double kMaxPenetration = 1e+35;           // 0x00a71038
 constexpr float kPi = 3.14159274f;                  // cGZWinPieMenu::pi
 constexpr double kTwoPi = 6.2831854820251465;       // fmod's divisor (0x401921fb60000000)
 
-float AsFloat(std::uint32_t bits) {
-    float f;
-    std::memcpy(&f, &bits, sizeof f);
-    return f;
-}
 std::int32_t Bits(float f) {
     std::int32_t bits;
     std::memcpy(&bits, &f, sizeof bits);

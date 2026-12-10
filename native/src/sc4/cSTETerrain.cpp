@@ -2162,7 +2162,8 @@ void cSTETerrain::DecideSurfaceCover(const TerrainRect& r) {
                     textureId = beachTexture;
                     if (std::getenv("SC4_BEACHDEBUG")) {
                         static int beachCount = 0;
-                        if ((++beachCount & (beachCount - 1)) == 0)
+                        ++beachCount;
+                        if ((beachCount & (beachCount - 1)) == 0)
                             std::fprintf(stderr, "terrain: beach vertex %d at %d,%d id %#x altitude %.1f cover %u\n", beachCount, x, z, beachTexture,
                                          vertices_[index].altitude, unsigned(surfaceCover_[static_cast<std::size_t>(z)][static_cast<std::size_t>(x)]));
                     }

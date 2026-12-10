@@ -89,7 +89,7 @@ cRZPoint cGZCanvasW32::Clamp(int x, int y) const {
 
 // native flags (shift/control as MK_ bits in the high bits) plus the live state of the three mouse buttons
 std::uint32_t cGZCanvasW32::Modifiers(std::uint32_t native, bool) {
-    std::uint32_t flags = native >> 9 & 4 | native >> 0xb & 2 | native >> 9 & 1;
+    std::uint32_t flags = (native >> 9 & 4) | (native >> 0xb & 2) | (native >> 9 & 1);
     if (wincompat::GetKeyState(1) < 0) flags |= 0x10;
     if (wincompat::GetKeyState(2) < 0) flags |= 0x20;
     if (wincompat::GetKeyState(4) < 0) flags |= 0x40;

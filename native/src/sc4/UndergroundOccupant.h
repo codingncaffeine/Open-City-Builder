@@ -241,7 +241,7 @@ public:
     // the underground interface (vtable slots of the original)
     virtual void AddModel(cISCResExemplar*, const float*, std::uint8_t) {}            // 0x1001ab3e2 (vslot 0x330, empty)
     virtual void SetQuadDraw(std::uint32_t pieceId, std::uint8_t rotationFlip);      // 0x1001ac7b8 (vslot 0xf0)
-    virtual bool HasViewDependentModel() const { return false; }                     // 0x1001ae6c0 (vslot 0x100)
+    virtual bool HasViewDependentModel() const override { return false; }                     // 0x1001ae6c0 (vslot 0x100)
     virtual void GetModelInstances(int x, int z, s3d::cIS3DModelInstance** out, int capacity, int& count);   // 0x1001aba4a
     virtual void GetVertexHeights(float* heights) const;                             // 0x1001ae26a (vslot 0x110)
     virtual void SetVertexHeights(float* heights);                                   // 0x1001ae216 (vslot 0x338)

@@ -9,11 +9,12 @@ WORK="${1:-$ROOT/scratch/port-calls}"
 mkdir -p "$WORK"
 rm -f "$WORK"/*.calls "$WORK"/*.err
 cd "$ROOT/native" || exit 1
+. scripts/warning_flags.sh
 PKG="$(pkg-config --cflags sdl3 epoxy freetype2 libpng libjpeg libmpg123)"
 FFMPEG_PKGS="libavformat libavcodec libavutil libswscale libswresample"
 if pkg-config --exists $FFMPEG_PKGS; then PKG="$PKG $(pkg-config --cflags $FFMPEG_PKGS) -DOCB_HAVE_FFMPEG"; fi
 LUA=../third_party/lua-5.0.2
-CF="-resource-dir $(clang++ -print-resource-dir) -std=c++20 -stdlib=libc++ -ffp-contract=off -include cstdlib -include cmath -include platform/linux_char_traits.h -Dst_atimespec=st_atim -Dst_mtimespec=st_mtim -Dst_ctimespec=st_ctim -D_CS_DARWIN_USER_TEMP_DIR=_CS_PATH -O0 -w -Isrc $PKG -Ibuild/generated -I$LUA/include -I$LUA/src"
+CF="-resource-dir $(clang++ -print-resource-dir) -std=c++20 -stdlib=libc++ -ffp-contract=off -include cstdlib -include cmath -include platform/linux_char_traits.h -Dst_atimespec=st_atim -Dst_mtimespec=st_mtim -Dst_ctimespec=st_ctim -D_CS_DARWIN_USER_TEMP_DIR=_CS_PATH -O0 $OCB_WARN -Isrc $PKG -Ibuild/generated -I$LUA/include -I$LUA/src"
 export CF WORK ROOT
 N=$(nproc --all)
 JOBS="${JOBS:-$(( N > 4 ? N / 4 : 1 ))}"

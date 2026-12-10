@@ -360,7 +360,7 @@ void cGZWinScrollbar2::PaintSkinned() {
     if (thumb_) {
         const int along = static_cast<int>(horizontal ? thumb_->Width() : thumb_->Height());
         const int cell = static_cast<int>(horizontal ? thumb_->Height() : thumb_->Width()) >> 2;
-        const int shade = (enabled ? (pressed_ == 5 ? 3 : (hovered_ == 5 ? 2 : 1)) : 0) * cell;
+        const int shade = state(5) * cell;
         const int cap = thumbCap_;
         const int start = thumbOffset_ + arrow, end = start + thumbLength_;
         ctx->Blt(thumb_, rect(0, shade, cap, shade + cell), rect(start, 0, start + cap, cell));

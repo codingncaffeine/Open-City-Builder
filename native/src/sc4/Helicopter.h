@@ -342,10 +342,10 @@ public:
     bool HandleEnterState(tAutomataState* state) override;           // @ 0x1006f1a44 (vslot 0x3a8)
     bool HandleExitState(const tAutomataState* state) override;      // @ 0x1006f1ac6 (vslot 0x3b0)
     void UpdateEffects();                                            // @ 0x1006f1756 (vslot 0x378)
-    void SetDispatchState(std::uint32_t state);                      // @ 0x1006f1d70 (vslot 0xc8)
-    std::uint32_t GetDispatchState() const;                          // @ 0x1006f1ece (vslot 0xd0)
-    std::uint16_t GetCallNumber() const;                             // @ 0x1006f1eb2 (vslot 0xb8)
-    void SetCallNumber(std::uint16_t callNumber);                    // @ 0x1006f1ec0 (vslot 0xc0)
+    void SetDispatchState(std::uint32_t state) override;                      // @ 0x1006f1d70 (vslot 0xc8)
+    std::uint32_t GetDispatchState() const override;                          // @ 0x1006f1ece (vslot 0xd0)
+    std::uint16_t GetCallNumber() const override;                             // @ 0x1006f1eb2 (vslot 0xb8)
+    void SetCallNumber(std::uint16_t callNumber) override;                    // @ 0x1006f1ec0 (vslot 0xc0)
     std::uint32_t GetGZCLSID() const override { return kGZCLSID_cSC4Helicopter; }   // @ 0x1006f1f30
 
     // ---- class-specific vtable slots -------------------------------------------------------------------------------

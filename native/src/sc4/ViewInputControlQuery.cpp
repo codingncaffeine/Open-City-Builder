@@ -432,7 +432,7 @@ bool cSC4ViewInputControlQuery::DoMessage(cIGZMessage2* message) {
         }
         return false;
     }
-    if (type == kMsgMouseMove) {
+    if (type == static_cast<std::int32_t>(kMsgMouseMove)) {
         if (cIGZWinMgr* wm = ViewInputHost() ? ViewInputHost()->WindowManager() : nullptr) {
             int x = 0, y = 0;
             wm->GetMousePosition(x, y);

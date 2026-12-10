@@ -199,11 +199,14 @@ bool SC4GetPopupModalDialogsSafe() {
 
 namespace {
 volatile int g_testSink = 0;
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Winfinite-recursion"   // the stack-overflow test command recurses until the stack is gone
 [[gnu::noinline]] int OverflowTheStack(int depth) {
     volatile char frame[0x400];
     frame[0] = char(depth);
     return OverflowTheStack(depth + 1) + frame[0];
 }
+#pragma clang diagnostic pop
 }  // namespace
 
 void SC4CreateTestException(const cIGZString& kind) {

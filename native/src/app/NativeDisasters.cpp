@@ -96,15 +96,6 @@ const cISCPropertyHolder* HeldExemplar(const cGZPersistResourceKey& key) {
     return it->second ? it->second->AsISCPropertyHolder() : nullptr;
 }
 
-void PostCityMessage(std::uint32_t type) {
-    if (!SL::spMS2) return;
-    auto* message = new cRZMessage2Standard();
-    message->AddRef();
-    message->SetType(type);
-    SL::spMS2->MessagePost(message, false);
-    message->Release();
-}
-
 // ---------------------------------------------------------------------------------------------- the disaster host
 
 class DisasterHostImpl final : public IDisasterHost {

@@ -290,7 +290,7 @@ bool cSC4App::OnIdle(std::uint32_t) {
         bool announce = false;
         if (timer440_.GetElapsedTimeU32() < 300) {
             seconds = timer428_.GetElapsedTimeU32();
-            if (interval458_ < seconds) {
+            if (static_cast<std::uint32_t>(interval458_) < seconds) {
                 timer428_.SetElapsedTimeU64(interval458_ - interval45c_);
                 announce = true;
             }

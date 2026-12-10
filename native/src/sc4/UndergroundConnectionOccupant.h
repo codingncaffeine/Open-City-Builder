@@ -118,7 +118,7 @@ public:
     std::uint32_t GetGZCLSID() const override { return kGZCLSID_cSC4UndergroundConnectionOccupant; }
     void GetSortValue(std::uint32_t& out) const override { out = kGZCLSID_cSC4UndergroundConnectionOccupant; }   // 0x0022f3cc
     void GetPosition(float* xyz) override;                     // 0x0022f458
-    void SetPosition(const float* xyz);                        // 0x0022f47e
+    void SetPosition(const float* xyz) override;                        // 0x0022f47e
     void GetBoundingBox(float* minXyz, float* maxXyz) override;   // 0x0022f174
     void ComputeBoundingBox(float* minXyz, float* maxXyz);     // 0x0022f280 (vslot 0xd8; the same body)
     bool DoMessage(cIGZMessage2* message) override;            // 0x0023197a

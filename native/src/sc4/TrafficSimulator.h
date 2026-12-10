@@ -276,7 +276,6 @@ public:
     virtual void SetBudgetIncome(bool massTransit, int line, std::int64_t amount) { (void)massTransit; (void)line; (void)amount; }
     virtual void RecordHistory(std::uint32_t id, std::uint32_t value) { (void)id; (void)value; }   // history warehouse slot 12
     virtual bool OrdinanceOn(std::uint32_t id) { (void)id; return false; }                         // carpool 0xa2bf1ddc
-    virtual float ResidentialWorkforcePercent(int x, int z) { (void)x; (void)z; return 1.0f; }    // residential slot 30
     virtual void PostTrafficMapChanged() {}                                                         // 0x69247dc7
     // CheckForAccident: the view utilities' visible terrain rectangle (i386 +0x3ec..+0x3f8: min x, min z, max x, max z; false
     // without a view); an accident on the network piece at a cell (SL::spCity vslot 0xac's CreateAccident(the traffic map tile's

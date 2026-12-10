@@ -61,8 +61,8 @@ public:
     void SetPosition(const float* xyz) override { cSC4PropOccupant::SetPosition(xyz); }   // @ 0x100162c68 (thunks 0x100162c7c, 0x100162c86)
 
     // the cISC4PropOccupant slots 0x50 / 0x58 of the interface at +0x8 are replaced by these
-    bool SetOrientation(std::int32_t orientation) { return cSC4PropOccupant::SetOrientation(orientation); }   // @ 0x100162c94 (thunk 0x100162cb0): clamps to 0..3
-    void SetState(std::uint32_t state);                                // @ 0x100162ccc (thunk 0x100162eb4)
+    bool SetOrientation(std::int32_t orientation) override { return cSC4PropOccupant::SetOrientation(orientation); }   // @ 0x100162c94 (thunk 0x100162cb0): clamps to 0..3
+    void SetState(std::uint32_t state) override;                                // @ 0x100162ccc (thunk 0x100162eb4)
     void RestartController();                                          // @ 0x100162cea
 
     cISC4Occupant* AsOccupant() override { return static_cast<cISC4Occupant*>(this); }              // @ 0x1001634f0 (thunk 0x100163510)

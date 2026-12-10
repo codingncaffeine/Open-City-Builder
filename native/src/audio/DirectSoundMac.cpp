@@ -16,7 +16,7 @@ IDirectSoundBuffer_Mac* s_soundBuffers[256];     // DirectSound buffer slots
 std::uint8_t* sBuffers[256];                       // reusable byte stores, one per slot
 std::int32_t sBufferSizes[256];
 void* s_audioQueueBank[32];
-bool m_PrimaryCreated = false;
+[[maybe_unused]] bool m_PrimaryCreated = false;
 
 // The positional pan table: (left, right) gains at the four quadrant corners, and the angle of each corner.
 constexpr float kPanTable[4][2] = {{0.4f, 1.0f}, {1.0f, 1.0f}, {1.0f, 0.4f}, {0.3f, 0.3f}};

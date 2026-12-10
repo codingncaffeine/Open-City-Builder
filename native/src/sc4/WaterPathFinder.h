@@ -50,7 +50,7 @@ public:
 class cSC4WaterPathFinder : public cIGZMessageTarget2 {
 public:
     explicit cSC4WaterPathFinder(IWaterPathFinderHost* host);
-    ~cSC4WaterPathFinder();
+    virtual ~cSC4WaterPathFinder();
 
     bool QueryInterface(std::uint32_t iid, void** out) override;     // only cIGZUnknown (1)
     std::uint32_t AddRef() override { return ++refCount_; }

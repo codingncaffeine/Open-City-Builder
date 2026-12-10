@@ -61,7 +61,7 @@ cIGZMessageServer2* MessageServer() { return DBSegmentMessageServer(); }   // SL
 
 IUndergroundConnectionViewHost* g_viewHost = nullptr;
 bool sbPieceConnectionsInited = false;                  // 0x00ab98a0
-std::int32_t sCurZoom = 0;                               // 0x00c20e54
+[[maybe_unused]] std::int32_t sCurZoom = 0;                               // 0x00c20e54
 cSC4PackedRenderState mTrenchPackedRenderState;         // 0x00c20e30
 cSC4PackedRenderState mPiecePackedRenderState;          // 0x00c20e28
 cSC4PackedRenderState mHighlightPackedRenderState;      // 0x00c20e20

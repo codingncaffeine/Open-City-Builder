@@ -638,7 +638,7 @@ SDL_Event gModalCloseRelease{};
 bool gModalCloseReleasePending = false;
 
 // ---- the frame loop ---------------------------------------------------------------------------------------------------------
-native::HostWinSC4App* gAppHost = nullptr;
+[[maybe_unused]] native::HostWinSC4App* gAppHost = nullptr;
 std::string gIntroSwitch;   // the game's -intro:<value> switch (scenarios and shots default to off)
 cGZMessageServer2* gMessages2 = nullptr;   // ticked by the frame loop, as the framework ticks the service in the game
 sc4::cWinSC4App* gAppWindow = nullptr;

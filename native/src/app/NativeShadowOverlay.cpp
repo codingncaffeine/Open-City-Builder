@@ -30,7 +30,7 @@ using namespace sc4;
 
 cSTETerrain* g_terrain = nullptr;
 cSTEOverlayManager* g_manager = nullptr;
-cSC43DRender* g_render = nullptr;
+[[maybe_unused]] cSC43DRender* g_render = nullptr;
 
 // The model material's texture binding (frame ids) as the overlay manager holds it.
 class Texture final : public IOverlayTexture {

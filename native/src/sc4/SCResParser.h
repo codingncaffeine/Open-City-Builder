@@ -217,7 +217,7 @@ class cFileParser : public cIGZMessageTarget2 {
 public:
     static constexpr std::uint32_t kIID = 0x1cf94583, kMessageFilesChanged = 0x6ae76406;
     cFileParser() = default;
-    ~cFileParser();
+    virtual ~cFileParser();
     bool QueryInterface(std::uint32_t iid, void** out) override;   // @ 0x006808a0
     std::uint32_t AddRef() override { return ++refCount_; }
     std::uint32_t Release() override;

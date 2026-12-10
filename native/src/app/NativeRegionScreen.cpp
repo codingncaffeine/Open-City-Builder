@@ -1085,7 +1085,7 @@ sc4::cSC4TutorialRegistry& RegistryObject() {
     static auto* registry = new sc4::cSC4TutorialRegistry();   // program lifetime
     return *registry;
 }
-cISCLua* g_registryLua = nullptr;   // the Lua the registry was last read from (cSC4TutorialRegistry +0x30)
+[[maybe_unused]] cISCLua* g_registryLua = nullptr;   // the Lua the registry was last read from (cSC4TutorialRegistry +0x30)
 bool g_registryReady = false;
 }  // namespace
 

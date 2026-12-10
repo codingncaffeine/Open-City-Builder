@@ -70,7 +70,7 @@ std::vector<sc4::cSC4Automaton*> RestoredAutomata(sc4::cSC4City* city, int* skip
     return out;
 }
 std::chrono::steady_clock::time_point g_lastTick = std::chrono::steady_clock::now();
-int g_zoom = 5, g_rotation = 0;
+[[maybe_unused]] int g_zoom = 5;
 std::vector<s3d::cIS3DModelInstance*> g_pending;   // models made before the renderer existed
 
 // One model instance of an automaton (the interface the recovered class drives).

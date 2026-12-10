@@ -85,8 +85,6 @@ public:
     virtual void RegisterDispatchSource(bool add) { (void)add; }
     virtual const cISCPropertyHolder* SimulatorExemplar() { return nullptr; }   // {0x6534284a, 0xe7e2c2db, 0x68f5524a}
     virtual IFireOccupant* FireOccupant(void*) { return nullptr; }
-    virtual void WriteOccupant(cIGZOStream&, IFireOccupant*) {}       // SC4WriteGZSerializable(stream, occupant)
-    virtual bool ReadOccupant(cIGZIStream&, IFireOccupant**) { return false; }
 };
 
 struct FireTunables {

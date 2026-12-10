@@ -604,6 +604,7 @@ public:
 
 class cSTETerrain : public cIGZSerializable {
 public:
+    virtual ~cSTETerrain() = default;   // Release deletes through the virtual deleting destructor, as the original
     struct Vertex {
         float altitude = 0;
         float normal[3] = {0, 0, 0};

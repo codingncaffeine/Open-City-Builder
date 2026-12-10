@@ -334,7 +334,7 @@ const cSC4WinRegionView::PreparedCity& cSC4WinRegionView::Prepare(const cSC4Regi
                 std::uint32_t out = px & 0xff000000u;
                 for (int shift = 0; shift <= 16; shift += 8) {
                     const int pc = int((px >> shift) & 0xff), gc = int((c >> shift) & 0xff);
-                    out |= std::uint32_t(pc + ((gc - pc) * int(strength) + 0x80 >> 8)) << shift;
+                    out |= std::uint32_t(pc + (((gc - pc) * int(strength) + 0x80) >> 8)) << shift;
                 }
                 px = out;
             }
@@ -356,7 +356,7 @@ const cSC4WinRegionView::PreparedCity& cSC4WinRegionView::Prepare(const cSC4Regi
                 std::uint32_t out = 0;
                 for (int shift = 0; shift <= 24; shift += 8) {
                     const std::uint32_t pc = (px >> shift) & 0xff, bc = (b >> shift) & 0xff, rc = (r >> shift) & 0xff;
-                    const std::uint32_t v = pc + ((((rc * ib + 0x80) >> 8) + bc) * ip + 0x80 >> 8);
+                    const std::uint32_t v = pc + (((((rc * ib + 0x80) >> 8) + bc) * ip + 0x80) >> 8);
                     out |= std::min<std::uint32_t>(v, 0xff) << shift;
                 }
                 prow[col] = px = out;
@@ -491,7 +491,7 @@ void cSC4WinRegionView::RenderTile(cIGZBuffer* buffer, int canvasX, int canvasY)
                     std::uint32_t out = px & 0xff000000u;
                     for (int shift = 0; shift <= 16; shift += 8) {
                         const int pc = int((px >> shift) & 0xff), sc = int((c >> shift) & 0xff);
-                        out |= std::uint32_t(std::uint8_t(pc + ((sc - pc) * weight + 0x80 >> 8))) << shift;
+                        out |= std::uint32_t(std::uint8_t(pc + (((sc - pc) * weight + 0x80) >> 8))) << shift;
                     }
                     px = out;
                 }

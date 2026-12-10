@@ -752,6 +752,10 @@ public:
         cSC4BuildingDevelopmentSimulator* simulator = NativeBuildingDevelopmentSimulator();
         return simulator ? simulator->GetBuildingMap() : nullptr;
     }
+    std::uint8_t BuildingMapKey(int wealth) override {   // SL::spBuildingDevelopmentSim vslot 0xac GetBuildingMapKey(1, wealth)
+        cSC4BuildingDevelopmentSimulator* simulator = NativeBuildingDevelopmentSimulator();
+        return simulator ? simulator->GetBuildingMapKey(1u, static_cast<std::uint32_t>(wealth)) : 0;
+    }
     int CurrentMonth() override {
         cSC4Simulator* s = Simulator();
         int month = 0;

@@ -312,7 +312,6 @@ bool cSC4HistoryWarehouse::DoDailySimulation() {
     if (static_cast<int>(series_.size()) > 0) {
         const int limit = static_cast<int>(series_.size()) / 365;
         reset = &coalescedThisDay_;
-        int count = coalescedThisDay_;
         bool done = false;
         do {
             if (limit < coalescedThisDay_) { done = true; break; }
@@ -322,7 +321,6 @@ bool cSC4HistoryWarehouse::DoDailySimulation() {
                 ++coalescedThisDay_;
             }
             ++cursor_;
-            count = coalescedThisDay_;
         } while (std::chrono::duration_cast<std::chrono::milliseconds>(platform::ClockNow() - start).count() < 5);
         (void)done;
         if (coalescedThisDay_ <= limit) return false;

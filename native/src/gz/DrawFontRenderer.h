@@ -39,7 +39,7 @@ public:
     };
 
     explicit cGZDrawFontRenderer(IDrawFontRendererHost* host);   // 0x1006572ce
-    ~cGZDrawFontRenderer();                                      // 0x1006573fc / 0x10065749c / 0x1006574a6
+    virtual ~cGZDrawFontRenderer();                                      // 0x1006573fc / 0x10065749c / 0x1006574a6
 
     bool QueryInterface(std::uint32_t iid, void** out) override;   // 0x1006574d4
     std::uint32_t AddRef() override;                               // 0x1006574f6

@@ -95,7 +95,7 @@ public:
 class cSC4LineItem : public cIGZSerializable, public cISC4LineItem {
 public:
     cSC4LineItem(cSC4DepartmentBudget* department, std::uint32_t id, bool isLocalFunding);
-    ~cSC4LineItem();
+    virtual ~cSC4LineItem();
 
     bool QueryInterface(std::uint32_t iid, void** out) override;
     std::uint32_t AddRef() override { return ++refCount_; }
@@ -153,7 +153,7 @@ public:
 class cSC4DepartmentBudget : public cIGZSerializable, public cISC4DepartmentBudget {
 public:
     cSC4DepartmentBudget() = default;
-    ~cSC4DepartmentBudget();
+    virtual ~cSC4DepartmentBudget();
 
     bool QueryInterface(std::uint32_t iid, void** out) override;
     std::uint32_t AddRef() override { return ++refCount_; }

@@ -70,7 +70,7 @@ using IC4WinAdviceList = cIGZWinAdviceList;
 class cSC4NewsTickerWinProc : public cIGZMessageTarget2, public gz::cIGZWinProc {
 public:
     cSC4NewsTickerWinProc();
-    ~cSC4NewsTickerWinProc();
+    virtual ~cSC4NewsTickerWinProc();
 
     // cIGZMessageTarget2 / cIGZWinProc (both share the one count at +0x10)
     bool QueryInterface(std::uint32_t iid, void** out) override;

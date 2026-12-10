@@ -95,7 +95,6 @@ bool cSC4PollutionSimulator::ReadCityRecord(cIGZIStream& stream) {
     }
     std::uint32_t u32 = 0;
     std::int64_t s64 = 0;
-    double f64 = 0.0;
     std::uint8_t u8 = 0;
     loaded_ = true;
     stream.GetUint32(cellX_);                                // +0xb8

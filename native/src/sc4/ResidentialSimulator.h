@@ -152,6 +152,7 @@ class cSC4ResidentialSimulator : public cISC4ResidentialSimulator,
                                  public cIGZMessageTarget2,
                                  public cIGZSerializable {
 public:
+    virtual ~cSC4ResidentialSimulator() = default;   // Release deletes through the virtual deleting destructor, as the original
     using OccupantList = std::list<IResidentialOccupant*>;
     using TractList = std::vector<std::pair<std::int32_t, std::int32_t>>;
 

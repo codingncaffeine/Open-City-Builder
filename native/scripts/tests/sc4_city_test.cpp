@@ -21,7 +21,7 @@ std::vector<std::uint32_t> g_shutdownLog;
 std::vector<cSC4City*> g_cities;
 
 // A component stand-in: answers every interface, serializes one dword (its class id).
-class Stub : public cIGZSerializable, public cIGZInitShutdown {
+class Stub final : public cIGZSerializable, public cIGZInitShutdown {
 public:
     explicit Stub(std::uint32_t classId) : classId_(classId) {}
     bool QueryInterface(std::uint32_t iid, void** out) override {

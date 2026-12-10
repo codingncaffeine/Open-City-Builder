@@ -99,7 +99,7 @@ public:
 class cSTESurfaceWater : public cIGZSerializable, public cIGZMessageTarget2 {
 public:
     cSTESurfaceWater(ISurfaceWaterHost* host) : host_(host) {}
-    ~cSTESurfaceWater();
+    virtual ~cSTESurfaceWater();
 
     bool QueryInterface(std::uint32_t iid, void** out) override;              // @ 0x10072e1ea
     std::uint32_t AddRef() override { return ++refCount_; }                   // @ 0x10072e23a

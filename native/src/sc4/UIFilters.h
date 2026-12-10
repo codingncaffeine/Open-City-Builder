@@ -23,6 +23,7 @@ public:
 
 class cSC4LotConfigurationFilter : public cISC4LotConfigurationFilter {
 public:
+    virtual ~cSC4LotConfigurationFilter() = default;   // Release deletes through the virtual deleting destructor, as the original
     bool QueryInterface(std::uint32_t iid, void** out) override;
     std::uint32_t AddRef() override { return ++refCount_; }
     std::uint32_t Release() override;

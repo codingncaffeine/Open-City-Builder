@@ -43,7 +43,7 @@ void cS3DTriangleIterator::GetTriangleIndices(int primType, int i, int out[3]) {
         case 6:
             out[0] = int(u * 2);
             out[1] = int((u & 1) ? u * 2 + 2 : u * 2 + 1);
-            out[2] = int((u & 1 | 2) + u * 2);
+            out[2] = int(((u & 1) | 2) + u * 2);
             break;
         case 7: {
             const int odd = i % 2;

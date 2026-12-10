@@ -154,12 +154,13 @@ public:
         if (type == 0 || type == 10 || type == 11 || type == 1 || type == 8 || type == 9 || type == 3)
             sc4::LoadNetworkSupportStructures(0x8974f80f, supports_);
         if (!bridges_.empty()) std::printf("network type %u: %zu bridge types, %zu support structures\n", type, bridges_.size(), supports_.size());
-        if (std::getenv("SC4_BRIDGE_TYPES"))
+        if (std::getenv("SC4_BRIDGE_TYPES")) {
             for (const sc4::cSC4NetworkBridgeTypeInfo& b : bridges_)
                 std::printf("network type %u bridge %08x \"%s\": span %u..%u, width %u, ramp %u, pylons %u every %u, %s%s, depth %.1f..%.1f, clearance water %.1f land %.1f%s\n", type, b.id,
                             b.name.c_str(), b.minSpan, b.maxSpan, b.width, b.rampLength, b.pylonLength, b.pylonSpacing, b.isWater ? "water" : "",
                             b.isLand ? " land" : "", b.minWaterDepth, b.maxWaterDepth, b.waterClearance, b.landClearance,
                             b.suspensionTopTexture && b.suspensionHangerTexture ? ", suspension" : (b.hasCables ? ", cables" : ""));
+        }
             for (const sc4::cSC4NetworkBridgeTypeInfo& b : bridges_) {
                 if (!std::getenv("SC4_BRIDGE_TYPES")) break;
                 std::string text;

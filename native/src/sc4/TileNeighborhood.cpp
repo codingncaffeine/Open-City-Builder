@@ -22,7 +22,7 @@ void cSC4TileNeighborhoodCompact::GetMirrorImageEquivalent(cSC4TileNeighborhoodC
         if (low == 1) {
             low = 3;
         } else if (low == 2) {
-            high = static_cast<std::uint8_t>((b * 2) & 0x20 | (b & 8) | ((b >> 1) & 0x10));
+            high = static_cast<std::uint8_t>(((b * 2) & 0x20) | (b & 8) | ((b >> 1) & 0x10));
             low = 2;
         } else if (low == 3) {
             low = 1;

@@ -85,6 +85,10 @@ class cSCPropertyHolder : public cISCPropertyHolder {
 public:
     cSCPropertyHolder() = default;
     cSCPropertyHolder(const cSCPropertyHolder& other);       // copies the property references
+    cSCPropertyHolder& operator=(const cSCPropertyHolder& other) {   // the properties only; the reference count stays the object's own
+        items_ = other.items_;
+        return *this;
+    }
 
     bool QueryInterface(std::uint32_t iid, void** out) override;
     std::uint32_t AddRef() override { return ++refCount_; }

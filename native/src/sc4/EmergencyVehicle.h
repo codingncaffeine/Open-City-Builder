@@ -92,7 +92,7 @@ public:
     virtual bool DoHandlingEventTick(float milliseconds) { (void)milliseconds; return true; }   // 0x660 @ 0x1002f5d00
     virtual bool DoTeleportTick(float milliseconds);                          // 0x668 @ 0x1002f5d08
     bool CloseEnoughToDispatchDestination() const;                            // 0x4c8 @ 0x1002f7bf8
-    void HandleReachedRouteDestination();                                     // 0x2b0 @ 0x1002f615a
+    void HandleReachedRouteDestination() override;                                     // 0x2b0 @ 0x1002f615a
     void ReturnToSourceOccupant() override;                                   // 0xe8  @ 0x1002f7670
     bool Init() override;                                                     // 0x18  @ 0x1002f563c
     void HandleDispatched(const cS3DVector3& position, cISC4Occupant* occupant) override;   // 0x2b8 @ 0x1002f6322

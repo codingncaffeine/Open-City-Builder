@@ -152,14 +152,14 @@ public:
     void CreateCityComponents();
 
     // identity
-    std::uint32_t GetCitySerialNumber() const { return serialNumber_; }
+    std::uint32_t GetCitySerialNumber() const override { return serialNumber_; }
     void SetCitySerialNumber(std::uint32_t n) override { serialNumber_ = n; }
     std::uint32_t GetNewOccupantSerialNumber() { return ++occupantSerial_; }   // (returns the old+1)
     bool GetOriginalLanguageAndCountry(int& language, int& country) const { language = originalLanguage_; country = originalCountry_; return true; }
     bool GetLastLanguageAndCountry(int& language, int& country) const { language = lastLanguage_; country = lastCountry_; return true; }
     void GetCitySaveFilePath(cIGZString& out) const override { out.Copy(saveFilePath_); }
     void SetCitySaveFilePath(const cIGZString& path) override { saveFilePath_.AssignFromIGZString(path); }
-    void GetCityName(cIGZString& out) const { out.AssignFromChars(cityName_.Data(), cityName_.Strlen()); }
+    void GetCityName(cIGZString& out) const override { out.AssignFromChars(cityName_.Data(), cityName_.Strlen()); }
     void SetCityName(const cIGZString& name);
     bool GetCityNameChanged() const { return cityNameChanged_; }
     void SetCityNameChanged(bool changed) override { cityNameChanged_ = changed; }
@@ -170,7 +170,7 @@ public:
     std::uint32_t GetBirthDate() const { return birthDate_; }
     void SetBirthDate(std::uint32_t date) { birthDate_ = date; }
     bool GetEstablished() const { return established_; }
-    void SetEstablished(bool established);
+    void SetEstablished(bool established) override;
     DifficultyLevel GetDifficultyLevel() const { return static_cast<DifficultyLevel>(difficulty_); }
     void SetDifficultyLevel(DifficultyLevel level) { difficulty_ = static_cast<std::uint32_t>(level); }
 
@@ -221,7 +221,7 @@ public:
     bool ReadRetainedRecords(cIGZPersistDBSegment* segment);
     bool WriteRetainedRecords(cIGZPersistDBSegment* segment) const;
     void WriteRegionViewThumbnail(cIGZPersistDBSegment& target, const cIGZString& sourceFile, bool reuseFromFile);
-    bool SaveObliterated(cIGZPersistDBSegment* segment) const;
+    bool SaveObliterated(cIGZPersistDBSegment* segment) const override;
 
     cSCPropertyHolder& Properties() { return properties_; }
     const cSCPropertyHolder& Properties() const { return properties_; }

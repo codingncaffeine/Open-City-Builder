@@ -34,7 +34,7 @@ struct TargetBuffer : cGZBuffer {
     }
 };
 
-struct FakeBufferRenderer : cIGZFontRenderer {
+struct FakeBufferRenderer final : cIGZFontRenderer {
     int rc = 1, begins = 0, ends = 0, drawn = 0;
     sGlyphInfo lastFirst;
     cRZRect lastClip{-1, -1, -1, -1};

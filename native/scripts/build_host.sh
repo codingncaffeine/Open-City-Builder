@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 OBJ=build/host_obj; mkdir -p $OBJ
 LIST=${FILES:-$(cat scripts/host_link_list.txt)}
 SRCS="$LIST $(ls src/experimental_host/*.cpp src/experimental_host/*.mm)"
-CF="-std=c++20 -O1 -g -fobjc-arc -I/opt/homebrew/include/freetype2 -Isrc -Iscripts/tests/stubs -w"
+CF="-std=c++20 -O1 -g -fobjc-arc -I/opt/homebrew/include/freetype2 -Isrc -Iscripts/tests/stubs -Wall -Wextra"
 OBJS=""
 for s in $SRCS; do OBJS="$OBJS $OBJ/$(echo "$s" | tr '/' '_').o"; done
 for s in $SRCS; do

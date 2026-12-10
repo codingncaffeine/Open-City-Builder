@@ -65,8 +65,6 @@ bool Debug() {
 // round(v): the 1.5 * 2^23 idiom, round half to even
 inline std::uint32_t RoundHalfEven(float v) { return std::uint32_t(std::lrintf(v)); }
 
-bool InRect(const SC4RectInt32& r, int x, int z) { return r.x0 <= x && x <= r.x1 && r.z0 <= z && z <= r.z1; }
-
 // One visited cell of a compressed route as the route reader (0x006D64B0 / 0x006D6510) yields it (traffic-simulator.md §4.3).
 struct RouteRecord {
     int x = 0, z = 0;

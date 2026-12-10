@@ -7,7 +7,7 @@
 
 namespace fake_dc {
 using namespace gz;
-struct Ctx : cIGZDrawContext {
+struct Ctx final : cIGZDrawContext {
     std::vector<std::string> log;
     // Extra recording for the tests of the buffer-over-context adapters (the `log` above is left alone).
     std::vector<std::string> calls;

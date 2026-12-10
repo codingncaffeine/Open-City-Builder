@@ -78,6 +78,7 @@ class cISC4HistoryWarehouse : public cIGZUnknown {};
 
 class cSC4HistoryWarehouse : public cISC4HistoryWarehouse, public cIGZMessageTarget2, public cIGZSerializable {
 public:
+    virtual ~cSC4HistoryWarehouse() = default;   // Release deletes through the virtual deleting destructor, as the original
     struct Series { HistoryList nodes; std::uint32_t maxLength = 0; };   // list +0x28, count +0x38, limit +0x40
 
     cSC4HistoryWarehouse() = default;

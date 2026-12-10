@@ -269,13 +269,13 @@ public:
     bool DoMessage(cIGZMessage2* message) override;
 
     // ---- cISC4Automaton overrides specific to the watercraft
-    void MoveTo(const float* position, const float* direction);     // @ 0x1004f63b0
+    void MoveTo(const float* position, const float* direction) override;     // @ 0x1004f63b0
     bool DoStateTick(float milliseconds) override;                 // @ 0x1004f6484
     bool DoAnimationTick(std::uint32_t unknown, float milliseconds) override;   // @ 0x1004f9194
     bool HandleEnterState(tAutomataState* state) override;         // @ 0x1004f77d2
     bool HandleExitState(const tAutomataState* state) override;    // @ 0x1004f75c0
-    bool DoPlayerDriveTick(float milliseconds);                    // @ 0x1004f9ce0
-    bool TranslatePlayerDriveCommands(tAutomataStatePlayerDrive* state, float milliseconds);   // @ 0x1004fb362
+    bool DoPlayerDriveTick(float milliseconds) override;                    // @ 0x1004f9ce0
+    bool TranslatePlayerDriveCommands(tAutomataStatePlayerDrive* state, float milliseconds) override;   // @ 0x1004fb362
 
     // ---- state helpers
     void SetStateInternal(eW_ChangeState change);                  // @ 0x1004f1050

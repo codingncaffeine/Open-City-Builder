@@ -264,6 +264,13 @@ public:
         rgba[0] = rgba[1] = rgba[2] = v > 1.0f ? 1.0f : v;
         rgba[3] = 1.0f;
     }
+    // cSTETerrainView3D::UpdateLevelCellLighting (i386 0x10074f272): SL::spLightingManager slot [24] GetColor(position, normal,
+    // r, g, b) at the cell's center, normal straight up.
+    void GetPointLight(const float pos[3], const float normal[3], std::uint8_t out[3]) const override {
+        sc4::cSC4LightingManager* lighting = native::LightingManager();
+        if (!lighting) return;
+        lighting->GetColor(cS3DVector3{pos[0], pos[1], pos[2]}, cS3DVector3{normal[0], normal[1], normal[2]}, out[0], out[1], out[2]);
+    }
     std::shared_ptr<sc4::TerrainTextureBinding> LoadTerrainTexture(std::uint32_t instance) override {
         auto it = cache_.find(instance);
         if (it != cache_.end()) return it->second;
@@ -288,6 +295,18 @@ public:
         out = byte != 0;
         return true;
     }
+    // Windows cSTETerrainView3D::ReadPlumbingTuningData (0x00755c50): a color property is four bytes R, G, B, A, kept as the
+    // ARGB word A << 24 | R << 16 | G << 8 | B.
+    bool ReadPlumbingColor(std::uint32_t id, std::uint32_t& out) override {
+        cIGZVariant* value = Property(id);
+        const std::uint8_t* p = value && value->GetCount() >= 4 ? value->RefUint8() : nullptr;
+        if (!p) return false;
+        out = std::uint32_t(p[3]) << 24 | std::uint32_t(p[0]) << 16 | std::uint32_t(p[1]) << 8 | p[2];
+        return true;
+    }
+    // Windows cSTETerrainView3D::SetDisplayGridFlag (0x00755e80): the terrain (+0x14) vslot 0x110 RedisplayTerrain(false, false,
+    // the whole city, 0).
+    void RedisplayTerrain(const sc4::TerrainRect& rect) override { if (terrain_) terrain_->RedisplayTerrain(false, false, rect, 0); }
     bool ReadTuningFloatVector(std::uint32_t id, std::vector<float>& out) override {
         cIGZVariant* value = Property(id);
         if (!value) return false;
@@ -426,6 +445,15 @@ public:
     float MaxDisplayAltitude() const override { return view_.DisplayAltitudeHigh(); }
     float MinDisplayAltitude() const override { return view_.DisplayAltitudeLow(); }
     cIGZUnknown* OverlayManager(std::uint32_t) override { return nullptr; }
+    // The view's terrain-facing table (Windows 0x00ab43e8): +0x38 MarkSelected(cells, highlight color, clear first) for the
+    // cells an edge reconcile is about to touch, +0x4c ClearCurrentSelections.
+    void HighlightCells(const std::vector<sc4::TerrainPointI>& points, bool color, bool clear) override {
+        std::vector<std::pair<int, int>> cells;
+        cells.reserve(points.size());
+        for (const sc4::TerrainPointI& p : points) cells.emplace_back(p.x, p.z);
+        view_.MarkSelected(cells, color ? 1 : 0, clear);
+    }
+    void ClearCurrentSelections() override { view_.ClearCurrentSelections(); }
 private:
     sc4::cSTETerrainView3D& view_;
 };

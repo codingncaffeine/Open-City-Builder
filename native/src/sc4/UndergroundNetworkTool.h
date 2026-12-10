@@ -141,35 +141,35 @@ public:
     // --- cISC4NetworkTool overrides (original slot in the comment) ---
     bool Init() override;                                              // [3]  0x1001a754c
     bool Shutdown() override;                                          // [4]  0x1001a756a
-    void ClearCellPreviews();                                          // [16] 0x1001a80ec
-    void ClearOccupantHighlights();                                    // [17] 0x100192f96 (empty)
+    void ClearCellPreviews() override;                                          // [16] 0x1001a80ec
+    void ClearOccupantHighlights() override;                                    // [17] 0x100192f96 (empty)
     bool StopPickAtWater() override;                                   // [46] 0x100192f9e (false)
     void CreateNetworkOccupant(cSC4NetworkCellInfo* cell, cSC4NetworkOccupant** out, float (*heights)[3],
-                               std::uint32_t networkType);             // [56] 0x1001a71e6
+                               std::uint32_t networkType) override;             // [56] 0x1001a71e6
     virtual void InsertOccupantsForSolvedCells(std::vector<tSolvedCell>& cells,
-                                               std::list<cSC4NetworkOccupant*>* out, bool preview);  // [57]
-    bool CanTilesBeSupportedOnTerrain(std::uint32_t networkType);      // [58] 0x1001937b8 (true)
-    void UpdateTerrainHeights(std::vector<std::uint32_t>& heights);    // [59] 0x1001937c0 (empty)
-    virtual void AddCellPreview(cSC4NetworkCellInfo& cell, const tSolvedCell& solved);   // [60]
-    int UpdateOccupantHighlights(int value);                           // [61] identity
-    void DestroyHilightedOccupants();                                  // [62] empty
+                                               std::list<cSC4NetworkOccupant*>* out, bool preview) override;  // [57]
+    bool CanTilesBeSupportedOnTerrain(std::uint32_t networkType) override;      // [58] 0x1001937b8 (true)
+    void UpdateTerrainHeights(std::vector<std::uint32_t>& heights) override;    // [59] 0x1001937c0 (empty)
+    virtual void AddCellPreview(cSC4NetworkCellInfo& cell, const tSolvedCell& solved) override;   // [60]
+    int UpdateOccupantHighlights(int value) override;                           // [61] identity
+    void DestroyHilightedOccupants() override;                                  // [62] empty
     bool AllowBridges() override;                                      // [63] 0x100193078 (false)
     bool AllowTunnels() override;                                      // [64] 0x100193080 (false)
     bool IsStoppedByWater() override;                                  // [65] 0x100193088 (false)
     bool ShouldAutoConnect() override;                                 // [66] 0x100193090 (true)
     bool TestForAutoConnectOccupant(int x, int z) override;            // [67] 0x1001a93a6
-    void CheckForReservedTiles(int& cell, std::uint32_t networkType, bool flag);   // [69] empty
-    bool CheckForGoodTerrain(int& failureReason);                      // [71] 0x100193098 (true)
+    void CheckForReservedTiles(int& cell, std::uint32_t networkType, bool flag) override;   // [69] empty
+    bool CheckForGoodTerrain(int& failureReason) override;                      // [71] 0x100193098 (true)
     void StartPlacing() override;                                      // [72] 0x1001a8310
-    void CreateCellInfosForCurrentPlacementTiles(std::uint32_t networkType);  // [73] 0x1001a78ee
+    void CreateCellInfosForCurrentPlacementTiles(std::uint32_t networkType) override;  // [73] 0x1001a78ee
     virtual float GetNetworkVertexHt(int vertexId) const;              // [75] 0x1001a7c30
     // The same slot under the base port's name (i386 vslot 0x12c): the base insertion reads the pipe heights through it.
     float GetNetworkVertexHeight(std::int32_t vertex) override { return GetNetworkVertexHt(vertex); }
     float GetNetworkHeightForTerrainHeight(float terrainHeight) const override;   // [76] 0x1001930a0
     void PropagateSolvedCellsForSmoothing() override;                  // [77] 0x1001a932a
-    void InsertRangeConstraintsForCell(std::uint32_t cellKey);         // [78] 0x1001a7616
-    void ApplyPlaneConstraintToRegularCells(std::vector<tImmovablePortion>& portions);   // [79] empty
-    void InsertNetworkSpecificConstraintsForCell(std::uint32_t cellKey);   // [80] 0x1001a779a
+    void InsertRangeConstraintsForCell(std::uint32_t cellKey) override;         // [78] 0x1001a7616
+    void ApplyPlaneConstraintToRegularCells(std::vector<tImmovablePortion>& portions) override;   // [79] empty
+    void InsertNetworkSpecificConstraintsForCell(std::uint32_t cellKey) override;   // [80] 0x1001a779a
     void ReloadNetworkSpecificInfo(std::uint32_t exemplarId) override;  // [81] 0x1001a7c7e
     void SetQuadTrianglesToDraw(cSC4NetworkOccupant* occupant, const cSC4TileNeighborhoodCompact& compact);  // [82]
     // The port's base slot takes the packed neighbourhood; the base insertion reaches the method above through it.

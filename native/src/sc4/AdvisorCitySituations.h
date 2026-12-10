@@ -25,7 +25,7 @@ public:
     bool Shutdown() override;                            // 0x1006a7d98
     std::uint32_t GetGZCLSID() const override { return kGZCLSID_cSC4AdvisorCitySituations; }   // 0x1006a8042
     void UpdateMySimAdvices();                           // 0x1006a7db0
-    bool RetireAdvice(cISC4Advice* advice);              // 0x1006a7f3c
+    bool RetireAdvice(cISC4Advice* advice) override;              // 0x1006a7f3c
 };
 
 }  // namespace sc4

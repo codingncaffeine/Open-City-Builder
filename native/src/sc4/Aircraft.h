@@ -151,7 +151,7 @@ public:
     bool HandleEnterState(tAutomataState* state) override;           // @ 0x100501dc2
     bool HandleExitState(const tAutomataState* state) override;      // @ 0x100501e36
     bool DoAnimationTick(std::uint32_t data, float milliseconds) override;   // @ 0x100501e52
-    bool DoPlayerDriveTick(float milliseconds);                      // @ 0x100501e78
+    bool DoPlayerDriveTick(float milliseconds) override;                      // @ 0x100501e78
     float GetAltitude(const cS3DVector3& position) const;            // @ 0x100502098
     void ClipToWorld(cS3DVector3& position) const;                   // @ 0x100502160
 

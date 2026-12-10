@@ -343,7 +343,7 @@ bool cSC4NetworkTool::AssignSimpleEdgeSubtypes(cSC4NetworkCellInfo& cell, std::u
             if (cell.solvedOrImmovable && simple) return false;
             cSC4TileNeighborhoodCompact own(cell.tileNeighborhoods[type]);
             own.SetEdgeTypeMinor(e, simple);
-            if (!simple) own.SetEdgeCondition(e, static_cast<std::uint8_t>((own.Packed() >> (e * 8)) & 0xf8 | 2));
+            if (!simple) own.SetEdgeCondition(e, static_cast<std::uint8_t>(((own.Packed() >> (e * 8)) & 0xf8) | 2));
             cell.tileNeighborhoods[type] = own.Packed();
             cell.RecomputeEdgesFromAllTypes();
         }
@@ -353,7 +353,7 @@ bool cSC4NetworkTool::AssignSimpleEdgeSubtypes(cSC4NetworkCellInfo& cell, std::u
             const int back = (e + 2) & 3;
             cSC4TileNeighborhoodCompact other(n->tileNeighborhoods[type]);
             other.SetEdgeTypeMinor(back, simple);
-            if (!simple) other.SetEdgeCondition(back, static_cast<std::uint8_t>((other.Packed() >> (back * 8)) & 0xf8 | 2));
+            if (!simple) other.SetEdgeCondition(back, static_cast<std::uint8_t>(((other.Packed() >> (back * 8)) & 0xf8) | 2));
             n->tileNeighborhoods[type] = other.Packed();
             n->RecomputeEdgesFromAllTypes();
         }
