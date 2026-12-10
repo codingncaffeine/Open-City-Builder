@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "fake_occupant.h"
+#include "sc4/DllMods.h"
 #include "sc4/BuildingOccupant.h"
 #include "gz/Win.h"
 #include "gz/WinBMP.h"
@@ -1744,6 +1745,35 @@ int main() {
         value = nullptr;
         CHECK(meter->AsIGZWin()->GetParam(0xea563ab0, &value) && value && std::fabs(value->GetValFloat32() - 0.5f) < 1e-6f);
         if (value) value->Release();
+        // SC4SIM.dll's Advanced Water Management: the efficiency as a percent; a fresh water pump (source 0x48f23a7e = 0) making
+        // nothing and not shut down by pollution shows 0; an aquifer pump (2) keeps its efficiency
+        {
+            static native::DllMods mods;
+            mods.sim = true;
+            native::g_dllModsHook = [] { return static_cast<const native::DllMods*>(&mods); };
+            Holder source;
+            source.id = 0x48f23a7e;
+            source.values = {0};
+            occupant.holder = &source;
+            auto meterNow = [&]() {
+                cIGZVariant* v = nullptr;
+                const float f = meter->AsIGZWin()->GetParam(0xea563ab0, &v) && v ? v->GetValFloat32() : -1.0f;
+                if (v) v->Release();
+                return f;
+            };
+            CHECK(cSC4ViewInputControlQuery::SetOrGetWaterBuildingEfficiency(dialog, 0x1001, true, &occupant) && std::fabs(meterNow() - 50.0f) < 1e-4f);
+            host.plumbing.current = 0;
+            CHECK(cSC4ViewInputControlQuery::SetOrGetWaterBuildingEfficiency(dialog, 0x1001, true, &occupant) && meterNow() == 0.0f);
+            host.plumbing.pump = true;   // shut down by pollution: the efficiency stays
+            CHECK(cSC4ViewInputControlQuery::SetOrGetWaterBuildingEfficiency(dialog, 0x1001, true, &occupant) && std::fabs(meterNow() - 50.0f) < 1e-4f);
+            host.plumbing.pump = false;
+            source.values = {2};
+            CHECK(cSC4ViewInputControlQuery::SetOrGetWaterBuildingEfficiency(dialog, 0x1001, true, &occupant) && std::fabs(meterNow() - 50.0f) < 1e-4f);
+            native::g_dllModsHook = nullptr;   // retail: the raw fraction
+            CHECK(cSC4ViewInputControlQuery::SetOrGetWaterBuildingEfficiency(dialog, 0x1001, true, &occupant) && std::fabs(meterNow() - 0.5f) < 1e-6f);
+            host.plumbing.current = 200;
+            occupant.holder = nullptr;
+        }
         // cost per unit: the monthly upkeep over the current capacity
         host.plumbing.upkeep = 1000;
         CHECK(cSC4ViewInputControlQuery::SetOrGetWaterBuildingCostPerUnit(dialog, 0x1007, true, &occupant));

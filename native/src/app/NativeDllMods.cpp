@@ -17,11 +17,21 @@
 #include <vector>
 
 #include "app/NativeBoot.h"
+#include "app/NativeCheats.h"
+#include "app/NativeCity.h"
 #include "app/NativeNam.h"
+#include "app/NativePlumbing.h"
 #include "lua/ISCLua.h"
 #include "lua/SCLuaInstance.h"
 #include "rz/cRZMessage2Standard.h"
 #include "sc4/AdvisorSystem.h"
+#include "sc4/Occupant.h"
+#include "sc4/OccupantManager.h"
+#include "sc4/PlumbingSimulator.h"
+#include "sc4/SC4UI.h"
+#include "sc4/SCPropertyHelp.h"
+#include "sc4/SLString.h"
+#include "sc4/cSC4City.h"
 #include "sc4/ServiceLocator.h"
 
 namespace native {
@@ -267,6 +277,41 @@ void SimPostCityInit() {
         if (!IsGlobalFunction(lua, name)) std::fprintf(stderr, "SC4SIM: %s (Maxis): MISSING\n", name);
 }
 
+// ---- SC4SIM.dll's Advanced Water Management: the monthly check of fresh and salt water pumps and the ScanPumps cheat -----
+constexpr std::uint32_t kMsgSimNewMonth = 0x66956816, kMsgCheat = 0x230e27ac, kScanPumpsCheat = 0x8e9f3621;
+constexpr std::uint32_t kOccupantTypeBuilding = 0x278128a0, kOccupantGroupWater = 0x1401;
+
+bool AdvancedWaterOn() { return DllModsOn().sim && DllModsOn().simSettings.advancedWater; }
+
+// WaterBuildingIterator: the first water building that should make water (0x88ed3303 above 0) from fresh (0) or salt (1)
+// water (0x48f23a7e) and makes none gets its notice (CAM_Locale_en.dat's texts); one notice a month.
+bool CheckPump(sc4::cISC4Occupant* occupant, void* plumbing) {
+    if (!occupant->IsOccupantGroup(kOccupantGroupWater)) return true;
+    sc4::cISCPropertyHolder* holder = occupant->AsPropertyHolder();
+    std::uint32_t produced = 0;
+    std::uint8_t source = 0;
+    if (!holder || !sc4::cSCPropertyHelp::GetPropertyValue(holder, 0x88ed3303, produced) || produced == 0 ||
+        !sc4::cSCPropertyHelp::GetPropertyValue(holder, 0x48f23a7e, source) || source > 1)
+        return true;
+    if (static_cast<sc4::cSC4PlumbingSimulator*>(plumbing)->GetWaterProduction(occupant) != 0) return true;
+    constexpr std::uint32_t kTextGroup = 0x6a231ea4;
+    const std::uint32_t message = source == 0 ? 0xc38e721e : 0x00c64a89, caption = source == 0 ? 0x6242e7df : 0x503e14e3;
+    std::fprintf(stderr, "SC4SIM: a %s water pump produces no water: notice\n", source == 0 ? "fresh" : "salt");
+    nSC4UI::GenericNotificationDialog(sc4::cSLString(kTextGroup, caption, true), sc4::cSLString(kTextGroup, message, true));
+    return false;
+}
+
+void ScanPumps() {
+    sc4::cSC4PlumbingSimulator* plumbing = NativePlumbingSimulator();
+    sc4::cSC4City* city = HostCity();
+    cIGZUnknown* object = city ? city->GetComponent(sc4::CityComponent::OccupantManager) : nullptr;
+    void* raw = nullptr;
+    if (!plumbing || !object || !object->QueryInterface(sc4::kGZIID_cISC4OccupantManager, &raw) || !raw) return;
+    auto* occupants = static_cast<sc4::cISC4OccupantManager*>(raw);
+    occupants->IterateOccupants(&CheckPump, plumbing, nullptr, nullptr, kOccupantTypeBuilding);
+    occupants->Release();
+}
+
 class DllModsTarget final : public cIGZMessageTarget2 {
 public:
     bool QueryInterface(std::uint32_t iid, void** out) override {
@@ -277,7 +322,11 @@ public:
     std::uint32_t AddRef() override { return 2; }
     std::uint32_t Release() override { return 1; }
     bool DoMessage(cIGZMessage2* message) override {
-        if (message->GetType() == kMsgCityInitDone && DllModsOn().sim) SimPostCityInit();
+        const std::uint32_t type = message->GetType();
+        if (type == kMsgCityInitDone && DllModsOn().sim) SimPostCityInit();
+        if (AdvancedWaterOn() && (type == kMsgSimNewMonth ||
+                                  (type == kMsgCheat && static_cast<std::uint32_t>(static_cast<cRZMessage2Standard*>(message)->GetData1()) == kScanPumpsCheat)))
+            ScanPumps();
         return true;
     }
 } g_target;
@@ -296,7 +345,8 @@ const DllMods* FoundDllMods() {
 
 void InstallDllMods() {
     g_dllModsHook = &FoundDllMods;
-    if (SL::spMS2) SL::spMS2->AddNotification(&g_target, kMsgCityInitDone);
+    if (SL::spMS2) for (std::uint32_t type : {kMsgCityInitDone, kMsgSimNewMonth}) SL::spMS2->AddNotification(&g_target, type);
+    if (AdvancedWaterOn() && RegisterGameCheat(kScanPumpsCheat, "ScanPumps")) AddGameCheatListener(static_cast<cIGZMessageTarget2*>(&g_target), kScanPumpsCheat);
 }
 
 }  // namespace native

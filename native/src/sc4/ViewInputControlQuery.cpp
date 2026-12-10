@@ -1,3 +1,4 @@
+#include "sc4/DllMods.h"
 #include "sc4/CellKey.h"
 #include "sc4/ViewInputControlQuery.h"
 #include "sc4/NamSettings.h"
@@ -1457,6 +1458,12 @@ bool cSC4ViewInputControlQuery::SetOrGetPowerPlantLocalFunding(cIGZWin* win, std
 // ---- water building rows ---------------------------------------------------------------------------------------------------
 namespace {
 IQueryPlumbingSim* PlumbingSim() { IQueryHost* host = QueryHost(); return host ? host->PlumbingSim() : nullptr; }
+// The water source (0x48f23a7e: 0 fresh, 1 salt, 2 aquifer) is fresh or salt water (SC4SIM's WaterBuildingPropertyUtil).
+bool IsNonAquiferWaterSource(cISC4Occupant* occupant) {
+    std::uint8_t source = 0;
+    cISCPropertyHolder* holder = occupant ? occupant->AsPropertyHolder() : nullptr;
+    return holder && cSCPropertyHelp::GetPropertyValue(holder, 0x48f23a7e, source) && source != 2;
+}
 constexpr std::uint32_t kStrPumpWorking = 0x0a5d4f43, kStrPumpBroken = 0x2a5d4f3b;
 }  // namespace
 
@@ -1465,6 +1472,17 @@ bool cSC4ViewInputControlQuery::SetOrGetWaterBuildingEfficiency(cIGZWin* win, st
     if (!set) return true;
     IQueryPlumbingSim* plumbing = PlumbingSim();
     float efficiency = 0.0f;
+    if (const native::DllMods& mods = native::DllModsOn(); mods.sim && mods.simSettings.advancedWater) {
+        // SC4SIM.dll's Advanced Water Management (Windows hook of 004c42f0 in both query table entries): the meter shows the
+        // efficiency as a percent, and a fresh or salt water pump that produces nothing (too far from its water, not
+        // shut down by pollution) shows 0.
+        std::uint32_t current = 0, maximum = 0;
+        bool polluted = false;
+        if (!plumbing || !plumbing->GetWaterProducerInfo(occupant, &current, &maximum, &efficiency, &polluted, nullptr)) return false;
+        float percent = efficiency * 100.0f;
+        if (current == 0 && maximum > 0 && !polluted && IsNonAquiferWaterSource(occupant)) percent = 0.0f;
+        return SetPerformanceMeterValue(win, id, percent);
+    }
     if (!plumbing || !plumbing->GetWaterProducerInfo(occupant, nullptr, nullptr, &efficiency, nullptr, nullptr)) return false;
     return SetPerformanceMeterValue(win, id, efficiency);
 }
