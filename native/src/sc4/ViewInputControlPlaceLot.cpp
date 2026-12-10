@@ -1,6 +1,7 @@
 // cSC4ViewInputControlPlaceLot — see the header for the layout, the quirks and the seams. The addresses in
 // the comments are the original's (Sim City 4 Deluxe Editionsub 1.2.1, x86_64).
 #include "sc4/ViewInputControlPlaceLot.h"
+#include "sc4/NamSettings.h"
 #include <cstdlib>
 #include <cstdio>
 #include "platform/Unwired.h"
@@ -834,16 +835,17 @@ int cSC4ViewInputControlPlaceLot::GetLotFacingStreetCount(const SC4Rect<int>& re
     }
     int score = 0;
     if (count == 0) return 0;
+    const std::uint32_t roadTypes = native::MotorizedNetworkMask(), lowPriority = native::LowPriorityFacingNetworkMask();
     while (true) {
         --count;
         if (z < cellsZ && x < cellsX && (x | z) >= 0) {
-            if (IPlaceLotNetworkCell* cell = map->GetCell(x, z, 0x449, 1)) {
+            if (IPlaceLotNetworkCell* cell = map->GetCell(x, z, roadTypes, 1)) {
                 const std::uint32_t flags = cell->Flags();
                 if ((flags & 0x40) != 0) {
                     score += 4;
                 } else if ((flags & 1) != 0) {
                     score += 2;
-                } else if ((flags & 0x408) != 0) {
+                } else if ((flags & lowPriority) != 0) {
                     score += 1;
                 }
             }

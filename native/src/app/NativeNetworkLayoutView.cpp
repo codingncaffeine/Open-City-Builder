@@ -3,6 +3,7 @@
 // (the zone or the lot below where there is none), and a cSC4PathView with the ferry routes as textured ribbons. The custom view
 // belongs to the data view exemplar {0x6534284a, 0x690f693f, 0x4a0b68f3} ("Regional transport map"), the layer the region view
 // thumbnail is photographed with when a city is saved (SC4WriteCityRegionViewThumbnail pushes view 0xf3).
+#include "sc4/NamSettings.h"
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
@@ -60,6 +61,11 @@ constexpr std::uint32_t kDefaultColors[14] = {0x40c8c8c8, 0xff232323, 0xff969696
 // RebuildMap()::sMapIndexToNetworkType (0x0084ffc0): street, rail, one-way road, road, avenue, monorail, light rail, ground
 // highway, elevated highway.
 constexpr std::uint32_t kMapIndexToNetworkType[9] = {3, 1, 10, 0, 6, 9, 8, 12, 2};
+// NAM.dll's dirt road regional transport map (Windows hook 0060c107): RebuildMap walks 15 map indices, 9..13 the pipe (never
+// drawn, the layout mask leaves it out) and 14 the dirt road (RHW) when its color is visible. The color: the exemplar's
+// property 0xab9ec144, else the highway's, else the road's.
+constexpr std::uint32_t kNamMapIndexCount = 15, kNamDirtRoadMapIndex = 14, kNamNeverDrawn = 4, kNamDirtRoadNetworkType = 11;
+constexpr std::uint32_t kNamDirtRoadColorProperty = 0xab9ec144;
 // RebuildMap()::kShouldWidenForColorType (0x0084ffe4): the colour codes that spread to the neighboring cells (avenue, ground and
 // elevated highway).
 constexpr std::uint8_t kShouldWidenForColorType[28] = {0, 0, 0, 0, 0, 1, 0, 0, 1, 1};
@@ -232,6 +238,31 @@ void NetworkLayoutView::RebuildMap() {
     std::vector<std::uint32_t> sides(std::size_t(tableSide) * tableSide * 4);
     auto cellSides = [&](std::uint32_t x, std::uint32_t z) { return &sides[(x * tableSide + z) * 4]; };
     auto sourceCode = [wide](std::uint32_t x, std::uint32_t z) { return wide ? (x << 8) | (z << 20) : z * 0x10000 + x * 0x100; };
+    // NAM.dll's dirt road map index and color (see kNamMapIndexCount)
+    const native::NamSettings* nam = native::NamOn();
+    const bool namDirtRoads = nam && nam->dirtRoadRegionalTransportMap;
+    std::uint32_t colors[kNamMapIndexCount] = {};
+    std::memcpy(colors, colors_, sizeof colors_);
+    std::uint32_t mapIndexToNetworkType[kNamMapIndexCount] = {};
+    std::memcpy(mapIndexToNetworkType, kMapIndexToNetworkType, sizeof kMapIndexToNetworkType);
+    std::uint32_t mapIndexCount = 9;
+    if (namDirtRoads) {
+        auto visible = [](std::uint32_t argb) { return (argb >> 24) != 0; };
+        std::uint32_t dirt = 0;
+        bool fromProperty = false;
+        void* raw = nullptr;
+        if (SL::spRM && SL::spRM->GetResource(kLayoutColorExemplar, 0xa52160f5, &raw, 0, nullptr) && raw) {
+            auto* exemplar = static_cast<cISCResExemplar*>(raw);
+            fromProperty = cSCPropertyHelp::GetPropertyValue(exemplar->AsISCPropertyHolder(), kNamDirtRoadColorProperty, dirt);
+            exemplar->Release();
+        }
+        if (!fromProperty) dirt = visible(colors_[8]) ? colors_[8] : (visible(colors_[3]) ? colors_[3] : 0);
+        colors[kNamDirtRoadMapIndex] = dirt;
+        for (std::uint32_t i = 9; i < kNamMapIndexCount; ++i) mapIndexToNetworkType[i] = kNamNeverDrawn;
+        if (visible(dirt)) mapIndexToNetworkType[kNamDirtRoadMapIndex] = kNamDirtRoadNetworkType;
+        mapIndexCount = kNamMapIndexCount;
+        if (Debug()) std::printf("network layout: NAM dirt road color %08x (%s)\n", dirt, fromProperty ? "property" : "fallback");
+    }
     for (cISC4Occupant* occupant : pieces) {
         auto* network = dynamic_cast<cSC4NetworkOccupant*>(occupant);   // QueryInterface 0xa821ef94
         if (network) network->AddRef();
@@ -250,8 +281,8 @@ void NetworkLayoutView::RebuildMap() {
                     };
                     types = oneSide(network->GetEdgeTypesFlag(0)) && oneSide(network->GetEdgeTypesFlag(3)) ? 8 : 9;
                 }
-                for (std::uint32_t i = 0; i < 9; ++i) {
-                    const std::uint32_t networkType = kMapIndexToNetworkType[i];
+                for (std::uint32_t i = 0; i < mapIndexCount; ++i) {
+                    const std::uint32_t networkType = mapIndexToNetworkType[i];
                     if ((kFlagForNetworkType[networkType] & types) == 0) continue;
                     const std::uint32_t code = i + 1 + sourceCode(x, z);
                     const std::uint32_t edges = network->GetEdgeTypesFlag(static_cast<std::uint8_t>(networkType));
@@ -359,7 +390,7 @@ void NetworkLayoutView::RebuildMap() {
                 if (piece) {
                     for (int k = 0; k < 3; ++k) {
                         LayoutVertex& source = corner[kSideTriangles[side][k]];
-                        source.color = VertexColor(colors_[(code & 0xff) - 1]);
+                        source.color = VertexColor(colors[(code & 0xff) - 1]);
                         vertices_.push_back(source);
                         LayoutVertex& added = vertices_.back();
                         const float altitude = piece->GetAltitude(added.x, added.z);

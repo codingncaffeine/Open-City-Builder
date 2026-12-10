@@ -6,6 +6,7 @@
 // The lots get a native ILotHost here as well (zone type, date, altitude). Still neutral (each a to-do): the building development simulator (GROWTH-1: no growth developers, so DetermineLotSize falls
 // back to 2x2 lots and no building is ever proposed), the lot configuration manager queries, and the terrain view's highlight textures (the drag preview stays the native
 // overlay's).
+#include "sc4/NamSettings.h"
 #include "sc4/WinSmallViews.h"
 #include "sc4/DemandSimulator.h"
 #include "app/NativeCheats.h"
@@ -570,7 +571,7 @@ struct LotHost final : ILotHost {
     }
     // cSC4Lot::CalculateRoadAccess's scan (0x100181c62): the cells along one edge of the lot (the zone developer's
     // GetNeighborCellsAtEdgeOfLot, edge mask 1 << rotation) hold a network occupant of a road type (mask 0x449: road, street,
-    // avenue, one-way road).
+    // avenue, one-way road; NAM.dll's dirt road access adds the dirt road).
     bool RoadAccessCells(const cSC4Lot& lot, int rotation) override {
         cSC4ZoneDeveloper* developer = Developer();
         if (!developer) return false;
@@ -580,12 +581,13 @@ struct LotHost final : ILotHost {
         const bool hasEdge = developer->GetNeighborCellsAtEdgeOfLot(SC4Rect<int>{rect[0], rect[1], rect[2], rect[3]}, 1 << rotation, edge);
         bool found = false;
         std::uint32_t seen = 0;
+        const std::uint32_t roadTypes = native::MotorizedNetworkMask();
         if (hasEdge)
             for (int x = edge.x0; x <= edge.x1 && !found; ++x)
                 for (int z = edge.z0; z <= edge.z1 && !found; ++z) {
                     const std::uint32_t types = NativeNetworkTypesAt(x, z);
                     seen |= types;
-                    found = (types & 0x449) != 0;
+                    found = (types & roadTypes) != 0;
                 }
         if (std::getenv("SC4_SIMDEBUG"))
             std::fprintf(stderr, "lot road access: rect (%d,%d)-(%d,%d) rotation %d edge %d (%d,%d)-(%d,%d) types %x -> %d\n", rect[0], rect[1],
@@ -630,7 +632,7 @@ struct LotHost final : ILotHost {
                 if (city) city->PositionToCell(p[0], p[2], cx, cz);
                 access = false;
                 for (int i = 0; i < 4; ++i) {
-                    ITrafficNetworkMapOccupant* road = map ? map->FindNetworkOccupant(cx + kDX[i], cz + kDZ[i], 0x449u, true) : nullptr;
+                    ITrafficNetworkMapOccupant* road = map ? map->FindNetworkOccupant(cx + kDX[i], cz + kDZ[i], native::MotorizedNetworkMask(), true) : nullptr;
                     if (road && !road->HasNetworkFlag(0x200000u)) access = true;
                 }
             }

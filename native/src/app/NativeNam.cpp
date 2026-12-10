@@ -146,7 +146,20 @@ public:
         sc4::cSC4AdvisorSystem* system = sc4::cSC4AdvisorSystem::Instance();
         cISCLua* lua = system ? system->GetScriptingContext() : nullptr;
         if (!lua) return true;
-        lua->PushLString(kNamDllVersion, static_cast<int>(std::char_traits<char>::length(kNamDllVersion)));
+        // NAM's scripts warn unless the version shares their expected major.minor (nam_dll_version_expected, a patch level at
+        // or above it): NAM 50 expects 1.3.0. The behaviors here are DLL 1.4.2's, a superset of every earlier 1.x DLL's, so an
+        // expected 1.x up to 1.4 is answered with that version; a newer one gets 1.4.2 and NAM's warning stays.
+        std::string version = kNamDllVersion;
+        lua->GetGlobal("nam_dll_version_expected");
+        if (lua->IsString(-1)) {
+            const char* expected = lua->ToString(-1);
+            int major = 0, minor = 0, patch = 0;
+            if (expected && std::sscanf(expected, "%d.%d.%d", &major, &minor, &patch) == 3 && major == 1 && minor <= 4)
+                version = expected;
+        }
+        lua->Pop(1);
+        std::fprintf(stderr, "NAM: nam_dll_version %s\n", version.c_str());
+        lua->PushLString(version.c_str(), static_cast<int>(version.size()));
         lua->SetGlobal("nam_dll_version");
         return true;
     }

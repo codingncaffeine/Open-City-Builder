@@ -39,6 +39,7 @@
 #include "rz/cRZCOMDllDirector.h"
 #include "platform/GameDataPath.h"
 #include "platform/PointerState.h"
+#include "sc4/WinMapView.h"
 #include "sc4/EffectsManager.h"
 #include "sc4/AutoHelpers.h"
 #include "sc4/SLString.h"
@@ -2063,6 +2064,19 @@ int RunScenario(const std::string& path) {
             cIGZWin* window = id ? gMgr->GetMainWindow()->GetChildWindowFromIDRecursive(id) : nullptr;
             if (window) window->HideWindow();
             std::printf("winhide %08x: %s\n", id, window ? "hidden" : "not found");
+        } else if (command == "dataview") {   // dataview HEX: every map view window's SetDataView (0xf3 = the transportation map)
+            std::string text; words >> text;
+            const std::uint32_t view = static_cast<std::uint32_t>(std::strtoul(text.c_str(), nullptr, 16));
+            struct Ctx { std::uint32_t view; int found; static void Walk(cIGZWin* w, Ctx* c) {
+                if (auto* map = dynamic_cast<sc4::cSC4WinMapView*>(w)) {
+                    ++c->found;
+                    std::printf("dataview %x: map view %08x visible %d -> %s\n", c->view, w->GetID(), w->IsVisible(), map->SetDataView(c->view) ? "set" : "refused");
+                }
+                w->EnumChildren(0x22ba0121, [](cIGZWin*, std::uint32_t, void* child, void* x) { Walk(static_cast<cIGZWin*>(child), static_cast<Ctx*>(x)); return true; }, c);
+            } };
+            Ctx ctx{view, 0};
+            Ctx::Walk(gMgr->GetMainWindow(), &ctx);
+            if (ctx.found == 0) std::printf("dataview %x: no map view\n", view);
         } else if (command == "cityview") {   // cityview: the city view's compass, alert border and other parts as they stand
             native::NativeCityViewReport();
         } else if (command == "registry") {   // registry: the game-data registry's entry tree
