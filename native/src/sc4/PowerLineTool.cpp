@@ -756,7 +756,7 @@ void cSC4PowerLineTool::FindNewPolePosition(SC4CellRect rect, int startIndex, in
             anchors_.clear();
             anchors_.push_back(from);
             anchors_.push_back(to);
-            GetPowerLineToolHost()->DrawNetworkLine(from, to, false, networkType_);
+            DrawNetworkLine(from, to, false, networkType_);   // the tool's own slot (Windows 006520c0: [vtable+0x48])
             validSteps_ = totalSteps_;
             DeterminePolePositions();
             PlacePoles(true);

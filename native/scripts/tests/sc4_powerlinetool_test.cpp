@@ -450,11 +450,6 @@ struct FakeHost : INetworkToolHost, IPowerLineToolHost {
         if (dz == 0) return 0;
         return dx == dz ? 1 : 3;
     }
-    void DrawNetworkLine(SC4PointU& a, SC4PointU& b, bool preview, std::uint32_t networkType) override {
-        drawnLines.push_back({a, b});
-        (void)preview;
-        (void)networkType;
-    }
     bool AttemptNeighborConnections(cSC4NetworkTool&, bool first, std::uint32_t networkType) override {
         (void)first;
         (void)networkType;
@@ -542,7 +537,6 @@ struct FakeHost : INetworkToolHost, IPowerLineToolHost {
     std::vector<std::pair<IPowerPoleOccupant*, IPowerPoleOccupant*>> connects, removals, draws;
     std::vector<int> connectLines;
     std::vector<const std::vector<tLineInfo>*> connectLineVectors;
-    std::vector<std::pair<SC4PointU, SC4PointU>> drawnLines;
     int cellQueries = 0, rayCalls = 0, directionCalls = 0, attemptCalls = 0;
     int placeNeighborsCalls = 0, iniOpens = 0;
     bool attemptResult = false;
@@ -1012,11 +1006,14 @@ int main() {
         existing.cellX = 7;
         existing.cellZ = 3;
         f.tool->FindNewPolePosition(rect, 0, 3, 1, cells, &existing, nullptr);
-        CHECK(f.host.inserted.size() == 1);  // a new pole was created and inserted at (2, 0)
+        // a new pole was created and inserted at (2, 0) first; the redrawn line to (7, 3) then places its own poles
+        CHECK(!f.host.inserted.empty());
         auto& anchors = NetworkToolTestAccess::Anchors(*f.tool);
         CHECK(anchors.size() == 2);
         CHECK(anchors[0] == Point(2, 0) && anchors[1] == Point(7, 3));
-        CHECK(f.host.drawnLines.size() == 1);
+        // the tool's own DrawNetworkLine laid the line from the new pole to the existing one (Windows 006520c0, [vtable+0x48])
+        CHECK(NetworkToolTestAccess::TotalSteps(*f.tool) > 0);
+        CHECK(!NetworkToolTestAccess::Cells(*f.tool).empty() && NetworkToolTestAccess::Cells(*f.tool)[0] == Point(2, 0));
         // the pole the search created was connected against the existing pole's direction
         CHECK(f.host.directionCalls > 0);
     }

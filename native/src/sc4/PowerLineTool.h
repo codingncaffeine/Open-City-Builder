@@ -208,7 +208,6 @@ public:
     virtual int Get0To3Direction(int x1, int z1, int x2, int z2) = 0;
 
     // Calls on the cSC4NetworkTool base object that the base port does not define.
-    virtual void DrawNetworkLine(SC4PointU& a, SC4PointU& b, bool preview, std::uint32_t networkType) = 0;  // [18]
     // the base tool's AttemptNeighborConnections / PlaceNeighborConnections (i386 0x00125a22 / 0x00123e36) on `tool`
     virtual bool AttemptNeighborConnections(cSC4NetworkTool& tool, bool first, std::uint32_t networkType) = 0;
     virtual void PlaceNeighborConnections(cSC4NetworkTool& tool) = 0;

@@ -235,7 +235,6 @@ public:
     }
     bool LoadString(std::uint32_t group, std::uint32_t instance, cIGZString& out) override { return LoadLocalizedString(group, instance, out); }
     int Get0To3Direction(int x1, int z1, int x2, int z2) override { return native::Get0To3Direction(x1, z1, x2, z2); }
-    void DrawNetworkLine(SC4PointU&, SC4PointU&, bool, std::uint32_t) override {}
     bool AttemptNeighborConnections(sc4::cSC4NetworkTool& tool, bool first, std::uint32_t networkType) override {
         return tool.AttemptNeighborConnections(first, networkType);
     }
