@@ -49,6 +49,10 @@ bool IsInteger(std::uint16_t type) { return type != kFloat; }
 // One rule over one record.
 void ApplyRule(const Rule& rule, double strength, double ratio, Record& record) {
     Property* property = record.Find(rule.property);
+    if (rule.op == Rule::Remove) {
+        if (property) record.properties.erase(record.properties.begin() + (property - record.properties.data()));
+        return;
+    }
     if (rule.op == Rule::Set) {
         if (!property) {
             record.properties.push_back({rule.property, rule.valueType, rule.list, {}});

@@ -35,7 +35,7 @@ struct Selector {
 };
 
 struct Rule {
-    enum Op { Set, Scale };
+    enum Op { Set, Scale, Remove };   // Remove: the record loses the property (as a mod's record without it)
     Selector select;
     std::uint32_t property = 0;
     Op op = Set;

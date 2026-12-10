@@ -150,6 +150,7 @@ src/app/NativeAutoSave.cpp
 src/app/NativeMods.cpp
 src/app/NativeNam.cpp
 src/app/BuiltinModList.cpp
+src/app/CamRules.cpp
 src/app/ModRules.cpp
 src/app/NativeExemplarPatches.cpp
 src/app/NativeGlyphTextures.cpp

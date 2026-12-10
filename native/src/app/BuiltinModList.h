@@ -11,7 +11,7 @@
 
 namespace native::mods {
 
-enum Category { kFixes, kCity, kTransportation, kCheats, kCategoryCount };
+enum Category { kFixes, kCity, kTransportation, kCheats, kCam, kCategoryCount };
 const char* CategoryName(Category category);
 
 struct BuiltinMod {

@@ -2096,6 +2096,10 @@ int RunScenario(const std::string& path) {
         } else if (command == "citydetail") {   // citydetail [N]: the city detail preference (N 1..3: set, as the Graphics options do; read at the next city load) and the lot props and flora standing
             int preference = -1; if (!(words >> preference)) preference = -1;
             native::NativeCityDetailCommand(preference);
+        } else if (command == "exemplarprop") {   // exemplarprop GROUP INSTANCE PROPERTY (hex): an exemplar property as the game reads it
+            std::uint32_t group = 0, instance = 0, property = 0;
+            words >> std::hex >> group >> instance >> property >> std::dec;
+            native::NativeExemplarPropertyReport(group, instance, property);
         } else if (command == "propdev") {   // propdev: the prop developer's lists (night lights, timed, seasonal, power, signs)
             native::NativePropDeveloperReport();
         } else if (command == "animated") {   // animated [N]: the animation coordinator and the first N ticking props' frames

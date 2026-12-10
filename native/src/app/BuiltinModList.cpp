@@ -1,5 +1,7 @@
 #include "app/BuiltinModList.h"
 
+#include "app/CamRules.h"
+
 #include <cstdio>
 #include <cstdlib>
 #include <iterator>
@@ -196,6 +198,7 @@ const char* CategoryName(Category category) {
         case kCity: return "City";
         case kTransportation: return "Transportation";
         case kCheats: return "Cheats";
+        case kCam: return "CAM";
         default: return "";
     }
 }
@@ -311,6 +314,26 @@ const std::vector<BuiltinMod>& BuiltinMods() {
          "The God Mode button opens the whole god panel in a city that has been founded, terraforming tools included, "
          "as a Shift + Ctrl + Alt click on it does in the shipped game.",
          kCheats, {}, {}, nullptr, true},
+        {"camdemand", "CAM Demand and Growth Stages",
+         "Demand caps, job mixes and the workforce by education as the Colossus Addon Mod sets them, so a city can keep "
+         "growing far past the shipped caps. The taller growth stages need CAM's building packs or other large growables.",
+         kCam, {}, CamDemand()},
+        {"cambudget", "CAM Taxes and Income",
+         "Default tax rates of 9, 8.5 and 8 percent for low, middle and high wealth, and the Colossus Addon Mod's income "
+         "and cost factors.",
+         kCam, {}, CamBudget()},
+        {"campolice", "CAM Police and Crime",
+         "Police strikes are rarer and police keep working through them, jails reach full effect sooner, and stations "
+         "prevent more crime, as the Colossus Addon Mod sets them (the crime part is the same as Crime Doesn't Pay).",
+         kCam, {}, CamPolice()},
+        {"camresidential", "CAM Residents",
+         "More residents work at a given life expectancy, and education fades more slowly, as the Colossus Addon Mod sets "
+         "them.",
+         kCam, {}, CamResidential()},
+        {"camutilities", "CAM Water Pumps",
+         "Water pumps look for ground water within 10 cells and surface water within 20, instead of the whole city, as the "
+         "Colossus Addon Mod sets them.",
+         kCam, {}, CamUtilities()},
     };
     return mods;
 }
@@ -326,7 +349,8 @@ int ModSlot(const std::string& key) {
                                         "lessabandonment", "privateschool", "industryjobs", "industrypollution", "gentleslopes",
                                         "lowbridges", "privateschoolfunding", "viewmovesim", "hugecities",
                                         "nodemolitionanim", "noplopsmoke", "quietcrews", "gamblingincome",
-                                        "nopower", "nowater", "unlimitedmoney", "mayorterraform", "allrewards"};
+                                        "nopower", "nowater", "unlimitedmoney", "mayorterraform", "allrewards",
+                                        "camdemand", "cambudget", "campolice", "camresidential", "camutilities"};
     for (int i = 0; i < static_cast<int>(std::size(slots)); ++i)
         if (key == slots[i]) return i;
     return -1;

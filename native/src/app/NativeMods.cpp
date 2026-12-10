@@ -30,6 +30,8 @@
 #include "gz/cGZPersistResourceManager.h"
 #include "rz/cRZString.h"
 #include "sc4/AppResources.h"
+#include "sc4/Exemplar.h"
+#include "sc4/SCProperty.h"
 #include "sc4/DialogWinProcs.h"
 #include "sc4/ServiceLocator.h"
 #include "sc4/VideoPreferencesWinProc.h"
@@ -369,11 +371,14 @@ bool BuildModsScript(const std::string& options, const std::string& slider, cons
         const bool pageButton = l.find("id=0x0a57da65") != std::string::npos || l.find("id=0xea5e99d9") != std::string::npos;
         if (settingRow || settingBox || pageButton) {
             if (i == label) {   // the new rows go where the first setting row was
-                // packed by caption, so more categories fit on the row: the radio mark and its gap, then about 7 pixels a
-                // letter of the Graphs buttons' font, then a gap before the next button
+                // packed by caption, so more categories fit on the row: the radio mark and its gap, then the caption in
+                // the Graphs buttons' font (lower case about 5 pixels a letter, "Transportation" is 70; capitals up to 8),
+                // then a gap before the next button
                 int left = 0;
                 for (int c = 0; c < mods::kCategoryCount; ++c) {
-                    const int width = 24 + 7 * static_cast<int>(std::strlen(mods::CategoryName(static_cast<mods::Category>(c))));
+                    int text = 0;   // in half pixels
+                    for (const char* p = mods::CategoryName(static_cast<mods::Category>(c)); *p; ++p) text += (*p >= 'A' && *p <= 'Z') ? 16 : 11;
+                    const int width = 24 + (text + 1) / 2;
                     std::string category = SetKey(SetKey(button, "id", Hex(kModsCategoryBase + static_cast<std::uint32_t>(c))), "area", Area(left, 4, left + width, 22));
                     left += width + 8;
                     lines.push_back(DropKey(SetKey(category, "caption", Quoted(Spaced(mods::CategoryName(static_cast<mods::Category>(c))))), "captionres"));
@@ -736,6 +741,47 @@ bool BuiltinModOn(const char* key) {
     const mods::BuiltinMod* mod = mods::FindBuiltinMod(key);
     if (!mod || !gCachedChoices.on.count(key)) return false;
     return !mod->with || gCachedChoices.on.count(mod->with) != 0;
+}
+
+// Kit verb exemplarprop: one exemplar property as the resource manager serves it (with the mods' packed file in front).
+void NativeExemplarPropertyReport(std::uint32_t group, std::uint32_t instance, std::uint32_t property) {
+    const cGZPersistResourceKey key{0x6534284a, group, instance};
+    void* raw = nullptr;
+    if (!SL::spRM || !SL::spRM->GetResource(key, 0xa52160f5, &raw, 0, nullptr) || !raw) {
+        std::printf("exemplarprop %08x %08x %08x: no record\n", group, instance, property);
+        return;
+    }
+    auto* exemplar = static_cast<sc4::cISCResExemplar*>(raw);
+    const sc4::cISCPropertyHolder* holder = exemplar->AsISCPropertyHolder();
+    std::string text;
+    const sc4::cISCProperty* prop = holder->GetProperty(property);
+    const cIGZVariant* v = prop ? prop->GetPropertyValue() : nullptr;
+    if (!v) {
+        text = " absent";
+    } else {
+        // the stored type: an array's elements, or the scalar
+        const bool array = (v->GetType() & cIGZVariant::kTypeArrayFlag) != 0;
+        const std::uint16_t type = v->GetType() & 0x7fff;
+        const std::uint32_t count = array ? v->GetCount() : 1;
+        char value[48];
+        for (std::uint32_t i = 0; i < count; ++i) {
+            switch (type) {
+                case cIGZVariant::kTypeBool: std::snprintf(value, sizeof value, " %d", array ? v->RefBool()[i] : v->GetValBool()); break;
+                case cIGZVariant::kTypeUint8: std::snprintf(value, sizeof value, " %u", array ? v->RefUint8()[i] : v->GetValUint8()); break;
+                case cIGZVariant::kTypeUint16: std::snprintf(value, sizeof value, " %u", array ? v->RefUint16()[i] : v->GetValUint16()); break;
+                case cIGZVariant::kTypeUint32: std::snprintf(value, sizeof value, " %u", array ? v->RefUint32()[i] : v->GetValUint32()); break;
+                case cIGZVariant::kTypeSint32: std::snprintf(value, sizeof value, " %d", array ? v->RefSint32()[i] : v->GetValSint32()); break;
+                case cIGZVariant::kTypeSint64:
+                    std::snprintf(value, sizeof value, " %lld", static_cast<long long>(array ? v->RefSint64()[i] : v->GetValSint64()));
+                    break;
+                case cIGZVariant::kTypeFloat32: std::snprintf(value, sizeof value, " %g", array ? v->RefFloat32()[i] : v->GetValFloat32()); break;
+                default: std::snprintf(value, sizeof value, " (type %u)", type); i = count; break;
+            }
+            text += value;
+        }
+    }
+    std::printf("exemplarprop %08x %08x %08x:%s\n", group, instance, property, text.c_str());
+    exemplar->Release();
 }
 
 }  // namespace native

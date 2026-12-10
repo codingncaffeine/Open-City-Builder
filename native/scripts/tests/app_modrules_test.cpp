@@ -121,6 +121,23 @@ int main() {
     data.records[cohort] = MakeRecord("CQZB1###", {{0x27812854, kUint32, false, {5}}, {0xe91a0b5f, kUint32, false, {396}}});
     const RecordSource source = data.Source();
 
+    // ---- remove rules: the record loses the property, the rest stays in order; a property it lacks is no error
+    {
+        Rule gone;
+        gone.op = Rule::Remove;
+        gone.select.group = 0x8a3858d8;
+        gone.select.instances = {0x032b0000};
+        gone.property = 0x8922041b;
+        Rule absent = gone;
+        absent.property = 0x12345678;
+        std::map<Key, Record> out;
+        Apply({gone, absent}, 1.0, source, out);
+        CHECK(out.count(opera) && !out[opera].Find(0x8922041b));
+        CHECK(out[opera].properties.size() == 1 && Values(out, opera, 0x691b42b3) == std::vector<double>{512});
+        Record back;
+        CHECK(Parse(Encode(out[opera]), back) && back.properties.size() == 1 && !back.Find(0x8922041b));
+    }
+
     // ---- set rules: full strength = the target; half strength = halfway from the shipped value; a new property is added
     {
         Rule capacity;
