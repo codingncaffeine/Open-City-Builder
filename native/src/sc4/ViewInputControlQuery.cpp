@@ -465,7 +465,9 @@ bool cSC4ViewInputControlQuery::DoMessage(cIGZMessage2* message) {
         } else {
             if (occupantType == 0xa823821e) GetPropOccupantSummaryInfo(title);
             else if (occupantType == 0xc772bf98) GetNetworkOccupantSummaryInfo(title, text);
-            else if (occupantType == 0x278128a0) GetBuildingOccupantTipInfo(title, text, icon, meter, meterValue);
+            else if (occupantType == 0x278128a0) {
+                if (!CustomBuildingToolTip(title, text, icon, meter, meterValue)) GetBuildingOccupantTipInfo(title, text, icon, meter, meterValue);
+            }
             else if (occupantType == 0x2890d4de) { host->LoadString(kStringGroup, 0x0a5bb9fd, title); }
             else if (occupantType == 0x6a11bd2b) { host->LoadString(kStringGroup, 0x4a5bba21, title); }
             else if (occupantType == 0x74758926) GetFloraOccupantSummaryInfo(title);
@@ -1466,6 +1468,37 @@ bool IsNonAquiferWaterSource(cISC4Occupant* occupant) {
 }
 constexpr std::uint32_t kStrPumpWorking = 0x0a5d4f43, kStrPumpBroken = 0x2a5d4f3b;
 }  // namespace
+
+// SC4QueryUIHooks.dll's SendCustomToolTipMessage with SC4SIM.dll's water building target (AdvancedWater WaterToolTipTarget):
+// a water producer's name, the utility tool tip picture (0x1441620a) and the water meter (0x14416219) at its efficiency; a fresh
+// or salt water pump that produces nothing shows 0, one shut down by pollution says so instead.
+bool cSC4ViewInputControlQuery::CustomBuildingToolTip(cRZString& title, cRZString& text, std::uint32_t& icon, std::uint32_t& meter,
+                                                      float& meterValue) {
+    const native::DllMods& mods = native::DllModsOn();
+    if (!mods.queryUiHooks || !mods.sim || !mods.simSettings.advancedWater) return false;
+    IQueryHost* host = QueryHost();
+    IQueryPlumbingSim* plumbing = PlumbingSim();
+    if (!host || IsDebugQueryEnabled() || !plumbing || !occupant_ || !occupant_->IsOccupantGroup(0x1401)) return false;
+    cRZString name;
+    GetOccupantName(occupant_, name);
+    if (name.Strlen() == 0) return false;
+    std::uint32_t current = 0, maximum = 0;
+    float efficiency = 0.0f;
+    bool polluted = false;
+    if (!plumbing->GetWaterProducerInfo(occupant_, &current, &maximum, &efficiency, &polluted, nullptr)) return false;
+    cRZString message;
+    if (polluted) {
+        host->LoadString(0xea5524eb, 0x4a5fb66a, message);
+        if (message.Strlen() == 0) return false;
+    }
+    title = name;
+    text = message;
+    icon = 0x1441620a;
+    meter = 0x14416219;
+    meterValue = efficiency;
+    if (!polluted && current == 0 && maximum > 0 && IsNonAquiferWaterSource(occupant_)) meterValue = 0.0f;
+    return true;
+}
 
 // @ 0x1002d859e (the treatment plant @ 0x1002daf82 forwards)
 bool cSC4ViewInputControlQuery::SetOrGetWaterBuildingEfficiency(cIGZWin* win, std::uint32_t id, bool set, cISC4Occupant* occupant) {

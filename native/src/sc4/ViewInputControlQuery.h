@@ -889,6 +889,9 @@ public:
     // i386 0x0021d276 (PC 0x004D5E30): the building's name, the icon and meter of its occupant group, then its lot's headlines
     void GetBuildingOccupantTipInfo(cRZString& title, cRZString& text, std::uint32_t& icon, std::uint32_t& meter,
                                     float& meterValue);
+    // SC4QueryUIHooks.dll's custom building tool tip (its hook of the call at Windows 004d7464): a subscriber may replace the
+    // tool tip; SC4SIM.dll's Advanced Water Management gives water buildings their efficiency meter. False: the game's own.
+    bool CustomBuildingToolTip(cRZString& title, cRZString& text, std::uint32_t& icon, std::uint32_t& meter, float& meterValue);
     // i386 0x0021d186 / 0x0021d140: the three most important headlines of the occupant's lot, appended line by line
     void GetBuildingOccupantHeadlines(cISC4Occupant* occupant, cRZString& text);
     // PC 0x004C3B10 (inlined on the Mac): a meter for `used` of `capacity`: full up to 80 %, then falling to empty at 100 %
@@ -938,6 +941,7 @@ public:
     // inspection for tests
     EQueryType QueryType() const { return queryType_; }
     bool TipEnabled() const { return tipEnabled_; }
+    friend struct QueryToolTestAccess;
     bool HoverValid() const { return hoverValid_; }
     bool MouseDown() const { return mouseDown_; }
     cISC4Occupant* HoveredOccupant() const { return occupant_; }

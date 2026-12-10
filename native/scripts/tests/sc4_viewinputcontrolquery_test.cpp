@@ -884,6 +884,12 @@ struct Host final : IViewInputHost, IQueryHost {
 
 }  // namespace
 
+namespace sc4 {
+struct QueryToolTestAccess {
+    static cISC4Occupant*& Hovered(cSC4ViewInputControlQuery& tool) { return tool.occupant_; }
+};
+}  // namespace sc4
+
 int main() {
     Formatter formatter;
     SetLanguageFormatter(&formatter);
@@ -943,6 +949,37 @@ int main() {
     const int clearsBefore = host.view.clears;
     tool->SetTip(nullptr, nullptr);
     CHECK(host.view.clears == clearsBefore + 1 && !calloutWin->IsVisible());
+
+    // --- SC4QueryUIHooks.dll + SC4SIM.dll: a water building's hover tool tip is the efficiency meter ---------------------------
+    {
+        static native::DllMods mods;
+        mods.sim = true;
+        mods.queryUiHooks = true;
+        native::g_dllModsHook = [] { return static_cast<const native::DllMods*>(&mods); };
+        TestOccupant water;
+        Holder source;
+        source.id = 0x48f23a7e;
+        source.values = {0};   // fresh water
+        water.holder = &source;
+        QueryToolTestAccess::Hovered(*tool) = &water;
+        host.plumbing.current = 200;
+        host.plumbing.maximum = 500;
+        host.plumbing.efficiency = 0.8f;
+        host.plumbing.pump = false;
+        cRZString tipTitle, tipText;
+        std::uint32_t icon = 0, meter = 0;
+        float value = 0.5f;
+        CHECK(tool->CustomBuildingToolTip(tipTitle, tipText, icon, meter, value));
+        CHECK(icon == 0x1441620a && meter == 0x14416219 && std::fabs(value - 0.8f) < 1e-6f && tipTitle.Strlen() > 0);
+        host.plumbing.current = 0;   // a fresh water pump making nothing
+        CHECK(tool->CustomBuildingToolTip(tipTitle, tipText, icon, meter, value) && value == 0.0f);
+        mods.queryUiHooks = false;   // without SC4QueryUIHooks.dll the game's own tool tip
+        CHECK(!tool->CustomBuildingToolTip(tipTitle, tipText, icon, meter, value));
+        native::g_dllModsHook = nullptr;
+        host.plumbing.current = 200;
+        QueryToolTestAccess::Hovered(*tool) = nullptr;
+        water.holder = nullptr;
+    }
 
     // --- D: DoMessage --------------------------------------------------------------------------------------
     {
