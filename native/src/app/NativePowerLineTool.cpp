@@ -28,6 +28,8 @@
 #include "sc4/ServiceLocator.h"
 #include "sc4/ViewUtilities.h"
 #include "sc4/VisualEffect.h"
+#include "sc4/cSC4ZoneManager.h"
+#include "app/NativeCity.h"
 #include "sc4/cSC4City.h"
 #include "sc4/cSTETerrain.h"
 
@@ -40,6 +42,14 @@ sc4::cSC4NetworkTool* NativeManagerNetworkTool(std::uint32_t type);         // N
 namespace {
 
 using namespace sc4;
+
+namespace {
+// The city's zone manager (SL::spZoneManager), for SC4SIM.dll's dezoning under new poles.
+cSC4ZoneManager* PoleZones() {
+    cSC4City* city = native::HostCity();
+    return city ? dynamic_cast<cSC4ZoneManager*>(city->GetComponent(CityComponent::ZoneManager)) : nullptr;
+}
+}  // namespace
 
 cSC4City* City() { return dynamic_cast<cSC4City*>(SL::spCity); }
 
@@ -190,6 +200,16 @@ public:
     }
     int ZoneAt(int x, int z) override { return NativeZoneTypeAt(x, z); }
     bool HasLotAt(int x, int z) override { return NativeLotAtCell(x, z, false) != nullptr; }
+    bool DezoneCell(int x, int z) override {
+        cSC4ZoneManager* zones = PoleZones();
+        if (!zones) return false;
+        SC4CellRegion<int> region = SC4CellRegion<int>::Make(SC4Rect<int>{x, z, x, z}, true);
+        return zones->PlaceZone(region, 0, true, true, false, true, true, nullptr, nullptr, nullptr);
+    }
+    bool LotAtHasBuilding(int x, int z) override {
+        cSC4Lot* lot = NativeLotAtCell(x, z, false);
+        return lot && lot->GetBuilding() != nullptr;
+    }
     float TerrainCellSize() override { return 16.0f; }
     bool TerrainAllowsNetwork(std::uint32_t x, std::uint32_t z) override { cSTETerrain* t = Terrain(); return t && t->CellHasWater(x, z); }
     void TerrainCornerHeights(int x, int z, float out[4]) override {

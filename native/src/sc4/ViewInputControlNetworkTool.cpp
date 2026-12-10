@@ -1,3 +1,4 @@
+#include "sc4/PowerLineTool.h"
 #include "sc4/ViewInputControlNetworkTool.h"
 
 #include <cmath>
@@ -122,6 +123,7 @@ bool cSC4ViewInputControlNetworkTool::OnMouseDownL(int x, int y, std::uint32_t m
     mouseDown_ = true;
     StopOutline();
     localGrid_.ShowEffect(false);
+    cSC4PowerLineTool::ForgetPendingPoleCells();   // SC4SIM.dll: the cells of a cancelled drag
     const bool handled = ui_->OnMouseDownL(x, y, modifiers);
     SetCursor(ui_->CursorId());
     return handled;
@@ -138,6 +140,7 @@ bool cSC4ViewInputControlNetworkTool::OnMouseUpL(int x, int y, std::uint32_t mod
     if (outline_ && !outline_->IsStarted()) outline_->Start(0);
     const bool handled = ui_->OnMouseUpL(x, y, modifiers);
     SetCursor(ui_->CursorId());
+    cSC4PowerLineTool::DezonePendingPoleCells();   // SC4SIM.dll's DezoneUnderPoles, after the original
     return handled;
 }
 

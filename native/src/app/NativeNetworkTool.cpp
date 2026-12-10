@@ -851,6 +851,7 @@ void NativeLayNetworkLine(std::uint32_t type, int x1, int z1, int x2, int z2) {
         std::printf("netline: intersection rule %08x at %d,%d steps %d (%d..%d)\n", intersection.ruleId, intersection.x, intersection.z,
                     intersection.step, intersection.stepA, intersection.stepB);
     tool->Reset();
+    sc4::cSC4PowerLineTool::DezonePendingPoleCells();   // the network tool input control's mouse up after the release (SC4SIM.dll)
     std::printf("netline %u %d,%d -> %d,%d: neighbor connection %s", type, x1, z1, x2, z2, possible ? "possible" : "none");
     if (possible) std::printf(" (type %u at %d,%d side %u)", info.unknown8, static_cast<int>(info.x), static_cast<int>(info.z), info.unknownC);
     std::printf(", failure %d, city connections %d -> %d\n", failed ? 1 : 0, before, count());

@@ -180,6 +180,11 @@ public:
     virtual int ZoneAt(int x, int z) = 0;
     // SL::spLotManager +0x28 GetLotAt(x, z, 0), reduced to the null test the tool does.
     virtual bool HasLotAt(int x, int z) = 0;
+    // The lot at the cell has a building (SC4SIM.dll's farm-field test: cISC4Lot::GetBuilding); false without a lot.
+    virtual bool LotAtHasBuilding(int x, int z) { (void)x; (void)z; return false; }
+    // SL::spZoneManager slot 11 PlaceZone(the one cell, None, place, free, no terrain check, mask, clip): the dezone the game
+    // makes for a rectangle (SC4SIM.dll's DezoneUnderPoles).
+    virtual bool DezoneCell(int x, int z) { (void)x; (void)z; return false; }
 
     // SL::spTerrain.
     virtual float TerrainCellSize() = 0;                                       // +0x30
@@ -254,7 +259,16 @@ public:
     int GetPrimaryCell(int step, int anchorIndex);                          // 0x1002ea594
     bool PoleIsInList(IPowerPoleOccupant* pole);                            // 0x1002ea616
     void DeterminePolePositions();                                          // 0x1002ea67e
-    std::uint8_t CellIsOKForPlacement(int x, int z);                        // 0x1002eb380
+    // crossZones: SC4SIM.dll's CrossZones (the drag check and DeterminePolePositions call with it; the relocation of
+    // FindNewPolePosition does not).
+    std::uint8_t CellIsOKForPlacement(int x, int z, bool crossZones = false);   // 0x1002eb380
+    // SC4SIM.dll's DezoneUnderPoles: the pole cells of the latest preview placement (PlacePoles called from
+    // DoNetworkSpecificPlacement or FindNewPolePosition with the tool not placing) are kept; the network tool's mouse
+    // down forgets them, its mouse up dezones those still zoned (lots with a building kept, farm fields only with
+    // DezoneFieldCells).
+    static void ForgetPendingPoleCells();
+    static void DezonePendingPoleCells();
+    void RecordPendingPoleCells();
     void FindNewPolePosition(SC4CellRect rect, int startIndex, int endIndex, int step,
                              std::vector<SC4PointU>& cells, IPowerPoleOccupant* existing,
                              IPowerPoleOccupant* other);                    // 0x1002eb536

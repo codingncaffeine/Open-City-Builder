@@ -1,9 +1,11 @@
 // cSC4PowerLineTool — see PowerLineTool.h for the layout, the vtable slots and the seams. Hand-written from
 // the Ghidra decompilation of the Aspyr macOS build (0x1002e9c30..0x1002ed8e0); every address below is the
 // original function / call site.
+#include "sc4/DllMods.h"
 #include "sc4/PowerLineTool.h"
 #include "platform/Unwired.h"
 
+#include <cstdio>
 #include <algorithm>
 #include <list>
 #include <cfloat>
@@ -37,6 +39,43 @@ void QueryCellOccupants(IPowerLineToolHost* host, int x, int z, std::vector<ICit
 }  // namespace
 
 void SetPowerLineToolHost(IPowerLineToolHost* host) { g_powerLineToolHost = host; }
+
+namespace {
+std::vector<std::pair<int, int>> g_pendingPoleCells;   // SC4SIM.dll's DezoneUnderPoles
+bool DezoneUnderPolesOn() {
+    const native::DllMods& mods = native::DllModsOn();
+    return mods.sim && mods.simSettings.powerPoles && mods.simSettings.crossZones && mods.simSettings.dezoneUnderPoles;
+}
+}  // namespace
+
+void cSC4PowerLineTool::RecordPendingPoleCells() {
+    if (!DezoneUnderPolesOn() || unknown98_ != 0) return;
+    g_pendingPoleCells.clear();
+    for (const tPoleInfo& info : poleInfos_) g_pendingPoleCells.emplace_back(static_cast<int>(info.x), static_cast<int>(info.z));
+}
+
+void cSC4PowerLineTool::ForgetPendingPoleCells() { g_pendingPoleCells.clear(); }
+
+void cSC4PowerLineTool::DezonePendingPoleCells() {
+    IPowerLineToolHost* host = GetPowerLineToolHost();
+    if (!host || g_pendingPoleCells.empty()) {
+        g_pendingPoleCells.clear();
+        return;
+    }
+    const bool fields = native::DllModsOn().simSettings.dezoneFieldCells;
+    const bool trace = native::DllModsOn().simSettings.debugLog;
+    int dezoned = 0;
+    for (const auto& [x, z] : g_pendingPoleCells) {
+        const int zone = host->ZoneAt(x, z);
+        if (zone == 0 || zone == 0x0e || zone == 0x0f) continue;   // none, landfill, plopped
+        if (host->HasLotAt(x, z) && (!fields || host->LotAtHasBuilding(x, z))) continue;
+        const bool ok = host->DezoneCell(x, z);
+        dezoned += ok ? 1 : 0;
+        if (trace) std::fprintf(stderr, "SC4SIM: [zones] dezone pole cell (%d, %d) zone %d: %s\n", x, z, zone, ok ? "done" : "refused");
+    }
+    if (trace) std::fprintf(stderr, "SC4SIM: [zones] dezoned %d pole cell(s)\n", dezoned);
+    g_pendingPoleCells.clear();
+}
 
 IPowerLineToolHost* GetPowerLineToolHost() { return g_powerLineToolHost; }
 
@@ -238,11 +277,42 @@ bool cSC4PowerLineTool::CellIsOccupiedByPowerLine(std::uint32_t x, std::uint32_t
 // Quirks kept: the zone query is made as zoneAt(x, z), zoneAt(x, z) again and then zoneAt(z, z) (the third
 // call passes z for both coordinates); 0xc772bf98 (network occupant) is ignored when it answers
 // 0x4a10afc2 (cISC4UndergroundOccupant3), and a lot turns 0 into 2.
-std::uint8_t cSC4PowerLineTool::CellIsOKForPlacement(int x, int z) {
+//
+// SC4SIM.dll's CrossZones (power lines across empty zones and farm fields): with `crossZones` and the DLL's setting on, a
+// zoned cell runs the occupant and lot checks too; then an empty zoned cell answers 0, a zoned cell with anything else
+// the vanilla 1, and a lot without a building (a farm field), zoned or not, 0.
+std::uint8_t cSC4PowerLineTool::CellIsOKForPlacement(int x, int z, bool crossZones) {
     IPowerLineToolHost* host = GetPowerLineToolHost();
     if (host == nullptr) return 1;
+    if (crossZones) {
+        const native::DllMods& mods = native::DllModsOn();
+        crossZones = mods.sim && mods.simSettings.powerPoles && mods.simSettings.crossZones;
+    }
     const int zone = host->ZoneAt(x, z);
-    if (zone == 0 || host->ZoneAt(x, z) == 0x0f || host->ZoneAt(z, z) == 0x0e) {
+    const bool vanillaZoneOk = zone == 0 || host->ZoneAt(x, z) == 0x0f || host->ZoneAt(z, z) == 0x0e;
+    if (crossZones) {
+        const bool zoned = !vanillaZoneOk;
+        std::uint8_t result = 0;
+        std::vector<ICityOccupant*> occupants;
+        QueryCellOccupants(host, x, z, occupants);
+        for (ICityOccupant* occupant : occupants) {
+            const std::uint32_t type = occupant->GetType();
+            if (type == kNetworkOccupantType) {
+                if (!occupant->QueriesAs(kIIDUndergroundOccupant3)) result = 3;
+            } else if (type == kBuildingOccupantType) {
+                result = 2;
+            }
+            occupant->Release();
+        }
+        if (result == 0 && host->HasLotAt(x, z)) result = 2;
+        std::uint8_t answer = zoned ? 1 : result;
+        if (result == 0 && zoned) answer = 0;   // an empty zone
+        else if (result == 2 && host->HasLotAt(x, z) && !host->LotAtHasBuilding(x, z)) answer = 0;   // a farm field
+        if (native::DllModsOn().simSettings.debugLog && (zoned || answer != result))
+            std::fprintf(stderr, "SC4SIM: [zones] cell (%d, %d) %schecks %u -> %u\n", x, z, zoned ? "zoned, " : "", result, answer);
+        return answer;
+    }
+    if (vanillaZoneOk) {
         std::vector<ICityOccupant*> occupants;
         QueryCellOccupants(host, x, z, occupants);
         std::uint8_t result = 0;
@@ -410,7 +480,7 @@ void cSC4PowerLineTool::DeterminePolePositions() {
         for (int cell = first; cell <= last; ++cell) {
             const std::uint32_t x = cells_[static_cast<std::size_t>(cell)].x;
             const std::uint32_t z = cells_[static_cast<std::size_t>(cell)].z;
-            const std::uint8_t result = CellIsOKForPlacement(static_cast<int>(x), static_cast<int>(z));
+            const std::uint8_t result = CellIsOKForPlacement(static_cast<int>(x), static_cast<int>(z), true);
             const bool isPrimary = cell == primary;
             bool forced = forcedCell == cell;
             if (forced) {
@@ -647,6 +717,7 @@ void cSC4PowerLineTool::FindNewPolePosition(SC4CellRect rect, int startIndex, in
             validSteps_ = totalSteps_;
             DeterminePolePositions();
             PlacePoles(true);
+            RecordPendingPoleCells();
         }
         return;
     }
@@ -944,7 +1015,7 @@ void cSC4PowerLineTool::CheckForReservedTiles(int& step) {
         if (first > last) continue;
         for (std::uint32_t cell = first; keep && cell <= last; ++cell) {
             const std::uint8_t result =
-                CellIsOKForPlacement(static_cast<int>(cells_[cell].x), static_cast<int>(cells_[cell].z));
+                CellIsOKForPlacement(static_cast<int>(cells_[cell].x), static_cast<int>(cells_[cell].z), true);
             if (result < 4) {
                 switch (result) {
                     case 1:
@@ -1024,6 +1095,7 @@ bool cSC4PowerLineTool::DoNetworkSpecificPlacement(bool first, bool checkNeighbo
     if (totalSteps_ > 1) {
         DeterminePolePositions();
         PlacePoles(true);
+        RecordPendingPoleCells();
     }
     if (poleInfos_.empty()) validSteps_ = 0;
     IPowerLineToolHost* host = GetPowerLineToolHost();
