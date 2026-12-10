@@ -80,6 +80,10 @@ static_assert(offsetof(LuaDebug, currentline) == 0x28, "lua_Debug::currentline o
 class cGZLuaScriptServer;
 class ILuaCommandGeneratorApi;
 
+// Called at the end of ScriptArgSetup with the server's Lua (what _SC4LuaExtensions.dll hooks there to add print and hex2dec
+// to the test scripts; app/NativeLuaExtensions.cpp).
+inline void (*g_luaScriptServerSetupHook)(lua5::cGZLua5Thread* thread) = nullptr;
+
 // What the server needs from the rest of the engine. Every method mirrors one call of the original.
 class ILuaScriptServerHost {
 public:

@@ -41,6 +41,12 @@ int LoadResourceScript(cISCLua* lua, std::uint32_t group, const char* name);
 int LoadPackageScripts(cISCLua* lua, std::uint32_t group, std::uint32_t firstPackage);
 
 int LUAExtension_print(lua_State* state);
+
+// _SC4LuaExtensions.dll (sc4/DllMods.h): every package script that compiled is reported here (its script compilation
+// callback), and package script chunks are named "TGI=0xTYPE,0xGROUP,0xINSTANCE" so errors say which script failed.
+inline void (*g_scriptCompiledHook)(cISCLua* lua, const cGZPersistResourceKey& key) = nullptr;
+// With the DLL, print writes its line to the log; Maxis' own debug lines only after the ShowMaxisLuaDebugText cheat.
+void SetPrintMaxisScriptDebugOutput(bool shown);
 int LUAExtension_dofile_from_resource(lua_State* state);
 
 }  // namespace SCLuaHelp

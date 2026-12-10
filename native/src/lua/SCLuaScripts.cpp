@@ -1,3 +1,6 @@
+#include "sc4/DllMods.h"
+#include <string_view>
+#include <string>
 #include "lua/SCLuaScripts.h"
 
 #include <cstdio>
@@ -67,6 +70,31 @@ int LoadResourceScript(cISCLua* lua, std::uint32_t group, const char* name) {
     return LoadResourceScript(lua, ScriptKey(group, name), base.c_str());
 }
 
+namespace {
+bool g_printMaxisDebug = false;
+
+// _SC4LuaExtensions.dll's IsMaxisScriptDebugOutput: the start-up chatter of Maxis' scripts.
+bool IsMaxisScriptDebugOutput(std::string_view text) {
+    if (text == "Executing _system.lua..." ||
+        text == "NOTE! All tables supporting inheritance through '_parent' field \n\thave to be created via 'TTT' prefix.")
+        return true;
+    if (text.starts_with("dofile() -- '")) return true;
+    return text.starts_with("Tutorial \"") && (text.ends_with("steps.") || text.ends_with("steps. - Not registerd."));
+}
+
+// One package script: with _SC4LuaExtensions.dll its chunk is named by its key and the compile is reported.
+int LoadPackageScript(cISCLua* lua, const cGZPersistResourceKey& key) {
+    if (!native::DllModsOn().luaExtensions) return LoadResourceScript(lua, key, "");
+    char name[64];
+    std::snprintf(name, sizeof name, "TGI=0x%08x,0x%08x,0x%08x", key.type, key.group, key.instance);
+    const int result = LoadResourceScript(lua, key, name);
+    if (result == 0 && g_scriptCompiledHook) g_scriptCompiledHook(lua, key);
+    return result;
+}
+}  // namespace
+
+void SetPrintMaxisScriptDebugOutput(bool shown) { g_printMaxisDebug = shown; }
+
 int LoadPackageScripts(cISCLua* lua, std::uint32_t group, std::uint32_t firstPackage) {
     lua->PushNumber(static_cast<double>(group));
     lua->SetGlobal(kResourceGroupGlobal);
@@ -85,13 +113,13 @@ int LoadPackageScripts(cISCLua* lua, std::uint32_t group, std::uint32_t firstPac
     int loaded = 0;
     if (firstPackage != 0) {
         auto first = packages.find(static_cast<std::int32_t>(firstPackage));
-        if (first != packages.end() && LoadResourceScript(lua, keys[first->second], "") == 0) {
+        if (first != packages.end() && LoadPackageScript(lua, keys[first->second]) == 0) {
             packages.erase(first);
             loaded = 1;
         }
     }
     for (const auto& package : packages) {
-        if (LoadResourceScript(lua, keys[package.second], "") == 0) ++loaded;
+        if (LoadPackageScript(lua, keys[package.second]) == 0) ++loaded;
     }
     // The original subtracts from the map's size after the erase above, so a first package that ran is counted against the
     // result (-1 when everything ran). Its two callers pass no first package.
@@ -102,17 +130,28 @@ int LUAExtension_print(lua_State* state) {
     cISCLua* lua = g_lookup ? g_lookup(state) : nullptr;
     if (!lua) return 0;
     static const bool echo = std::getenv("SC4_LUADEBUG") != nullptr;
+    const bool log = native::DllModsOn().luaExtensions;   // _SC4LuaExtensions.dll's print: the whole line to the log
     const int count = lua->GetTop();
     lua->GetGlobal("tostring");
+    std::string line;
     for (int i = 1; i <= count; ++i) {
         lua->PushValue(-1);
         lua->PushValue(i);
         lua->RawCall(1, 1);
         const char* text = lua->ToString(-1);
         if (!text) lua->Error("`tostring' must return a string to `print'");
-        if (echo) std::fprintf(stderr, "lua: print: %s\n", text);   // the original outputs nothing
+        if (echo && !log) std::fprintf(stderr, "lua: print: %s\n", text);   // the original outputs nothing
+        if (log && text) {
+            if (i == 1 && !g_printMaxisDebug && IsMaxisScriptDebugOutput(text)) {
+                lua->Pop(1);
+                return 0;
+            }
+            if (i > 1) line += '\t';
+            line += text;
+        }
         lua->Pop(1);
     }
+    if (log) std::fprintf(stderr, "lua: print: %s\n", line.c_str());
     return 0;
 }
 

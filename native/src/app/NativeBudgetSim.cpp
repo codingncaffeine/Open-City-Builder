@@ -9,6 +9,9 @@
 #include "app/NativeMods.h"
 #include "app/NativeCheats.h"
 #include "app/NativeCity.h"
+#include "app/NativeGameData.h"
+#include "gz/CommandParameterSet.h"
+#include "sc4/GameDataRegistry.h"
 #include "app/NativeUi.h"
 #include "gz/cGZPersistResourceManager.h"
 #include "platform/Unwired.h"
@@ -37,6 +40,19 @@ bool NativeDisasterManagerStart(std::uint32_t id, bool start, int x, int z);   /
 constexpr std::uint32_t kEarthquakeManager = 0x42963812;   // sc4::kDisasterManagerIdEarthquake
 void InstallBudgetStub();   // hosts/StubBudget.cpp
 namespace {
+
+// The registry node object of sc4game.budget (the original uses the simulator itself) and the total_funds handle.
+class BudgetNode final : public cIGZUnknown {
+public:
+    bool QueryInterface(std::uint32_t iid, void** out) override {
+        if (iid != 1) return false;
+        *out = static_cast<cIGZUnknown*>(this);
+        return true;
+    }
+    std::uint32_t AddRef() override { return 2; }
+    std::uint32_t Release() override { return 1; }
+} g_budgetNode;
+int g_totalFundsHandle = 0;
 using namespace sc4;
 
 
@@ -170,8 +186,39 @@ struct BudgetServices final : sc4::IBudgetSimServices {
             native::UnregisterGameCheat(id);
         }
     }
-    void RegisterGameDataNodes(cSC4BudgetSimulator*) override {}   // cISC4GameDataRegistry is not recovered (MySim Lua)
-    void UnregisterGameDataNodes(cSC4BudgetSimulator*) override {}
+    // Init's tail (Windows 00692ff0): the registry node sc4game.budget with the value total_funds (the funds, exchanged
+    // as a 64-bit integer: 0068ffb0) and the command deposit_funds(amount) (00690030), both with the simulator as context.
+    void RegisterGameDataNodes(cSC4BudgetSimulator* sim) override {
+        sc4::cISC4GameDataRegistry* registry = native::NativeGameDataRegistry();
+        if (!registry) return;
+        const sc4::EntryId node = registry->AddChildEntry(&g_budgetNode, "budget", registry->GetRootNodeEntry(), 0, sim);
+        registry->AddChildEntry(&g_totalFundsHandle, "total_funds", &TotalFunds, node, 0, sim);
+        registry->AddChildEntry(reinterpret_cast<void*>(&DepositFundsCommand), "deposit_funds", &DepositFundsCommand, node, 0, sim);
+    }
+    void UnregisterGameDataNodes(cSC4BudgetSimulator*) override {
+        sc4::cISC4GameDataRegistry* registry = native::NativeGameDataRegistry();
+        if (!registry) return;
+        registry->RemoveChildEntry(&g_totalFundsHandle);
+        registry->RemoveChildEntry(reinterpret_cast<void*>(&DepositFundsCommand));
+        registry->RemoveChildEntry(static_cast<cIGZUnknown*>(&g_budgetNode));
+    }
+    static cSC4BudgetSimulator* Context(void* handle, sc4::cISC4GameDataRegistry* registry) {
+        return static_cast<cSC4BudgetSimulator*>(registry->GetEntryContext(registry->GetEntryID(handle)));
+    }
+    static bool TotalFunds(void* handle, cIGZVariant& value, bool write, sc4::cISC4GameDataRegistry* registry) {
+        std::int64_t funds = 0;
+        if (write) value.GetValSint64(funds);
+        cSC4BudgetSimulator::sExchangeFunds(Context(handle, registry), funds, write);
+        if (!write) value.SetValSint64(funds);
+        return true;
+    }
+    static bool DepositFundsCommand(void* handle, cIGZCommandParameterSet* in, cIGZCommandParameterSet*, sc4::cISC4GameDataRegistry* registry) {
+        cIGZVariant* amount = in ? in->GetParameter(0) : nullptr;
+        std::int64_t value = 0;
+        if (amount) amount->GetValSint64(value);
+        cSC4BudgetSimulator::sDepositFunds(Context(handle, registry), amount ? &value : nullptr);
+        return true;
+    }
     void ResetHistory(std::uint32_t id, std::uint32_t days) override { if (auto* h = History()) h->SetHistoryDataQueueLength(id, days); }
     std::int64_t MinimumFunds() override { return native::BuiltinModOn("unlimitedmoney") ? 1000000 : INT64_MIN; }   // Cheats row
     bool CityCheatsEnabled() override {   // city vslot 0xb0: RiskyMoney works in an established city only

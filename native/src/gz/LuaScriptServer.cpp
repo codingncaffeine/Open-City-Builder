@@ -158,6 +158,7 @@ bool cGZLuaScriptServer::ScriptArgSetup() {
     thread->RawSet(-3);
     thread->SetMetaTable(-2);
     thread->SetTop(top);
+    if (g_luaScriptServerSetupHook && initialised_) g_luaScriptServerSetupHook(thread);
     return true;
 }
 

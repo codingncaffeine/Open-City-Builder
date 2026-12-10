@@ -1,3 +1,4 @@
+#include "sc4/DllMods.h"
 #include "lua/SCLuaInstance.h"
 
 #include <cstdio>
@@ -26,7 +27,8 @@ inline lua_CFunction WF(cISCLua::CFunction f) { return reinterpret_cast<lua_CFun
 // The error reporter (lua-host.md 4.3): the original builds the text and drops it; here it goes to the log under SC4_DEBUG.
 void ReportError(cGZLua5Thread* thread, int status, const char* message) {
     static const bool trace = std::getenv("SC4_DEBUG") != nullptr || std::getenv("SC4_LUADEBUG") != nullptr;
-    if (!trace) return;
+    // _SC4LuaExtensions.dll turns the error reporting Maxis left silent back on (its LuaErrorCallback)
+    if (!trace && !native::DllModsOn().luaExtensions) return;
     static const char* const kKinds[] = {"Unknown", "Run-time", "File-related", "Syntax", "Allocation"};
     std::fprintf(stderr, "lua: script error (%s, thread %d): %s\n", kKinds[status >= 1 && status <= 4 ? status : 0],
                  thread ? thread->GetID() : -1, message ? message : "<unknown description>");
