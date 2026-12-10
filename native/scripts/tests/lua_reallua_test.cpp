@@ -6,6 +6,7 @@
 #include <utility>
 #include <vector>
 
+#include "sc4/DllMods.h"
 #include "lua/SCLuaInstance.h"
 #include "lua/SCLuaScripts.h"
 
@@ -215,7 +216,43 @@ void TestPackages() {
 
 }  // namespace
 
+// memo.lua-sandbox.dll: the blocked functions raise an error, os.setlocale() still answers, a binary chunk fails; without the
+// DLL (the control) the same calls work.
+void TestSandbox() {
+    static native::DllMods mods;
+    native::g_dllModsHook = [] { return static_cast<const native::DllMods*>(&mods); };
+    for (int sandbox = 0; sandbox < 2; ++sandbox) {
+        mods.luaSandbox = sandbox != 0;
+        cISCLua* lua = NewOpenLua();
+        const int blocked = sandbox ? 1 : 0;
+        CHECK((lua->DoString("t = os.getenv('HOME')") != 0) == blocked);
+        CHECK((lua->DoString("f = loadstring('return 1')") != 0) == blocked);
+        CHECK((lua->DoString("io.open('/nonexistent/x')") != 0) == blocked);
+        CHECK((lua->DoString("s = string.dump(function() end)") != 0) == blocked);
+        CHECK((lua->DoString("math.randomseed(1)") != 0) == blocked);
+        CHECK(lua->DoString("l = os.setlocale()") == 0);   // asking the locale is allowed
+        CHECK(!GlobalIsNil(lua, "l"));
+        CHECK(lua->DoString("w = io.write ~= nil and os.time() ~= nil") == 0);   // io.write and os.time stay
+        // a binary chunk (string.dump of `b = 7` made outside the sandbox) runs only without it
+        mods.luaSandbox = false;
+        cISCLua* maker = NewOpenLua();
+        CHECK(maker->DoString("chunk = string.dump(loadstring('b = 7'))") == 0);
+        maker->GetGlobal("chunk");
+        const std::string chunk(maker->ToString(-1), maker->Strlen(-1));
+        maker->Pop(1);
+        maker->Close();
+        CHECK(maker->Release() == 0);
+        mods.luaSandbox = sandbox != 0;
+        CHECK((lua->DoBuffer(chunk.data(), static_cast<int>(chunk.size()), "chunk") != 0) == blocked);
+        CHECK(GlobalIsNil(lua, "b") == (blocked != 0));
+        lua->Close();
+        CHECK(lua->Release() == 0);
+    }
+    native::g_dllModsHook = nullptr;
+}
+
 int main() {
+    TestSandbox();
     SCLuaHelp::SetScriptHostLookup(lua5::SCLuaFromState);
     TestKeys();
     TestHost();

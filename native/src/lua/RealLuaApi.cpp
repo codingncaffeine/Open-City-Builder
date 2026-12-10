@@ -4,6 +4,12 @@
 // ever see the opaque lua5::lua_State; this file is the one place that knows it is the interpreter's own lua_State.
 #include "lua/RealLuaApi.h"
 
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+#include "sc4/DllMods.h"
+
 extern "C" {
 #include "lua.h"
 #include "lauxlib.h"
@@ -18,6 +24,123 @@ int RealLuaCcalls(::lua_State* L);             // RealLuaInternals.cpp
 namespace {
 
 inline ::lua_State* R(lua_State* L) { return reinterpret_cast<::lua_State*>(L); }
+
+// ---- memo.lua-sandbox.dll (sc4-lua-sandbox-dll; native/src/sc4/DllMods.h): with the DLL in a Plugins folder, the
+// functions that reach files, processes, the environment or the garbage collector are replaced by one that logs the
+// attempt and raises "`NAME` not supported in sandbox" (the DLL patches the same entries of the libraries' registration
+// tables, Windows 00acabec..00acb39c), and a binary chunk is parsed as text (its f_parser patch, 008bc1e5), so it fails.
+// os.setlocale() with no argument (asking the locale) still works. AllowReadingFiles in memo.lua-sandbox.ini keeps
+// io.lines, io.open and the file read, lines and close methods.
+int SandboxBlocked(::lua_State* L) {
+    const char* name = lua_tostring(L, lua_upvalueindex(1));
+    std::fprintf(stderr, "Lua sandbox: one of your Plugins has attempted to call the Lua function \"%s\", which has been blocked by the sandbox.\n", name);
+    return luaL_error(L, "`%s' not supported in sandbox", name);
+}
+
+int SandboxSetlocale(::lua_State* L) {
+    if (lua_gettop(L) == 0) {
+        lua_pushvalue(L, lua_upvalueindex(2));   // the library's os.setlocale
+        lua_call(L, 0, 1);
+        return 1;
+    }
+    return SandboxBlocked(L);
+}
+
+// Replaces table[field] (the table at the top of the stack) by the blocking function named `shown`.
+void Block(::lua_State* L, const char* field, const char* shown, ::lua_CFunction fn = &SandboxBlocked) {
+    lua_pushstring(L, field);
+    lua_pushstring(L, shown);
+    if (fn == &SandboxSetlocale) {
+        lua_pushstring(L, field);
+        lua_rawget(L, -4);
+        lua_pushcclosure(L, fn, 2);
+    } else {
+        lua_pushcclosure(L, fn, 1);
+    }
+    lua_rawset(L, -3);
+}
+
+void SandboxLibrary(::lua_State* L, int lib) {
+    const native::DllMods& mods = native::DllModsOn();
+    if (!mods.luaSandbox) return;
+    const bool read = mods.luaSandboxAllowReadingFiles;
+    switch (lib) {
+        case 0:
+            lua_pushvalue(L, LUA_GLOBALSINDEX);
+            for (const char* name : {"loadfile", "loadstring", "require", "dofile", "collectgarbage"}) Block(L, name, name);
+            lua_pop(L, 1);
+            break;
+        case 1:
+            lua_getglobal(L, "os");
+            for (const char* name : {"date", "execute", "exit", "getenv", "remove", "rename", "tmpname"})
+                Block(L, name, (std::string("os.") + name).c_str());
+            Block(L, "setlocale", "os.setlocale", &SandboxSetlocale);
+            lua_pop(L, 1);
+            lua_getglobal(L, "io");
+            for (const char* name : {"input", "output", "close", "popen", "read", "tmpfile", "type"})
+                Block(L, name, (std::string("io.") + name).c_str());
+            if (!read) for (const char* name : {"lines", "open"}) Block(L, name, (std::string("io.") + name).c_str());
+            lua_pop(L, 1);
+            luaL_getmetatable(L, "FILE*");
+            if (lua_istable(L, -1)) {
+                for (const char* name : {"flush", "seek", "write"}) Block(L, name, (std::string("file:") + name).c_str());
+                if (!read) for (const char* name : {"read", "lines", "close"}) Block(L, name, (std::string("file:") + name).c_str());
+            }
+            lua_pop(L, 1);
+            break;
+        case 2:
+            lua_getglobal(L, "string");
+            Block(L, "dump", "string.dump");
+            lua_pop(L, 1);
+            break;
+        case 3:
+            lua_getglobal(L, "math");
+            Block(L, "randomseed", "math.randomseed");
+            lua_pop(L, 1);
+            break;
+        default:
+            break;
+    }
+}
+
+// A binary chunk (first byte ESC, lundump.h LUA_SIGNATURE) under the sandbox: logged, and given to lua_load behind one space, so it is parsed as text and fails there.
+bool SandboxBinary(const char* first, std::size_t n, const char* name) {
+    if (n == 0 || !first || *first != '\033' || !native::DllModsOn().luaSandbox) return false;
+    std::fprintf(stderr, "Lua sandbox: warning: one of your Plugins has attempted to load binary Lua code (%s), which has been blocked by the sandbox.\n",
+                 name ? name : "?");
+    return true;
+}
+struct SpaceFirst { const char* bytes; std::size_t size; int part; };
+const char* ReadSpaceFirst(::lua_State*, void* ud, std::size_t* size) {
+    auto* chunk = static_cast<SpaceFirst*>(ud);
+    switch (chunk->part++) {
+        case 0: *size = 1; return " ";
+        case 1: *size = chunk->size; return chunk->bytes;
+        default: *size = 0; return nullptr;
+    }
+}
+int LoadBuffer(::lua_State* L, const char* b, std::size_t n, const char* name) {
+    if (!SandboxBinary(b, n, name)) return luaL_loadbuffer(L, b, n, name);
+    SpaceFirst chunk{b, n, 0};
+    return lua_load(L, &ReadSpaceFirst, &chunk, name);
+}
+// lua_dobuffer for a blocked binary chunk: lauxlib's aux_do + callalert (an error goes to _ALERT, else to stderr).
+int DoBlockedBuffer(::lua_State* L, const char* b, std::size_t n, const char* name) {
+    SpaceFirst chunk{b, n, 0};
+    int status = lua_load(L, &ReadSpaceFirst, &chunk, name);
+    if (status == 0) status = lua_pcall(L, 0, LUA_MULTRET, 0);
+    if (status != 0) {
+        lua_getglobal(L, "_ALERT");
+        if (lua_isfunction(L, -1)) {
+            lua_insert(L, -2);
+            lua_call(L, 1, 0);
+        } else {
+            std::fprintf(stderr, "%s\n", lua_tostring(L, -2));
+            lua_pop(L, 2);
+        }
+    }
+    return status;
+}
 inline lua_State* W(::lua_State* L) { return reinterpret_cast<lua_State*>(L); }
 inline cGZLua5Thread*& Slot(::lua_State* L) { return reinterpret_cast<cGZLua5Thread**>(L)[-1]; }
 
@@ -69,13 +192,15 @@ public:
     void call(lua_State* L, int nargs, int nresults) override { lua_call(R(L), nargs, nresults); }
     int pcall(lua_State* L, int nargs, int nresults, int errfunc) override { return lua_pcall(R(L), nargs, nresults, errfunc); }
     int dofile(lua_State* L, const char* file) override { return lua_dofile(R(L), file); }
-    int dostring(lua_State* L, const char* s) override { return lua_dostring(R(L), s); }
-    int dobuffer(lua_State* L, const char* b, std::size_t n, const char* name) override { return lua_dobuffer(R(L), b, n, name); }
+    int dostring(lua_State* L, const char* s) override { return dobuffer(L, s, std::strlen(s), s); }
+    int dobuffer(lua_State* L, const char* b, std::size_t n, const char* name) override {
+        return SandboxBinary(b, n, name) ? DoBlockedBuffer(R(L), b, n, name) : lua_dobuffer(R(L), b, n, name);
+    }
     int load(lua_State* L, lua_Chunkreader reader, void* data, const char* name) override {
         return lua_load(R(L), reinterpret_cast<::lua_Chunkreader>(reader), data, name);
     }
     int loadfile(lua_State* L, const char* file) override { return luaL_loadfile(R(L), file); }
-    int loadbuffer(lua_State* L, const char* b, std::size_t n, const char* name) override { return luaL_loadbuffer(R(L), b, n, name); }
+    int loadbuffer(lua_State* L, const char* b, std::size_t n, const char* name) override { return LoadBuffer(R(L), b, n, name); }
     // cISCLua::Error ignores its message: lua_error raises the value on top of the stack (lua-host.md 5, slot 65).
     int error(lua_State* L, const char*) override { return lua_error(R(L)); }
     int next(lua_State* L, int i) override { return lua_next(R(L), i); }
@@ -92,10 +217,10 @@ public:
     void close(lua_State* L) override { lua_close(R(L)); }
     void openlib(lua_State* L, int lib) override {
         switch (lib) {
-            case 0: luaopen_base(R(L)); break;
-            case 1: luaopen_io(R(L)); break;
-            case 2: luaopen_string(R(L)); break;
-            case 3: luaopen_math(R(L)); break;
+            case 0: luaopen_base(R(L)); SandboxLibrary(R(L), 0); break;
+            case 1: luaopen_io(R(L)); SandboxLibrary(R(L), 1); break;
+            case 2: luaopen_string(R(L)); SandboxLibrary(R(L), 2); break;
+            case 3: luaopen_math(R(L)); SandboxLibrary(R(L), 3); break;
             case 4: luaopen_debug(R(L)); break;
             case 5: luaopen_table(R(L)); break;
             default: break;
