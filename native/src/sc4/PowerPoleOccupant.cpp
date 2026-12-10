@@ -440,10 +440,16 @@ void cSC4PowerPoleOccupant::CreateFloor() {
         }
     }
     const float c = std::cos(0.78539f), s = std::sin(0.78539f);
+    // SC4SIM.dll: Power Pole Foundation Half Extent (0xb22a000a, meters, 0..50; 0 collapses the pad and walls to a point)
+    float half = 10.0f * 0.5f;
+    float custom = 0.0f;
+    if (cISCResExemplar* exemplar = GetDefaultExemplar(); exemplar && PoleCustomizationOn() &&
+        cSCPropertyHelp::GetPropertyValue(exemplar->AsISCPropertyHolder(), 0xb22a000a, custom) && std::isfinite(custom) && custom >= 0.0f)
+        half = std::min(custom, 50.0f);
     floor_.clear();
     for (int i = 0; i < 4; ++i) {
-        float x = kCorners[i][0] * 10.0f * 0.5f;
-        float z = kCorners[i][1] * 10.0f * 0.5f;
+        float x = kCorners[i][0] * half;
+        float z = kCorners[i][1] * half;
         if (diagonal) {   // v * RotateY(pi/4)
             const float rx = x * c - z * s;
             const float rz = x * s + z * c;
