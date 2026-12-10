@@ -101,10 +101,11 @@ for f, s in code.items():
             for k, kf, kb in prod:
                 if k in based: continue
                 if not covered(k, kf, kb): really.append(f"{k} ({rel(kf)})")
-            # a generated stub (app/hosts/Stub*, installed first at boot) only matters while no real host implements the
-            # interface: the real host's Install... replaces it, and the real host's own misses are listed
-            if any(not k.startswith("Stub") and k not in based for k, _, _ in prod):
-                really = [r for r in really if not r.startswith("Stub")]
+            # a generated stub (app/hosts/Stub*, installed first at boot) or a null host (cNull...) only matters while no real
+            # host implements the interface: the real host's Install... replaces it, and the real host's own misses are listed
+            fallback = lambda k: k.startswith(("Stub", "cNull", "Null"))   # generated stubs and null hosts
+            if any(not fallback(k) and k not in based for k, _, _ in prod):
+                really = [r for r in really if not fallback(r)]
             # an original class (c...) keeps its own defaults by design: only a host class in app/ inheriting one counts
             if not re.match(r'I[A-Z]', cname): really = [r for r in really if "(app/" in r]
             if really: rows.append(("default", place, f"{cname}::{name}", dflt, "not in " + ", ".join(sorted(set(really)))))

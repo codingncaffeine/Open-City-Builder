@@ -13,6 +13,8 @@ void InstallTutorialHosts();
 bool NativeTutorialFilterUiCommand(cGZMessage& message);
 // A catalog the city view opened, handed to a running tutorial (cISC4TutorialSystem::HandleCatalogMenu).
 void NativeTutorialCatalogOpened(sc4::cISC4WinCatalogView* catalog);
+// cSC4View3DWin::HandleButtonActivated's tail (Windows 0x007f4690): a running tutorial shows its UI hints again.
+void NativeTutorialAfterButton();
 // cISC4TutorialSystem::IsTutorial of the open city (NativeDisasters.cpp).
 bool NativeTutorialRunning();
 // cSC4ViewInputControlZone::PlaceZone's tutorial gate (i386 0x002db59c): while a running tutorial's current task has a

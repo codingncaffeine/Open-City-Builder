@@ -73,5 +73,7 @@ void RunCityComponentLifecycle(sc4::CityComponent component, cIGZUnknown* object
 // The city's prop developer takes `requester` (a cISC4PropRequester view; spPropDeveloper vslot 0x14). Returns false when
 // the city has no prop developer or the object is not a requester. app/NativePropDeveloper.cpp.
 bool NativeAddPropRequester(cIGZUnknown* requester);
+// SL::spPropDeveloper vslot 0x50 AreSignsAndLabelsVisible (true without a developer). app/NativePropDeveloper.cpp.
+bool NativeSignsAndLabelsVisible();
 
 }  // namespace native

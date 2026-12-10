@@ -2,3 +2,8 @@
 # verdict: original = the default is what the Windows function does; port-only = the port's own call, no Windows counterpart.
 default	ICityHost::OnCityCreated	port-only	cSC4City constructor notification of the port; Windows cSC4City::Init 0x0045bd20 and the constructor call no host
 default	ITerrainViewHost::ColorToLuminance	original	Windows city-edge lighting 0x00755977 inlines 0.299 r + 0.587 g + 0.114 b (floats 0x00b0d720..28), the default's formula
+default	IRender3DHost::PickTerrainView	original	only the region screen's host lacks it: Windows cSC43DRender::DoMessage 0x007cb0b0 takes the city size and the terrain (+0x198) on the city-init message 0x26d31ec1, which the region screen never sends
+default	IRender3DHost::CityCellCounts	original	only the region screen's host lacks it: Windows cSC43DRender::DoMessage 0x007cb0b0 takes the city size and the terrain (+0x198) on the city-init message 0x26d31ec1, which the region screen never sends
+default	IRender3DHost::CitySize	original	only the region screen's host lacks it: Windows cSC43DRender::DoMessage 0x007cb0b0 takes the city size and the terrain (+0x198) on the city-init message 0x26d31ec1, which the region screen never sends
+default	IRender3DHost::HasTerrain	original	only the region screen's host lacks it: Windows cSC43DRender::DoMessage 0x007cb0b0 takes the city size and the terrain (+0x198) on the city-init message 0x26d31ec1, which the region screen never sends
+default	IRender3DHost::TerrainAltitudeAtVertex	original	only the region screen's host lacks it: Windows cSC43DRender::DoMessage 0x007cb0b0 takes the city size and the terrain (+0x198) on the city-init message 0x26d31ec1, which the region screen never sends

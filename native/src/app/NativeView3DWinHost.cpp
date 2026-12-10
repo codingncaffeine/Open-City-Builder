@@ -793,6 +793,8 @@ struct StubView3DWin final : IView3DWinHost {
     std::uint32_t SimulationFrameCounter() override { return {}; }
     bool FilterUiCommandMessage(cGZMessage& message) override { return native::NativeTutorialFilterUiCommand(message); }
     void TutorialCatalogOpened(cISC4WinCatalogView* catalog) override { native::NativeTutorialCatalogOpened(catalog); }
+    void AfterButtonActivated() override { native::NativeTutorialAfterButton(); }
+    bool SignsAndLabelsVisible() override { return native::NativeSignsAndLabelsVisible(); }
     bool HandleUrl(cIGZString* link) override { return link && native::NativeHtmlLinkDoURL(*link); }
     // The view's ProcessCheatCode (0x10078526a) runs its cheats itself; only the reward cheat reaches the host, which keeps the
     // view's +0x456 byte for the menus.

@@ -437,6 +437,11 @@ void NativeTutorialCatalogOpened(sc4::cISC4WinCatalogView* catalog) {
     if (tutorial && tutorial->IsTutorial()) tutorial->HandleCatalogMenu(catalog);
 }
 
+void NativeTutorialAfterButton() {   // SL::spCity vslot 0x148 -> vslot 0x20 IsTutorial -> vslot 0x38 ShowUIHintsForUsers
+    cSC4TutorialSystem* tutorial = System();
+    if (tutorial && tutorial->IsTutorial()) tutorial->ShowUIHintsForUsers();
+}
+
 void InstallTutorialHosts() {
     static SystemHost system;
     static TaskHost task;

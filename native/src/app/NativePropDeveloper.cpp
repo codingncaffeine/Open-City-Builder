@@ -317,6 +317,12 @@ bool NativeAddPropRequester(cIGZUnknown* requester) {
     return ok;
 }
 
+// The 3D window's sign / label toggle state: SL::spPropDeveloper vslot 0x50 AreSignsAndLabelsVisible (true without a developer).
+bool NativeSignsAndLabelsVisible() {
+    auto* developer = Serializable<cSC4PropDeveloper>(CityComponent::PropDeveloper, kGZCLSID_cSC4PropDeveloper);
+    return !developer || developer->AreSignsAndLabelsVisible();
+}
+
 void InstallPropDeveloperHost() {
     sc4::SetPropDeveloperHost(&g_host);
     gzcom::GetSimHosts().wealth = &g_wealth;   // the requesters a city file holds (GZCOM creator 0x89c49986)
