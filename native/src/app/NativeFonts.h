@@ -5,6 +5,8 @@
 #include <memory>
 #include <string>
 
+#include "rz/LanguageManager.h"
+#include "gz/RZServices.h"
 #include "gz/FontServices.h"
 
 namespace native {
@@ -19,7 +21,8 @@ public:
     std::unique_ptr<IFontFace> NewFace(const std::string& utf8Path) override;
     bool FileExists(const cIGZString& path) override;
     bool GetPathExtension(const cIGZString& path, cIGZString& extension) override;
-    std::uint32_t GetCurrentLanguage() override { return 9; }   // English
+    // RZ::LM() vslot 0x38 GetCurrentLanguage (English, 9, before the language manager exists)
+    std::uint32_t GetCurrentLanguage() override { cIGZLanguageManager* lm = RZ::LM(); return lm ? static_cast<std::uint32_t>(lm->GetCurrentLanguage()) : 9; }
     // XRGB8888, the host's display format
     void NativeColorToRGB(std::uint32_t n, std::uint8_t& r, std::uint8_t& g, std::uint8_t& b) override { r = n >> 16; g = n >> 8; b = n; }
     std::uint32_t RGBToNativeColor(std::uint8_t r, std::uint8_t g, std::uint8_t b) override { return std::uint32_t(r) << 16 | std::uint32_t(g) << 8 | b; }

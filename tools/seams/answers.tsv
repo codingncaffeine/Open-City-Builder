@@ -505,3 +505,190 @@ default	ITreeViewServices::RunNodeDrag	gap:ui-hosts	local-notes/seams/GAPS.md
 orphan	IFrameworkPlatform::ShowWarningBox	gap:startup-alerts	local-notes/seams/GAPS.md
 orphan	IWinNumberFormatter::CompareStrings	gap:ui-hosts	local-notes/seams/GAPS.md
 orphan	ISLStringHost::LoadText	gap:ui-hosts	local-notes/seams/GAPS.md
+default	ICursorPlatform::HasGraphicsSystem	original	the default is what the original does (a placeholder slot, a base-class body, a constant the original also answers, or an error text the original formats and drops)
+default	cGZWinMgrBase::IncrementBusyCount	original	the default is what the original does (a placeholder slot, a base-class body, a constant the original also answers, or an error text the original formats and drops)
+default	cIGZWinProc::DoWinMsg	original	the default is what the original does (a placeholder slot, a base-class body, a constant the original also answers, or an error text the original formats and drops)
+default	cIGZSystemService::GetServiceTickPriority	original	the default is what the original does (a placeholder slot, a base-class body, a constant the original also answers, or an error text the original formats and drops)
+default	cRZSystemService::GetServiceTickPriority	original	the default is what the original does (a placeholder slot, a base-class body, a constant the original also answers, or an error text the original formats and drops)
+default	IControllerManagerHost::Report	original	the default is what the original does (a placeholder slot, a base-class body, a constant the original also answers, or an error text the original formats and drops)
+default	IAutomataManagerHost::Report	original	the default is what the original does (a placeholder slot, a base-class body, a constant the original also answers, or an error text the original formats and drops)
+default	cIS3DResModel::Slot3	original	the default is what the original does (a placeholder slot, a base-class body, a constant the original also answers, or an error text the original formats and drops)
+default	cIS3DResModel::Slot6	original	the default is what the original does (a placeholder slot, a base-class body, a constant the original also answers, or an error text the original formats and drops)
+default	IAutomataStateAttachment::Slot3	original	the default is what the original does (a placeholder slot, a base-class body, a constant the original also answers, or an error text the original formats and drops)
+default	cIS3DModelInstance::Slot3	original	the default is what the original does (a placeholder slot, a base-class body, a constant the original also answers, or an error text the original formats and drops)
+default	IFlameEffect::Reserved	original	the default is what the original does (a placeholder slot, a base-class body, a constant the original also answers, or an error text the original formats and drops)
+stub	GraphHost::FontsAvailable	original	the default is what the original does (a placeholder slot, a base-class body, a constant the original also answers, or an error text the original formats and drops)
+stub	ScrubberHost::BrushEffectsEnabled	original	the default is what the original does (a placeholder slot, a base-class body, a constant the original also answers, or an error text the original formats and drops)
+stub	ViewHost::HasLighting	original	the default is what the original does (a placeholder slot, a base-class body, a constant the original also answers, or an error text the original formats and drops)
+stub	PlayerDriveHost::AutomataManagerCount	original	the default is what the original does (a placeholder slot, a base-class body, a constant the original also answers, or an error text the original formats and drops)
+stub	MySimHost::CalloutImageAvailable	original	the default is what the original does (a placeholder slot, a base-class body, a constant the original also answers, or an error text the original formats and drops)
+stub	CtrlFactory::DoubleClickMilliseconds	original	the default is what the original does (a placeholder slot, a base-class body, a constant the original also answers, or an error text the original formats and drops)
+default	IFontSysHost::LogLiveFontAtShutdown	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+default	ICommandSystemSupportHost::InstallCrashReporter	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+default	IPipeBurstHost::RegisterShutdownCallback	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+stub	DemandHost::AddShutdownCallback	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+stub	StubRender3D::RegisterStaticShutdown	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+stub	HitServices::ParseDebugInfo	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+stub	MiscHost::ReadRegistry	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+stub	MiscHost::WriteRegistry	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+stub	Graphics::RenderBufferToScreen	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+stub	Graphics::LazyFlush	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+stub	Graphics::GetScreenPixelFormatBits	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+stub	ProgressScreenServices::BeginScreenDraw	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+stub	WinMgr::Framework	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+stub	WinMgr::GetCOMObject	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+stub	WinMgr::GraphicSystemShowCursor	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+stub	AddTickClient	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+stub	RemoveTickClient	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+stub	FontSysHost::GetCurrentFrameworkCodePage	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+default	IProtectionStation::Object	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+default	IResidentialOccupant::Object	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+default	IResidentialOccupant::LotCenter	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+stub	PreviewStation::IsPropOccupant	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+default	ITrafficLot::LinkedLot	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+default	ITrafficLot::ClearTripFlag	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+stub	AutomataHost::InsertOccupant	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+stub	AutomataHost::RemoveOccupant	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+stub	AutomataHost::RefreshOccupant	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+stub	BudgetServices::AcquireServices	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+stub	BudgetServices::ReleaseServices	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+stub	LandValueHost::AcquireServices	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+stub	LandValueHost::ReleaseServices	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+stub	CommercialHost::ReleaseServices	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+stub	CitySituationManagerHost::MySimActor	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+stub	NativeAutomataControllerHost::EndEffectQuery	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+stub	ZoneDeveloperHost::SafeListIterator	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+stub	ZoneDeveloperHost::ReadLot	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
+stub	HostWinSC4App::RealtimeDebugDisplay	gap:debug-tools	local-notes/seams/GAPS.md
+stub	HostWinSC4App::AddDebugTextDisplay	gap:debug-tools	local-notes/seams/GAPS.md
+stub	HostWinSC4App::RemoveDebugTextDisplay	gap:debug-tools	local-notes/seams/GAPS.md
+stub	HostWinSC4App::ShowFps	gap:debug-tools	local-notes/seams/GAPS.md
+stub	WebSystem::StartJob	gap:online	local-notes/seams/GAPS.md
+stub	WebSystem::IsVisited	gap:online	local-notes/seams/GAPS.md
+stub	Canvas::Begin	gap:online	local-notes/seams/GAPS.md
+stub	Canvas::End	gap:online	local-notes/seams/GAPS.md
+stub	TrafficHost::IsRightHandTraffic	gap:left-hand-drive	local-notes/seams/GAPS.md
+stub	Host::NotifyKindManagersTuningChanged	gap:kind-managers	local-notes/seams/GAPS.md
+stub	BufferHost::LowQualityTextures	gap:texture-factory	local-notes/seams/GAPS.md
+stub	StubRender3D::TerrainView	gap:render-settings	local-notes/seams/GAPS.md
+stub	StubRender3D::City	gap:render-settings	local-notes/seams/GAPS.md
+stub	EffectsManager::Init	gap:region-misc	local-notes/seams/GAPS.md
+stub	EffectsManager::Shutdown	gap:region-misc	local-notes/seams/GAPS.md
+stub	ViewHost::CreateRegionEffect	gap:region-misc	local-notes/seams/GAPS.md
+stub	ScreenHost::GraphicSystemObject	gap:region-misc	local-notes/seams/GAPS.md
+stub	ScreenHost::ClearEffectsManagerGlobal	gap:region-misc	local-notes/seams/GAPS.md
+stub	ScreenHost::ActivatePanelButton	gap:region-misc	local-notes/seams/GAPS.md
+stub	BitmapBuffer::GetDrawContext	gap:region-misc	local-notes/seams/GAPS.md
+stub	RegionCameraHost::PickTerrain	gap:region-misc	local-notes/seams/GAPS.md
+stub	RegionRender3DHost::RenderPropertyHolder	gap:region-misc	local-notes/seams/GAPS.md
+stub	RegionRender3DHost::Settings	gap:region-misc	local-notes/seams/GAPS.md
+stub	ScrollHost::CursorInGameWindow	gap:region-misc	local-notes/seams/GAPS.md
+default	cISC4VisualEffect::SetTransform	gap:effect-adapters	local-notes/seams/GAPS.md
+stub	PipeEffect::SetCompletionMessage	gap:effect-adapters	local-notes/seams/GAPS.md
+stub	PipeEffect::SetIntParameter	gap:effect-adapters	local-notes/seams/GAPS.md
+stub	PipeEffect::SetPointerParameter	gap:effect-adapters	local-notes/seams/GAPS.md
+stub	Effect::SetViewpoint	gap:effect-adapters	local-notes/seams/GAPS.md
+stub	Effect::SetGrayTint	gap:effect-adapters	local-notes/seams/GAPS.md
+stub	ControllerEffect::SetTransform	gap:effect-adapters	local-notes/seams/GAPS.md
+stub	ControllerEffect::Start	gap:effect-adapters	local-notes/seams/GAPS.md
+stub	ControllerEffect::Stop	gap:effect-adapters	local-notes/seams/GAPS.md
+stub	VisualEffectView::SetFlag	gap:effect-adapters	local-notes/seams/GAPS.md
+stub	VisualEffectView::SetEnabled	gap:effect-adapters	local-notes/seams/GAPS.md
+stub	UIHost::ClearTerrainHighlight	gap:network-tool-ui	local-notes/seams/GAPS.md
+stub	UIHost::BeginNetworkDrag	gap:network-tool-ui	local-notes/seams/GAPS.md
+stub	UIHost::EndNetworkDrag	gap:network-tool-ui	local-notes/seams/GAPS.md
+stub	UIHost::RefreshCursor	gap:network-tool-ui	local-notes/seams/GAPS.md
+stub	ToolHost::GetCellInfo	gap:network-tool-ui	local-notes/seams/GAPS.md
+stub	NetworkCell::EdgeFlags	gap:network-tool-ui	local-notes/seams/GAPS.md
+stub	NetworkLayoutCustomView::RefreshCustomView	gap:network-tool-ui	local-notes/seams/GAPS.md
+stub	ManagerOccupantView::UpdateViewRotation	gap:network-tool-ui	local-notes/seams/GAPS.md
+stub	PieceView::ReleasePathInfo	gap:network-tool-ui	local-notes/seams/GAPS.md
+stub	ConfigurationHost::CreateExemplar	gap:lot-config	local-notes/seams/GAPS.md
+stub	ConfigurationHost::StoreExemplar	gap:lot-config	local-notes/seams/GAPS.md
+stub	ConfigurationHost::SegmentFor	gap:lot-config	local-notes/seams/GAPS.md
+stub	Host::GetConfigDBSegment	gap:lot-config	local-notes/seams/GAPS.md
+stub	Host::StoreExemplar	gap:lot-config	local-notes/seams/GAPS.md
+stub	ManagerHost::FloraFootprint	gap:lot-config	local-notes/seams/GAPS.md
+stub	Host::CreateLocalGrid	gap:lot-config	local-notes/seams/GAPS.md
+stub	Host::MouseMoved	gap:lot-config	local-notes/seams/GAPS.md
+stub	Host::OccupantLotPosition	gap:lot-config	local-notes/seams/GAPS.md
+stub	Host::ViewFilter	gap:lot-config	local-notes/seams/GAPS.md
+stub	PylonHost::RendererGetDrawContext	gap:renderer-touch	local-notes/seams/GAPS.md
+stub	CrewHost::MoveModelInRenderer	gap:renderer-touch	local-notes/seams/GAPS.md
+stub	WallModelHost::TouchRendererDrawContext	gap:renderer-touch	local-notes/seams/GAPS.md
+default	IFoundationModelHost::TouchRenderer	gap:renderer-touch	local-notes/seams/GAPS.md
+stub	UndergroundOccupantHost::InitNetworkOccupantStatics	gap:renderer-touch	local-notes/seams/GAPS.md
+stub	UndergroundOccupantHost::PrepareRenderer	gap:renderer-touch	local-notes/seams/GAPS.md
+stub	OccupantModelInstance::Prelight	gap:renderer-touch	local-notes/seams/GAPS.md
+stub	RendererAdapter::LightingManager	gap:renderer-touch	local-notes/seams/GAPS.md
+stub	View3DSystems::ViewManager	gap:renderer-touch	local-notes/seams/GAPS.md
+stub	TerrainViewLink::OverlayManager	gap:renderer-touch	local-notes/seams/GAPS.md
+stub	Host::RenderMinimumSize	gap:renderer-touch	local-notes/seams/GAPS.md
+stub	Host::ViewBeginSweep	gap:renderer-touch	local-notes/seams/GAPS.md
+stub	Host::ReleaseOccupantList	gap:renderer-touch	local-notes/seams/GAPS.md
+stub	GameAudioAdapter::Init	gap:audio-adapter	local-notes/seams/GAPS.md
+stub	GameAudioAdapter::Shutdown	gap:audio-adapter	local-notes/seams/GAPS.md
+stub	GameAudioAdapter::StopAll	gap:audio-adapter	local-notes/seams/GAPS.md
+stub	GameAudioAdapter::SetMasterVolume	gap:audio-adapter	local-notes/seams/GAPS.md
+stub	SdlVoice::SetPan	gap:audio-adapter	local-notes/seams/GAPS.md
+stub	GroupFilter::IsOccupantTypeIncluded	gap:occupant-filters	local-notes/seams/GAPS.md
+stub	GroupFilter::IsPropertyHolderIncluded	gap:occupant-filters	local-notes/seams/GAPS.md
+stub	ScrubberDemolishFilter::IsOccupantTypeIncluded	gap:occupant-filters	local-notes/seams/GAPS.md
+stub	SurfaceNetworkFilter::IsOccupantTypeIncluded	gap:occupant-filters	local-notes/seams/GAPS.md
+stub	SurfaceNetworkFilter::IsPropertyHolderIncluded	gap:occupant-filters	local-notes/seams/GAPS.md
+stub	DemolishByNetworksFilter::IsOccupantTypeIncluded	gap:occupant-filters	local-notes/seams/GAPS.md
+stub	LayerFilter::IsOccupantTypeIncluded	gap:occupant-filters	local-notes/seams/GAPS.md
+stub	ResidentialHost::CellWorkforce	gap:sim-misc	local-notes/seams/GAPS.md
+stub	ResidentialHost::GlobalWorkforce	gap:sim-misc	local-notes/seams/GAPS.md
+stub	ResidentialHost::CellLifeExpectancyBase	gap:sim-misc	local-notes/seams/GAPS.md
+stub	LandValueApi::LandValueAtCell	gap:sim-misc	local-notes/seams/GAPS.md
+stub	AutomataHost::AnimationUpdateAllowed	gap:sim-misc	local-notes/seams/GAPS.md
+stub	PlacementServices::RemoveOccupant	gap:sim-misc	local-notes/seams/GAPS.md
+stub	BuildingDevelopmentHost::PostBuildingTypesUpdated	gap:sim-misc	local-notes/seams/GAPS.md
+stub	FireHost::DepartmentBudget	gap:sim-misc	local-notes/seams/GAPS.md
+stub	CrimeBuilding::OccupantId	gap:sim-misc	local-notes/seams/GAPS.md
+stub	DispatchHost::NeighborConnection	gap:sim-misc	local-notes/seams/GAPS.md
+stub	DispatchHost::UDriveViewAvailable	gap:sim-misc	local-notes/seams/GAPS.md
+stub	MySimHost::OccupantAtCell	gap:sim-misc	local-notes/seams/GAPS.md
+stub	WeatherHost::MoistureValueRange	gap:sim-misc	local-notes/seams/GAPS.md
+stub	CityApi::RemoveDeveloper	gap:sim-misc	local-notes/seams/GAPS.md
+stub	VehicleHost::DefaultCollide	gap:sim-misc	local-notes/seams/GAPS.md
+stub	VehicleHost::DefaultHeadlights	gap:sim-misc	local-notes/seams/GAPS.md
+stub	VehicleHost::PostCollisionMessage	gap:sim-misc	local-notes/seams/GAPS.md
+stub	NoScripts::FindGroupTemplate	gap:sim-misc	local-notes/seams/GAPS.md
+stub	NoScripts::FindControllerTemplate	gap:sim-misc	local-notes/seams/GAPS.md
+stub	ControlView::HandlesGroup	gap:sim-misc	local-notes/seams/GAPS.md
+stub	QueryResidential::SetQueryCell	gap:sim-misc	local-notes/seams/GAPS.md
+stub	OccupantManagerView::VisibleOccupantsOfGroup	gap:sim-misc	local-notes/seams/GAPS.md
+default	ITrafficNetworkMapAutomaton::IsTrain	gap:sim-misc	local-notes/seams/GAPS.md
+default	ITrafficNetworkMapAutomaton::MapOccupantOfAutomaton	gap:sim-misc	local-notes/seams/GAPS.md
+default	ISituationOccupant::SetGroup	gap:sim-misc	local-notes/seams/GAPS.md
+default	ISituationOccupant::DisplayName	gap:sim-misc	local-notes/seams/GAPS.md
+stub	CoverageTarget::PropertyHolder	gap:sim-misc	local-notes/seams/GAPS.md
+stub	CoverageTarget::AsAutomaton	gap:sim-misc	local-notes/seams/GAPS.md
+stub	CoverageTarget::IsNetworkOccupant	gap:sim-misc	local-notes/seams/GAPS.md
+stub	CoverageTarget::NetworkFlagsMatch	gap:sim-misc	local-notes/seams/GAPS.md
+default	IWinCtrlFactory::CreateButton	gap:ui-hosts	local-notes/seams/GAPS.md
+default	IWinCtrlFactory::Image	gap:ui-hosts	local-notes/seams/GAPS.md
+default	IWinCtrlFactory::Font	gap:ui-hosts	local-notes/seams/GAPS.md
+stub	CtrlFactory::DefaultColor	gap:ui-hosts	local-notes/seams/GAPS.md
+stub	LanguageOffset	gap:ui-hosts	local-notes/seams/GAPS.md
+stub	HostScriptServices::UnscriptWindow	gap:ui-hosts	local-notes/seams/GAPS.md
+stub	SignHost::ClipboardManager	gap:ui-hosts	local-notes/seams/GAPS.md
+stub	BMPViewHost::DrawBuffer	gap:ui-hosts	local-notes/seams/GAPS.md
+default	IWinBuffer::Init	gap:ui-hosts	local-notes/seams/GAPS.md
+default	IWinBuffer::Shutdown	gap:ui-hosts	local-notes/seams/GAPS.md
+default	IWinBuffer::Lock	gap:ui-hosts	local-notes/seams/GAPS.md
+default	IWinBuffer::Unlock	gap:ui-hosts	local-notes/seams/GAPS.md
+default	IWinBuffer::IsReady	gap:ui-hosts	local-notes/seams/GAPS.md
+default	IWinBuffer::Fill	gap:ui-hosts	local-notes/seams/GAPS.md
+default	IWinBuffer::SetTransparency	gap:ui-hosts	local-notes/seams/GAPS.md
+default	IWinBuffer::GetTransparency	gap:ui-hosts	local-notes/seams/GAPS.md
+default	IWinBuffer::IsPixelTransparent	gap:ui-hosts	local-notes/seams/GAPS.md
+default	IWinBuffer::GetTransparentColor	gap:ui-hosts	local-notes/seams/GAPS.md
+default	IWinBuffer::RemoveTransparency	gap:ui-hosts	local-notes/seams/GAPS.md
+default	IWinBuffer::Blt	gap:ui-hosts	local-notes/seams/GAPS.md
+default	IWinBuffer::GetShadeColor	gap:ui-hosts	local-notes/seams/GAPS.md
+default	IWinBuffer::QueryDrawTarget	gap:ui-hosts	local-notes/seams/GAPS.md
+default	IWinBuffer::AsGZBuffer	gap:ui-hosts	local-notes/seams/GAPS.md
+stub	PlayerDriveHost::SetCommandTable	gap:sim-misc	local-notes/seams/GAPS.md

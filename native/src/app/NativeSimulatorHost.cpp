@@ -56,7 +56,7 @@ struct NativeSimulatorHost final : ISimulatorHost {
     void UnregisterCommand(std::uint32_t id) override {
         if (cIGZCommandServer* server = native::GameCommandServer()) server->UnregisterCommand(id);
     }
-    bool DebugFunctionalityEnabled() override { return false; }   // the retail build's SL::spSC4 vslot 0xa8
+    bool DebugFunctionalityEnabled() override { return native::GameDebugMode(); }   // SL::spSC4 vslot 0xa8 (GetDebugFunctionalityEnabled)
     bool IsDrivingMode() override { return NativeVehicleManagerIsDrivingMode(); }   // SL::spVehicleManager vslot 0x68
     cISCPropertyHolder* TuningExemplar() override {
         if (!tuning_ && SL::spRM) {
