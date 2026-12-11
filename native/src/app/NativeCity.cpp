@@ -1,6 +1,8 @@
 #include "rz/LanguageManager.h"
 #include "gz/RZServices.h"
 #include "sc4/SC4UI.h"
+#include "sc4/Region.h"
+#include "sc4/RegionalCity.h"
 #include "sc4/SC4Utilities.h"
 #include <filesystem>
 // Loading a city file in the native application (see NativeCity.h). The factory and city host are the ones the city probe
@@ -547,9 +549,15 @@ bool LoadCityFile(cSC4App& app, const std::string& path, cRZAutoRefCount<cISC4Re
         if (saved) {
             // The region step between two cities: the old city closes and its queued messages (the occupant removals of the
             // teardown) drain before the next city subscribes, as the region screen's frames drain them in play.
+            // CloseCity re-reads the closed city's region record (cSC4App::CloseCity, Windows 0x00455330), which replaces its
+            // region holder, so the reload takes the holder at the city's cell again, as the region screen does.
+            int cellX = 0, cellZ = 0;
+            const bool hadCity = holder && holder->get();
+            if (hadCity) static_cast<cSC4RegionalCity*>(holder->get())->GetPosition(cellX, cellZ);
             app.CloseCity();
             if (SL::spMS2)
                 for (int i = 0; i < 16 && SL::spMS2->GetMessageQueueSize() != 0; ++i) SL::spMS2->OnTick(0);
+            if (hadCity) holder = app.GetRegion() ? app.GetRegion()->GetCity(cellX, cellZ) : nullptr;
             const bool reloaded = LoadCityFile(app, savedPath.ToChar(), holder);
             std::printf("roundtrip: reload %s\n", reloaded ? "ok" : "FAILED");
             return reloaded;
