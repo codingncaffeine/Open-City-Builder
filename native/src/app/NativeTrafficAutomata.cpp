@@ -1,6 +1,7 @@
 // The traffic automata's city services (sc4::ITrafficAutomatonHost: the traffic network map, the city's cells, their automata
 // manager, saved network occupant references) and the car's view of its automata manager (ITrafficAutomataManager over
 // cSC4TrafficAutomataManager). In the original the car calls its manager directly.
+#include <cmath>
 #include <algorithm>
 #include <cstring>
 #include <map>
@@ -33,6 +34,9 @@
 #include "sc4/PathInfo.h"
 #include "sc4/Vehicle.h"
 #include "sc4/VehicleManager.h"
+#include "sc4/OccupantManager.h"
+#include "sc4/NetworkOccupant.h"
+#include "sc4/PowerPoleOccupant.h"
 #include "sc4/cSTETerrain.h"
 #include "sc4/Lot.h"
 #include "sc4/ZoneDeveloper.h"
@@ -447,7 +451,63 @@ public:
         for (TrafficTileInfo* tile = map ? map->SafeGetTileInfoAtCell(cellX, cellZ) : nullptr; tile; tile = tile->next)
             if (tile->occupant) out.push_back(static_cast<ITrafficAutomatonOccupant*>(tile->occupant));
     }
-    bool CanDriveOnCell(int cellX, int cellZ, float x, float z) override { return stub()->CanDriveOnCell(cellX, cellZ, x, z); }
+    // CanDriveOnCell (Windows 0x00561a30): off the city, a water cell, a power pole on the cell or a landfill refuse; a network
+    // piece decides alone (a raised one, IsSupportPylonPresent, refuses where it stands over 1 m above the terrain); otherwise a
+    // lot in state 2..4 refuses unless it is a farm (zone 7) whose building's bounding box spans at most 10 m.
+    bool CanDriveOnCell(int cellX, int cellZ, float x, float z) override {
+        cSC4City* city = HostCity();
+        if (!city || cellX < 0 || cellZ < 0 || cellX >= city->CellCountX() || cellZ >= city->CellCountZ()) return false;
+        cIGZUnknown* terrainObject = city->GetComponent(CityComponent::Terrain);
+        void* raw = nullptr;
+        if (!terrainObject || !terrainObject->QueryInterface(0xab953253, &raw) || !raw) return false;
+        auto* terrain = static_cast<cSTETerrain*>(static_cast<cIGZSerializable*>(raw));
+        static_cast<cIGZSerializable*>(raw)->Release();
+        if (terrain->CellHasWater(static_cast<std::uint32_t>(cellX), static_cast<std::uint32_t>(cellZ))) return false;
+        raw = nullptr;
+        cIGZUnknown* occupantsObject = city->GetComponent(CityComponent::OccupantManager);
+        if (!occupantsObject || !occupantsObject->QueryInterface(kGZIID_cISC4OccupantManager, &raw) || !raw) return true;
+        auto* occupants = static_cast<cISC4OccupantManager*>(raw);
+        occupants->Release();
+        const int cell[2] = {cellX, cellZ};
+        OccupantList poles;
+        bool pole = false;
+        if (occupants->GetOccupantsByStandardCityCells(poles, cell, cell, kOccupantTypePowerPole, 0xffffffffu)) {
+            for (cISC4Occupant* occupant : poles) {
+                auto* p = dynamic_cast<cSC4PowerPoleOccupant*>(occupant);
+                int px = -1, pz = -1;
+                if (p) p->GetCell(px, pz);
+                if (px == cellX && pz == cellZ) pole = true;
+            }
+            occupants->ReleaseOccupantList(poles);
+        }
+        if (pole) return false;
+        auto* map = Component<cSC4TrafficNetworkMap>(CityComponent::TrafficNetwork);
+        TrafficTileInfo* tile = map ? map->SafeGetTileInfoAtCell(cellX, cellZ) : nullptr;
+        cISC4Occupant* pieceOccupant = tile && tile->occupant ? tile->occupant->AsOccupant() : nullptr;
+        auto* piece = dynamic_cast<cSC4NetworkOccupant*>(pieceOccupant);
+        if (piece && piece->HasAnyNetworkFlag(0x1f4f)) {
+            if (!piece->IsSupportPylonPresent()) return true;
+            return !(terrain->GetAltitude(x, z) + 1.0f < piece->GetAltitude(x, z));
+        }
+        cISC4Occupant* landfill = nullptr;
+        if (occupants->GetFirstOccupantByStandardCityCell(landfill, cellX, cellZ, 0x6a11bd2bu) && landfill) {
+            landfill->Release();
+            return false;
+        }
+        auto* developer = Component<cSC4ZoneDeveloper>(CityComponent::ZoneDeveloper);
+        cSC4Lot* lot = developer ? developer->GetLot(cellX, cellZ, false) : nullptr;
+        if (!lot || lot->GetState() <= 1 || lot->GetState() >= 5) return true;
+        if (lot->GetZoneType() != 7) return false;
+        cIGZUnknown* building = lot->GetBuilding();
+        raw = nullptr;
+        if (!building || !building->QueryInterface(kGZIID_cISC4Occupant, &raw) || !raw) return true;
+        auto* buildingOccupant = static_cast<cISC4Occupant*>(raw);
+        float lo[3] = {}, hi[3] = {};
+        buildingOccupant->GetBoundingBox(lo, hi);
+        buildingOccupant->Release();
+        const float dx = hi[0] - lo[0], dy = hi[1] - lo[1], dz = hi[2] - lo[2];
+        return std::sqrt(dx * dx + dy * dy + dz * dz) <= 10.0f;
+    }
     bool IsInsideCity(float x, float z) override {
         cSC4City* c = HostCity();
         return c && x >= 0.0f && z >= 0.0f && x < float(c->CellCountX()) * 16.0f && z < float(c->CellCountZ()) * 16.0f;

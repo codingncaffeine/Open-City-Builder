@@ -209,7 +209,7 @@ public:
     // model pieces); a plain tile is drawn the same at every view, so the model maker keeps its models for all of them.
     virtual bool HasViewDependentModel() const { return false; }
     void SetLit(bool lit);
-    bool IsSupportPylonPresent() const { return HasNetworkFlag(kNetworkFlagSupportPylon); }
+    virtual bool IsSupportPylonPresent() const { return HasNetworkFlag(kNetworkFlagSupportPylon); }   // vslot 0x124 (Windows)
     bool IsIntersection() const;
     static bool IsAvenueIntersectionPieceId(std::uint32_t pieceId);   // the 13 avenue intersection pieces
     bool IsPartOfTheSameStructure(cSC4NetworkOccupant& other);

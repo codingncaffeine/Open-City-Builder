@@ -222,7 +222,7 @@ public:
     virtual void SetTranslucency(bool on, std::uint8_t alpha) override;       // 0x1001bbdfc (vslot 0x1d0)
     virtual void SetLit(bool lit);                                            // 0x1001bc312 (vslot 0x1e8)
     void TransformNode(cS3DVector3& point) override;                          // 0x1001bbf5e (vslot 0x208)
-    virtual bool IsSupportPylonPresent() const;                               // 0x1001bc338 (vslot 0x248)
+    bool IsSupportPylonPresent() const override;                              // 0x1001bc338 (vslot 0x248)
     virtual void Draw(SC4DrawContext* context, bool highlight);               // 0x1001ba316 (vslot 0x2d8)
     virtual void UpdateLighting(void* lightingManager);                       // 0x1001bc2f0 (vslot 0x310)
     virtual void ComputeBoundingBox(float* minXyz, float* maxXyz);            // 0x1001ba9d0 (vslot 0x318)
