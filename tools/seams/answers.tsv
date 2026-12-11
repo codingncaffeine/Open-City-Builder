@@ -76,3 +76,6 @@ stub	StubView3DWin::ShutdownGraphsViewWinProc	port-only	the native window wrappe
 stub	StubView3DWin::ShutdownValidationWindow	port-only	the port never creates this subobject (the field stays null), so there is nothing to shut down
 stub	StubView3DWin::ShutdownSimulationClock	port-only	the port never creates this subobject (the field stays null), so there is nothing to shut down
 stub	StubView3DWin::InvokeCatalogItemCommand	port-only	the view ports InvokeCatalogItemCommand whole; the host slot is never called
+stub	IntxHost::GraphicsSystemUpdate	port-only	the GZ graphic system (SL::spGS) is replaced by the native window, which presents each frame itself
+stub	ToolHost::RegisterShutdownCallback	port-only	the app's static-shutdown list (SL::spSC4 vslot 0x218) frees class statics at application exit; the port's process exit releases them, and nothing runs after it
+stub	RegionRender3DHost::RegisterStaticShutdown	port-only	the app's static-shutdown list (SL::spSC4 vslot 0x218) frees class statics at application exit; the port's process exit releases them, and nothing runs after it
