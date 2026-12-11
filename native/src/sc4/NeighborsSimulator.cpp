@@ -517,34 +517,33 @@ void cSC4NeighborsSimulator::simulate_deals() {
                         connectionsDirty_ = true;
                     }
                 } else if (deal->CheckFlagsOr(kDealFlagActive)) {
+                    // Windows 0x006d11a1: the deal's current date becomes today, every pass.
                     cGZDate now;
                     h->SimDate(now);
-                    cGZDate currentDate;
-                    deal->GetCurrentDate(currentDate);
+                    deal->SetCurrentDate(now);
                     cGZDate expiration;
                     deal->GetExpirationDate(expiration);
 
                     if (deal->CheckFlagsOr(kDealFlagLockedState)) {
+                        // Windows 0x006d1204: suspended until the suspension date plus the suspend days
                         float suspendDays = 0.0f;
                         cSCPropertyHelp::GetPropertyValue(properties, kNeighborsPropertySuspendDays, suspendDays);
-                        cGZDate today;
-                        cGZDate suspension;
-                        deal->GetSuspensionDate(suspension);
-                        // Quirk kept: the duration is added to a temporary, the test uses the raw suspension date.
-                        today += static_cast<int>(suspendDays);
-                        if (now >= suspension) {
+                        cGZDate due;
+                        deal->GetSuspensionDate(due);
+                        due += static_cast<int>(suspendDays);
+                        if (now >= due) {
                             deal->SetFlags(kDealFlagLockedState, false);
                             deal->SetFlags(kDealFlagFrozenBit, true);
                         }
                     } else if (deal->CheckFlagsOr(kDealFlagFrozenBit)) {
+                        // Windows 0x006d12ad: frozen until the suspension date plus the suspend and freeze days
                         float freezeDays = 0.0f, suspendDays = 0.0f;
                         cSCPropertyHelp::GetPropertyValue(properties, kNeighborsPropertyFreezeDays, freezeDays);
                         cSCPropertyHelp::GetPropertyValue(properties, kNeighborsPropertySuspendDays, suspendDays);
-                        cGZDate today;
-                        cGZDate suspension;
-                        deal->GetSuspensionDate(suspension);
-                        today += static_cast<int>(static_cast<float>(suspendDays + freezeDays));
-                        if (now >= suspension) deal->SetFlags(kDealFlagFrozenBit, false);
+                        cGZDate due;
+                        deal->GetSuspensionDate(due);
+                        due += static_cast<int>(static_cast<float>(suspendDays + freezeDays));
+                        if (now >= due) deal->SetFlags(kDealFlagFrozenBit, false);
                     } else if (deal->CheckFlagsAnd(kDealFlagExpired)) {
                         deal->SetFlags(kDealFlagExpired, false);
                         const std::uint32_t type = deal->GetType();
@@ -556,21 +555,17 @@ void cSC4NeighborsSimulator::simulate_deals() {
                         const std::int64_t cost = deal->GetCost();
                         const double funds = budgetCity ? h->CityGetBudget(budgetCity) : 0.0;
                         if (static_cast<double>(cost) <= funds) {
-                            cGZDate today1, today2;
-                            cGZDate simNow;
-                            h->SimDate(simNow);
-                            cGZDate previousCurrent;
-                            deal->GetCurrentDate(previousCurrent);
+                            // Windows 0x006d13ca: renewed for the same term, starting today
+                            cGZDate today;
+                            h->SimDate(today);
+                            deal->SetCurrentDate(today);
                             cGZDate start;
                             deal->GetStartDate(start);
                             cGZDate oldExpiration;
                             deal->GetExpirationDate(oldExpiration);
-                            const int dayA = static_cast<int>(today2.DayNumber());
-                            const int dayB = static_cast<int>(today1.DayNumber());
-                            const int dayNow = static_cast<int>(simNow.DayNumber());
-                            deal->SetStartDate(previousCurrent);
-                            const int newExpirationDay = (dayA - dayB) + dayNow;
-                            deal->SetExpirationDate(cGZDate(static_cast<std::uint32_t>(newExpirationDay)));
+                            const int term = static_cast<int>(oldExpiration.DayNumber()) - static_cast<int>(start.DayNumber());
+                            deal->SetStartDate(today);
+                            deal->SetExpirationDate(cGZDate(static_cast<std::uint32_t>(static_cast<int>(today.DayNumber()) + term)));
                             h->PostDealStatusMessage(7, static_cast<cIGZUnknown*>(deal));
                         } else {
                             deal->SetFlags(kDealFlagUnaffordable, true);

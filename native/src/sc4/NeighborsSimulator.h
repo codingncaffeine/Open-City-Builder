@@ -45,9 +45,8 @@
 //   * the destructor does not release the city or the message server (Shutdown does, but a plain delete leaks);
 //   * simulate_deals spins forever on a deal with the silent flag (0x80) in its list — the original has no
 //     iterator advance in that loop;
-//   * deal renewal (flag 0x40 set) sets the expiration date to (today - today) + sim date = the sim date;
-//   * the lock/freeze durations read from the exemplar are added to a temporary "today" date and never to the
-//     suspension date the comparison uses, so a locked/frozen deal is released on the next tick;
+// (The Mac build's renewal and lock/freeze date quirks are not in the Windows build: Windows simulate_deals 0x006d0e50
+// renews for the old term and compares against the suspension date plus the durations.)
 //   * UpdateCommodityStats stores Price/Produced/Imported/Exported per commodity after multiplying costs by
 //     (float) before widening to double.
 #pragma once

@@ -6,7 +6,7 @@
 //   * the record framing of Write/Read (version 2, count) and the version gate;
 //   * DoMessage: established, terrain change (occupant re-placement), day/idle flush, month deal pass, reset,
 //     occupant-removed, the re-entrancy guard;
-//   * the deal pass: propose -> activate, cancelled removal, expiry -> renewal, frozen removal, lock timing;
+//   * the deal pass: propose -> activate, cancelled removal, expiry -> renewal, frozen removal, lock timing (Windows dates);
 //   * deal queries/pricing (FindDeals*, monthly income/expense, GetDealCost/GetDealMaxAmount) and
 //     UpdateCommodityStats (budget/income, power/water/garbage statistics, history series).
 #include <algorithm>
@@ -927,16 +927,19 @@ int main() {
         CHECK(expiring->CheckFlagsAnd(sc4::kDealFlagExpired));
         CHECK(std::find(f.host.dealStatuses.begin(), f.host.dealStatuses.end(), 6) != f.host.dealStatuses.end());
         f.host.dealStatuses.clear();
+        cGZDate oldStart, oldExpiration;
+        expiring->GetStartDate(oldStart);
+        expiring->GetExpirationDate(oldExpiration);
+        const int term = int(oldExpiration.DayNumber()) - int(oldStart.DayNumber());
         CHECK(sim->DoMessage(month.get()));
         CHECK(!expiring->CheckFlagsOr(sc4::kDealFlagExpired));
         CHECK(std::find(f.host.dealStatuses.begin(), f.host.dealStatuses.end(), 7) != f.host.dealStatuses.end());
         cGZDate newStart, newExpiration;
         expiring->GetStartDate(newStart);
         expiring->GetExpirationDate(newExpiration);
-        CHECK(newStart.DayNumber() == f.host.simDate.DayNumber() - 40);   // start = the old current date
-        // Quirk: the renewal sets the expiration to (today - today) + sim date.
-        CHECK(newExpiration.DayNumber() == f.host.simDate.DayNumber() ||
-              newExpiration.DayNumber() == f.host.simDate.DayNumber() + 1);
+        // Windows 0x006d13ca: renewed for the old term, starting today
+        CHECK(newStart.DayNumber() == f.host.simDate.DayNumber());
+        CHECK(int(newExpiration.DayNumber()) == int(f.host.simDate.DayNumber()) + term);
         CHECK(expiring->CheckFlagsOr(sc4::kDealFlagActive));
 
         // Frozen + affordable -> removed with status 3.
@@ -954,9 +957,14 @@ int main() {
         locked->SetFlags(sc4::kDealFlagProposed, false);
         locked->SetFlags(sc4::kDealFlagActive, true);
         locked->SetFlags(sc4::kDealFlagLockedState, true);
-        locked->SetSuspensionDate(cGZDate(f.host.simDate.DayNumber() - 1));
+        // The lock lasts the suspend days past the suspension date (Windows 0x006d1204).
+        sc4::cSCPropertyHelp::SetPropertyValue(f.exemplar->AsISCPropertyHolder(), sc4::kNeighborsPropertySuspendDays, 30.0f);
+        locked->SetSuspensionDate(cGZDate(f.host.simDate.DayNumber() - 10));
         sim->AddDeal(locked.get());
         f.host.dealStatuses.clear();
+        CHECK(sim->DoMessage(month.get()));
+        CHECK(locked->CheckFlagsOr(sc4::kDealFlagLockedState));
+        locked->SetSuspensionDate(cGZDate(f.host.simDate.DayNumber() - 31));
         CHECK(sim->DoMessage(month.get()));
         CHECK(!locked->CheckFlagsOr(sc4::kDealFlagLockedState));
         CHECK(locked->CheckFlagsOr(sc4::kDealFlagFrozenBit));

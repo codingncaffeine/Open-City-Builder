@@ -612,7 +612,6 @@ stub	CoverageTarget::IsNetworkOccupant	original	a prop controller is not a netwo
 default	IWinCtrlFactory::Image	superseded	the installed factory is CtrlFactory (app/NativeUi.cpp), which answers the stock images; cGZWinCtrlMgr is not installed as the factory
 stub	HostScriptServices::UnscriptWindow	gap:debug-tools	local-notes/seams/GAPS.md (unscript_IGZWin, the window editor's write-back)
 stub	BMPViewHost::DrawBuffer	superseded	with no draw buffer the picture view paints through its draw context, as every port window does (WinBMPView.cpp GZPaint)
-stub	DealHost::ReportDealStatus	gap:deal-status	local-notes/seams/GAPS.md
 default	IWinBuffer::Init	superseded	the port's window buffer (app/NativeGraphics.h Buffer) is made at its size by DrawSystemCreateBuffer and draws through the GL driver: it needs no separate Init / Shutdown and no CPU lock, and is ready when made
 default	IWinBuffer::Shutdown	superseded	the port's window buffer (app/NativeGraphics.h Buffer) is made at its size by DrawSystemCreateBuffer and draws through the GL driver: it needs no separate Init / Shutdown and no CPU lock, and is ready when made
 default	IWinBuffer::Lock	superseded	the port's window buffer (app/NativeGraphics.h Buffer) is made at its size by DrawSystemCreateBuffer and draws through the GL driver: it needs no separate Init / Shutdown and no CPU lock, and is ready when made

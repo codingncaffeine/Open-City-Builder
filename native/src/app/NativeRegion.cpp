@@ -809,10 +809,18 @@ public:
     }
     void* CurrentCity() override { return NativeCurrentRegionalCity(); }
     double CurrentCityFunds() override { sc4::cSC4BudgetSimulator* b = Budget(); return b ? double(b->GetTotalFunds()) : 0.0; }
-    // sReportDealStatus<cSC4NeighborDeal>(post, status, deal) (Windows 0x006cf5c0) sends / posts 0xea418d8f with data1 = status
-    // and the deal as its object; the setters report status 0. Not sent: the port's neighbors simulator answers status 0 by
-    // rebuilding connections and simulating deals again, which reports again (a loop that drops a deal); see GAPS.md.
-    void ReportDealStatus(bool, sc4::cSC4NeighborDeal*) override {}
+    // sReportDealStatus<cSC4NeighborDeal>(post, status, deal) (Windows 0x006cf5c0): the setters SEND 0xea418d8f at once,
+    // data1 = status (SetAmount 0x006cf960: 0; UpdateCost 0x006cf9c0 / SetFlags 0x006cfa50: 1), the deal as its object.
+    void ReportDealStatus(bool changed, sc4::cSC4NeighborDeal* deal) override {
+        if (!SL::spMS2) return;
+        auto* message = new cRZMessage2Standard();
+        message->AddRef();
+        message->SetType(sc4::kNeighborsMessageDealStatus);
+        message->SetData1(changed ? 1 : 0);
+        message->SetIGZUnknown(static_cast<cIGZUnknown*>(static_cast<sc4::cISC4NeighborDeal*>(deal)));
+        SL::spMS2->MessageSend(message);
+        message->Release();
+    }
     double CurrentRegionalCityBudget() override {
         cISC4RegionalCity* city = NativeCurrentRegionalCity();
         return city ? Concrete(city)->GetBudget() : 0.0;
