@@ -3,38 +3,46 @@
 ![Open City Builder](art/banner.jpg)
 
 A decompilation of a classic 2003 city-building game, rebuilt in C++ so it runs natively on Linux at any resolution
-and becomes easy to mod.
+and is easy to mod. Windows and Mac builds will be available once the project reaches its pre-release.
 
-**Status:** playable, not finished. The native Linux build plays the intro, the region view and its cities. It loads
-the original's saved cities, plays them and saves them back. Running natively:
+## Status
 
-- **The city:** growth, traffic with cars, trains, buses and working stations, subway stations, power, water with
-  pipes you can lay and see underground, landfills, airports and seaports, street props and sidewalks on new roads,
-  signs and labels, the budget and taxes down to a single building, advisors, the news ticker, data views, query
-  dialogs, the city graphs and neighbor deals.
-- **Events:** fires, crime with arrests and riots, toxic spills and potholes, a mayor rating that follows the city,
-  night lights, and every disaster on the menu, including pipe bursts.
-- **Sound:** the game's own sound system: the radio stations and their playlists, effects placed in the city and
-  heard left and right, sirens, the city's ambience, and the audio options.
-- **Growth:** buildings decline, are abandoned and are taken over again; farms grow and plant their fields, small lots
-  merge into larger ones and large lots split, and the ground is levelled for new buildings; power lines are laid with
-  the original's pole tool, and helicopters, planes and the blimp fly.
-- **Building:** roads shape the ground under them; bridges (with the bridge chooser, suspension wires and supports),
-  tunnels, highways with their raised decks, overpasses and on-ramps, one-way roads with their arrows, and the subway
-  tool; construction crews build new roads piece by piece and lots get their workers.
-- **People:** personal sims move in, form their opinions and commute; you can take over a vehicle, drive it
-  and accept the training missions.
-- **Around the city:** the tutorials, the cheat box, snapshots and their album, starting a city over, the loading
-  screen, the compass and the alert border, the game's own fonts and cursors, and every data view.
+The whole retail game runs natively on Linux. Everything a player reaches in the PC release has been ported from that
+release's own code, and its behavior is checked against it: the intro, the region screen with new regions and
+imported cities, and every city in it. The game loads the PC release's saved cities and regions, plays them and
+saves them back, and the PC release opens the saves Open City Builder writes.
 
-Still missing:
+In the city, that covers:
 
-- **Driving and personal sims:** the mission dialog's text and status panel, chase and coverage missions, the
-  personal-sim balloons and panels.
-- **Screens:** making and importing regions, and a few cheats.
-- **Display:** text is soft at fractional interface scales.
+- growth and decline with abandonment, farms and their fields, lots that merge and split, and ground leveled for new
+  buildings
+- traffic with cars, buses, trains, subways, ferries and boats, highways, bridges, tunnels, one-way roads and
+  construction crews
+- power, water with its pipes, landfills, airports, seaports and neighbor deals
+- the budget and taxes, ordinances, advisors and their advice, the news ticker, data views, graphs and query dialogs
+- fires, crime, riots, toxic spills, every disaster, and the emergency services dispatched to them
+- personal sims who move in, commute and give their opinions, and driving any vehicle with its missions
+- the game's own sound engine with the radio, city ambience, placed effects and the audio options
+- the tutorials, cheats, snapshots and their album, and the loading screen
 
-There is no release yet.
+The display runs at any window size and interface scale, windowed, borderless fullscreen or fullscreen.
+
+## Mods
+
+The Mods section of the options turns on changes the retail game never had. Out of the box the game plays as retail.
+
+- Built-in mods, among them 512x512 cities (with combining and splitting large region tiles), auto save, and growth,
+  demand and workforce rules in the spirit of the Colossus Addon Mod.
+- The Network Addon Mod (version 50) installs from its own installer and plays as on Windows: what its NAM.dll adds is
+  written natively.
+- A player's own Colossus Addon Mod install works: SC4SIM.dll and the other DLLs it needs are written natively.
+- Plug-in folders load as in the PC release, including loose advisor scripts.
+
+## Not done yet
+
+- Releases: there is no release yet. Linux packages come first, then the Windows and Mac builds.
+- Replacing or adding buildings, props and textures from a model, a picture and a short text file.
+- A web build.
 
 ## You need your own copy
 
@@ -44,8 +52,8 @@ reads that copy's data folder and never changes it. Nothing from that copy may e
 
 ## Building and running (Linux)
 
-Needs clang with libc++, SDL3, libepoxy, FreeType, libpng, libjpeg-turbo and libmpg123. FFmpeg is optional (the intro movies play
-when it is installed).
+Needs clang with libc++, SDL3, libepoxy, FreeType, libpng, libjpeg-turbo and libmpg123. FFmpeg is optional (the intro
+movies play when it is installed).
 
 ```bash
 native/scripts/build_linux_game.sh          # incremental; installs bin/open-city-builder
@@ -54,8 +62,8 @@ bin/open-city-builder /path/to/game/folder   # the install folder: its .dat file
 
 ## Documentation
 
-Architecture, graphics settings, the keyboard map, testing, the roadmap and the modding plans are in the
-[wiki](https://github.com/codingncaffeine/Open-City-Builder/wiki).
+Architecture, graphics settings, the keyboard map, modding, testing, the roadmap and what has been checked against the
+PC release are in the [wiki](https://github.com/codingncaffeine/Open-City-Builder/wiki).
 
 ## Layout
 
@@ -63,7 +71,7 @@ Architecture, graphics settings, the keyboard map, testing, the roadmap and the 
   The project got off the ground with the help of [DeSCAi4](https://github.com/CadenKalez/DeSCAi4) by CadenKalez and
   contributors (GPLv3).
 - `src/`, `hook/`, `tools/`: the first route, a byte-exact rewrite of the PC release, since retired; the compare and
-  inventory tools are still used.
+  inventory tools are still used, along with the seam and naming tools in `tools/`.
 - `third_party/`: the open-source libraries the original was built with (STLport 4.6, Lua 5.0.2), each under its own
   license.
 
