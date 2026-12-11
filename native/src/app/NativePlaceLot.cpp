@@ -1,6 +1,7 @@
 // The civic building menus and the place-lot tool's services on the native application.
 #include "app/NativeMods.h"
 #include "app/NativePlaceLot.h"
+#include "sc4/AutoHelpers.h"
 #include "sc4/Submenus.h"
 #include "platform/Unwired.h"
 #include "app/NativeTutorial.h"
@@ -782,7 +783,7 @@ public:
         if (networks && networks->IsOccupantSubwayStation(occupant)) place(new sc4::cSC4SubwayConnectionOccupant());
         occupant->Release();
     }
-    void MouseMoved() override {}
+    void FlushInputMessageQueue() override { sc4::GetGamePauseServices().flushInput(); }
     bool BuildingPropertyBool(std::uint32_t type, std::uint32_t property) override {
         return WithBuildingExemplar(type, [&](cISCPropertyHolder* h) {
             bool value = false;

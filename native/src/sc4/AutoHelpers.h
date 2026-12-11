@@ -25,7 +25,7 @@ struct GamePauseServices {
     platform::Hook<"GamePauseServices::animation", void(bool pause)> animation;      // service 0x86ad10ec: PauseAnimationSystem(pause) (i386 0x30)
     platform::Hook<"GamePauseServices::simulator", void(bool pause)> simulator;      // service 0x46956659: HiddenPause (i386 0x28) / HiddenResume (0x34)
     platform::Hook<"GamePauseServices::clock", void(bool pause)> clock;          // cISC4App GetCity (0x94) -> Get24HourClock (0x158) -> HiddenPause(pause) (0x68)
-    platform::Hook<"GamePauseServices::flushInput", void()> flushInput;               // RZ::WM() vslot 0x4c FlushInputMessageQueue (the canvas's; empty on the Mac build)
+    platform::Hook<"GamePauseServices::flushInput", void()> flushInput;               // RZ::WM() vslot 0x4c: the canvas's FlushInputMessageQueue (Windows 0x0098cdb0)
 };
 GamePauseServices& GetGamePauseServices();
 // SC4GamePause(pause, graphics, animation, simulator, clock)  @ 0x10003903e

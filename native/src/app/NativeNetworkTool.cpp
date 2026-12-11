@@ -13,6 +13,7 @@
 #include "app/NativeAudio.h"
 #include "app/NativeCityView.h"
 #include "app/NativeZoneTool.h"
+#include "sc4/AutoHelpers.h"
 #include "sc4/BudgetSimulator.h"
 #include "sc4/NetworkTool.h"
 #include "sc4/SubwayOccupant.h"
@@ -682,7 +683,7 @@ public:
         sc4::cSC4NeighborsSimulator* neighbors = native::CityNeighborsSimulator();
         return neighbors && neighbors->RequestCreateConnection(info.unknown8, static_cast<int>(info.x), static_cast<int>(info.z), info.unknownC != 0);
     }
-    void RefreshCursor() override {}
+    void FlushInputMessageQueue() override { sc4::GetGamePauseServices().flushInput(); }
     // The bridge chooser: SC4CreateWindowFromScript on the UI script group, its alignment, the bridge pictures (cSLBuffer)
     // and the screen colour format (ARGB8888).
     cIGZWin* CreateWindowFromScript(std::uint32_t instance, cIGZWin* parent, std::uint32_t id) override {

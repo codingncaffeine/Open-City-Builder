@@ -617,7 +617,7 @@ void cSC4NetworkToolUI::DragTo(const SC4PointU& cell) {
         else if (now < anchorTime_) anchorTime_ = 0;
     }
     Play(ok ? kNetworkDragSound : kNetworkDragErrorSound, networkType_);
-    if (g_host) g_host->RefreshCursor();
+    if (g_host) g_host->FlushInputMessageQueue();
 }
 
 }  // namespace sc4

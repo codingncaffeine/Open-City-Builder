@@ -10,6 +10,9 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <vector>
+
+#include <SDL3/SDL.h>
 
 #include "app/NativeBoot.h"
 #include "app/NativeCity.h"
@@ -66,6 +69,39 @@ void Report(const char* what, bool pause) {
 
 bool GraphicsDrawPaused() { return g_drawPauseCount != 0; }
 
+// cGZCanvasW32::FlushInputMessageQueue (Windows 0x0098cdb0), reached through RZ::WM() vslot 0x4c (cGZWinMgrW32 0x009da98d: the
+// canvas the window manager keeps from Init 0x009daa1c). Windows takes up to 1,024 queued keyboard messages (PeekMessageA,
+// 0x100..0x108, PM_REMOVE), walks them newest first, drops every character message and every key-up together with the nearest
+// earlier key-down of the same key (the search stops at any other key-up, which keeps the pair), then posts the rest back in
+// order. The same on the SDL queue: text input = the character messages, the scancode = the virtual key.
+void FlushInputMessageQueue() {
+    std::vector<SDL_Event> events(1024);
+    const int count = SDL_PeepEvents(events.data(), static_cast<int>(events.size()), SDL_GETEVENT, SDL_EVENT_KEY_DOWN,
+                                     SDL_EVENT_TEXT_INPUT);
+    if (count <= 0) return;
+    std::vector<bool> dropped(static_cast<std::size_t>(count), false);
+    for (int i = count - 1; i >= 0; --i) {
+        if (dropped[i]) continue;
+        if (events[i].type == SDL_EVENT_TEXT_INPUT) {
+            dropped[i] = true;
+            continue;
+        }
+        if (events[i].type != SDL_EVENT_KEY_UP) continue;
+        for (int j = i - 1; j >= 0; --j) {
+            if (dropped[j]) continue;
+            if (events[j].type == SDL_EVENT_KEY_UP) break;
+            if (events[j].type == SDL_EVENT_KEY_DOWN && events[j].key.scancode == events[i].key.scancode) {
+                dropped[j] = true;
+                dropped[i] = true;
+                break;
+            }
+        }
+    }
+    for (int i = 0; i < count; ++i) {
+        if (!dropped[i]) SDL_PeepEvents(&events[i], 1, SDL_ADDEVENT, 0, 0);
+    }
+}
+
 void InstallGamePauseServices() {
     GamePauseServices& s = GetGamePauseServices();
     s.graphics = [](bool pause) {
@@ -85,8 +121,7 @@ void InstallGamePauseServices() {
         if (cSC424HourClock* clock = CityClock()) clock->HiddenPause(pause);
         Report("clock", pause);
     };
-    // RZ::WM() vslot 0x4c -> the canvas's FlushInputMessageQueue, which the Mac build leaves empty (returns false): nothing to drop.
-    s.flushInput = [] {};
+    s.flushInput = [] { FlushInputMessageQueue(); };
 }
 
 }  // namespace native

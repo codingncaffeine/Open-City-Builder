@@ -526,7 +526,7 @@ struct FakeHost final : IPlaceLotHost, IViewInputHost {
         out.AssignFromCString(buffer);
     }
     void ConnectLotUtilities(cSC4Lot*, const SC4Rect<int>&, const cS3DVector3&) override { ++utilityCalls; }
-    void MouseMoved() override { ++mouseMoved; }
+    void FlushInputMessageQueue() override { ++mouseMoved; }
     bool BuildingPropertyBool(std::uint32_t buildingType, std::uint32_t property) override {
         auto it = boolProperties.find(property);
         (void)buildingType;

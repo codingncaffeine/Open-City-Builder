@@ -90,7 +90,7 @@ public:
     virtual bool IntersectViewportWithPlane(int x, int y, float altitude, float out[3]) = 0;
     // SL::spNeighborsSim vslot 0x14: ask whether to connect the drag to the neighbour city.
     virtual bool ConfirmNeighborConnection(const NeighborConnectionInfo& info) = 0;
-    virtual void RefreshCursor() = 0;                                     // RZ::WM() vslot 0x4c
+    virtual void FlushInputMessageQueue() = 0;                            // RZ::WM() vslot 0x4c (Windows 0x0098cdb0)
     // SC4CreateWindowFromScript(instance, parent, id, iid): the window of UI script `instance` inside `parent`, one reference
     // (the bridge chooser 0xebd0d36c, a row of its list 0xebd0d36d).
     virtual cIGZWin* CreateWindowFromScript(std::uint32_t /*instance*/, cIGZWin* /*parent*/, std::uint32_t /*id*/) { return nullptr; }

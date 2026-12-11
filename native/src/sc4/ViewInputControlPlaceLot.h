@@ -384,8 +384,8 @@ public:
     // SL::spAuraSim slot 0x18 AddTransientEffect(x, z, effect) (GOG Windows build 0x004be150 passes kind 2).
     virtual void AddTransientAuraEffect(float x, float z, int effect) { (void)x; (void)z; (void)effect; }
     virtual void ConnectLotUtilities(cSC4Lot* lot, const SC4Rect<int>& rect, const cS3DVector3& position) = 0;
-    // RZ::WM()->vslot 0x98, the window manager's end-of-mouse-move housekeeping.
-    virtual void MouseMoved() = 0;
+    // RZ::WM() vslot 0x4c: the canvas's FlushInputMessageQueue (Windows 0x0098cdb0)
+    virtual void FlushInputMessageQueue() = 0;
 
     // The preview occupant's property holder is not built by the port; these answer the same properties
     // for the building type of the chosen configuration. (0x91b42a2 health, 0x691b42b3 education,

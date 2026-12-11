@@ -715,7 +715,7 @@ bool cSC4ViewInputControlPlaceLot::OnMouseMove(int x, int y, std::uint32_t modif
         previewZ_ = position.z;
         feedbackFacing_ = initialFacing_;
     }
-    if (Host()) Host()->MouseMoved();
+    if (Host()) Host()->FlushInputMessageQueue();
     return true;
 }
 
