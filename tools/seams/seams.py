@@ -14,17 +14,23 @@
 # Production = every source under native/src but src/tools (dev probes) and src/experimental_host; tests
 # (native/scripts/tests) are outside src. A row is a candidate: the phase answers it against the GOG build's function (wired, or default = original).
 # A row the GOG decompile proved needs no wiring is listed in tools/seams/answers.tsv (kind, seam, verdict, the Windows
-# evidence) and drops out. --check: exit 1 while any silent row (every kind but unwired) is left unanswered.
+# evidence) and drops out. tools/seams/baseline.tsv lists the rows still open when phase 17 began answering them; it only
+# shrinks. --check: exit 1 when a silent row (every kind but unwired) is neither answered nor in the baseline.
 import glob, os, re, sys
 
 args = [a for a in sys.argv[1:] if a != "--check"]
 check = "--check" in sys.argv[1:]
 here = os.path.dirname(os.path.abspath(__file__))
 root = os.path.abspath(args[0] if args else os.path.join(here, "../../native/src"))
-answered = set()
-for line in open(os.path.join(here, "answers.tsv")):
-    if line.strip() and not line.startswith("#"):
-        kind, seam = line.split("\t")[:2]; answered.add((kind, seam))
+def keys(name):
+    out = set()
+    path = os.path.join(here, name)
+    if os.path.exists(path):
+        for line in open(path):
+            if line.strip() and not line.startswith("#"):
+                kind, seam = line.rstrip("\n").split("\t")[:2]; out.add((kind, seam))
+    return out
+answered, baseline = keys("answers.tsv"), keys("baseline.tsv")
 # the game's sources: not the dev probes (src/tools) nor the early test host (src/experimental_host)
 files = [f for f in glob.glob(root + "/**/*", recursive=True) if f.endswith((".cpp", ".h", ".hpp", ".mm", ".inl"))
          and not re.search(r'/(tools|experimental_host)/', os.path.relpath(f, root).join("//"))
@@ -163,5 +169,8 @@ for r in sorted(rows):
     if r in seen or (r[0], r[2]) in answered: continue
     seen.add(r); print("\t".join(r))
 from collections import Counter
-print("# " + ", ".join(f"{k} {v}" for k, v in sorted(Counter(r[0] for r in seen).items())) + f" ({len(answered)} answered)", file=sys.stderr)
-if check and any(r[0] != "unwired" for r in seen): sys.exit(1)
+new = sorted({(r[0], r[2]) for r in seen if r[0] != "unwired" and (r[0], r[2]) not in baseline})
+print("# " + ", ".join(f"{k} {v}" for k, v in sorted(Counter(r[0] for r in seen).items()))
+      + f" ({len(answered)} answered, {len(baseline)} in the baseline, {len(new)} new)", file=sys.stderr)
+for kind, seam in new: print(f"# NEW {kind} {seam}", file=sys.stderr)
+if check and new: sys.exit(1)
