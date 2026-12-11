@@ -423,7 +423,7 @@ unwired	IView3DWinHost::ClockChanged	original	an interface default; the live hos
 unwired	IView3DWinHost::AmbientLightChanged	original	an interface default; the live host (StubView3DWin, NativeView3DWinHost.cpp) overrides it
 unwired	cSC4AudioAEMSEventSystem::Init	guard	the AEMS engine is ported (sndsys/) and installed at boot (SC4Audio::SetAemsEngineHost(sndsys::AemsEngine()), app/NativeAppServices.cpp); the site reports only a build without it (unit tests, probes)
 unwired	sndsys	retail-unreachable	every event of all 27 retail AB module banks played through the ported engine (unit sndsys_aems with SC4_TEST_FXCENSUS=1, rerun 2026-12-11) reaches none of the remaining sndsys sites (time stretch, hardware / dynamic voices, SFILTER_dynrvstop / dsrvover, voice control, MIXI_stop callback); the aems_udi kit asserts no "UNWIRED: sndsys" line in play
-unwired	cRZCookieManager::ParseCookieText	gap:online	local-notes/seams/GAPS.md (the cookies only serve the online services)
+unwired	cRZCookieManager::ParseCookieText	retail-unreachable	the retail game never asks the web system for a network page: no http/https URL is in the Windows exe (only the HTTP library's own strings) or in any of the 52,783 decompressed resources of SimCity_1-5.dat and EP1.dat (scan 2026-12-11); the only anchors are the advisor scripts' #link_id#game.* actions, which the advice link handler runs and the web system never fetches; cookies only come with HTTP responses
 unwired	cSC4App::RegisterDBSegmentCallback	original	the retail Resources.ini has no [DBSegments] entries: the unwired report of every kit and the press sweep never shows this site
 unwired	cSC4App::RegisterDBSegmentDirectoryFilesCallback	original	the retail Resources.ini has no [DBSegmentDirectories] entries: the unwired report of every kit and the press sweep never shows this site
 unwired	cGZLegacyControl::InterpretPropertiesGZWinCommon	retail-unreachable	the comment strings (window parameter 0xbaca6879) are read only by the script writer (unscript_IGZWin 0x00962fc2 under 0x00966213), which nothing in the Windows build calls or references
@@ -450,7 +450,7 @@ hook	registerSegmentCategoryCallback	original	debug builds only (the comment); t
 hook	setSimulatorTickInterval	original	Init runs it only when a city already exists, which at application start it never does
 hook	installedLanguage	port-only	without the hook the app asks SC4GetInstalledLanguageAndCountryIDs, the port's own answer
 hook	registerScriptResourceFactory	port-only	the port loads Lua scripts through its own script loader, not as resources of the script service
-hook	configureWWWSystem	gap:online	local-notes/seams/GAPS.md
+hook	configureWWWSystem	retail-unreachable	the retail game never asks the web system for a network page: no http/https URL is in the Windows exe (only the HTTP library's own strings) or in any of the 52,783 decompressed resources of SimCity_1-5.dat and EP1.dat (scan 2026-12-11); the only anchors are the advisor scripts' #link_id#game.* actions, which the advice link handler runs and the web system never fetches; the cache folder and the network switch only serve HTTP jobs (the HTML windows already use the port's web system)
 hook	spawnWait	retail-unreachable	Windows cSC4App shutdown (0x0044e9d2..0x0044eaaf) starts "Exception Report Uploader.exe" only when the file exists in the data, plug-in or application folder; neither the GOG nor the Steam install ships it (checked 2026-12-11), so the launch never happens
 hook	rightHandTraffic	assigned	by the factory's constructor argument in app/NativeNetworkManager.cpp (RZ::LM GetLanguageUtility(0) GetLanguageRoadDrivingSide)
 host	SetDrawSystemHost	port-only	the GZ draw / graphic system and the DirectX 7 driver, replaced by the native window and the GL driver
@@ -460,7 +460,7 @@ host	SetCityHost	port-only	the city is created by the city class factory with it
 host	SetIMEProxyHost	port-only	the Windows IME proxy; text input comes from SDL in the Linux main
 host	SetPersistHost	port-only	its only method is a diagnostic print (IPersistHost::Diagnostic)
 orphan	IPersistHost::Diagnostic	port-only	a diagnostic print of the persist streams; no production host
-host	SetCookieHTTPHost	gap:online	local-notes/seams/GAPS.md
+host	SetCookieHTTPHost	retail-unreachable	the retail game never asks the web system for a network page: no http/https URL is in the Windows exe (only the HTTP library's own strings) or in any of the 52,783 decompressed resources of SimCity_1-5.dat and EP1.dat (scan 2026-12-11); the only anchors are the advisor scripts' #link_id#game.* actions, which the advice link handler runs and the web system never fetches; cookies only come with HTTP responses
 host	SetRadioHost	original	the built-in host answers "not using iTunes", the original path on a system without iTunes (rz/Radio.cpp)
 host	SetRadioStationHost	port-only	the disk radio station uses its built-in host (DiskRadioStationHost)
 host	SetPlacementServices	port-only	the simulator takes its placement services from its host at Init (g_host->PlacementServices())
@@ -477,7 +477,7 @@ host	SetMeshBuilderHost	original	SC4DrawContext::DrawBoundingBox runs only with 
 host	SetResourceCatalogHost	retail-unreachable	cSCResourceCatalogView (class 0x1a368ed8) and the picker (0x671e9725) are only registered (cSC4ResourceLibCOMDirector 0x00664920) and never created; the exemplar view (0x00669c50) and the property view (0x0066eb30) it opens, and cGZWinDebugDisplay (made by the catalog's addResource 0x00685d70), are only reached through it
 default	ITreeViewServices::RunNodeDrag	original	no retail window makes a tree view: none of the 330 retail UI scripts (type 0x00000000 in SimCity_1..5.dat and EP1.dat) names the control's class (0x3ae8bae1)
 orphan	IWinNumberFormatter::CompareStrings	original	the default body is the comparison itself (cIGZString::CompareToString with the flag), as the original formatter compares
-orphan	ISLStringHost::LoadText	superseded	implemented by the string host InitUiScripts installs (app/NativeUi.cpp, an unnamed struct the scan does not see)
+unwired	ISLStringHost::LoadText	superseded	implemented by the string host InitUiScripts installs (app/NativeUi.cpp, an unnamed struct the scan does not see)
 default	ICursorPlatform::HasGraphicsSystem	original	the default is what the original does (a placeholder slot, a base-class body, a constant the original also answers, or an error text the original formats and drops)
 default	cGZWinMgrBase::IncrementBusyCount	original	the default is what the original does (a placeholder slot, a base-class body, a constant the original also answers, or an error text the original formats and drops)
 default	cIGZWinProc::DoWinMsg	original	the default is what the original does (a placeholder slot, a base-class body, a constant the original also answers, or an error text the original formats and drops)
@@ -536,8 +536,8 @@ stub	HostWinSC4App::RealtimeDebugDisplay	retail-unreachable	cGZRealtimeDebugDisp
 stub	HostWinSC4App::AddDebugTextDisplay	retail-unreachable	the Windows cWinSC4App shows no fps text: GZPaint 0x004e0910 only counts frames, Init 0x004e1060 attaches nothing to a debug display (the show-fps preference is the Mac build's)
 stub	HostWinSC4App::RemoveDebugTextDisplay	retail-unreachable	the Windows cWinSC4App shows no fps text: GZPaint 0x004e0910 only counts frames, Init 0x004e1060 attaches nothing to a debug display (the show-fps preference is the Mac build's)
 stub	HostWinSC4App::ShowFps	retail-unreachable	the Windows cWinSC4App shows no fps text: GZPaint 0x004e0910 only counts frames, Init 0x004e1060 attaches nothing to a debug display (the show-fps preference is the Mac build's)
-stub	WebSystem::StartJob	gap:online	local-notes/seams/GAPS.md
-stub	WebSystem::IsVisited	gap:online	local-notes/seams/GAPS.md
+stub	WebSystem::StartJob	retail-unreachable	the retail game never asks the web system for a network page: no http/https URL is in the Windows exe (only the HTTP library's own strings) or in any of the 52,783 decompressed resources of SimCity_1-5.dat and EP1.dat (scan 2026-12-11); the only anchors are the advisor scripts' #link_id#game.* actions, which the advice link handler runs and the web system never fetches; local pages and pictures are served
+stub	WebSystem::IsVisited	retail-unreachable	the retail game never asks the web system for a network page: no http/https URL is in the Windows exe (only the HTTP library's own strings) or in any of the 52,783 decompressed resources of SimCity_1-5.dat and EP1.dat (scan 2026-12-11); the only anchors are the advisor scripts' #link_id#game.* actions, which the advice link handler runs and the web system never fetches; with no fetched link pages nothing is ever visited
 stub	Host::NotifyKindManagersTuningChanged	original	the "automata tuning changed" token 0xa9918d0b appears nowhere in the Windows executable (no sender, no compare), so this branch of the vehicle manager message 0xc53d10aa never runs there
 stub	ScreenHost::GraphicSystemObject	superseded	the region screen only holds SL::spGS (the reference is kept; neither cSC4WinRegionScreen nor the splash screen calls through it); the port draws through its GL driver and has no cIGZGraphicSystem object
 stub	ScreenHost::ClearEffectsManagerGlobal	superseded	native::StopRegionEffects (run by the screen's effects manager Shutdown right after) clears SL::spEffectsManager together with the manager it set
@@ -596,7 +596,7 @@ default	ISituationOccupant::DisplayName	original	an interface default; OccupantS
 stub	CoverageTarget::PropertyHolder	original	the coverage target is a bare, never-placed prop controller: no exemplar, so no properties to read
 stub	CoverageTarget::AsAutomaton	original	a prop occupant automata controller does not answer the automaton interface (0xa9b40f05)
 stub	CoverageTarget::IsNetworkOccupant	original	a prop controller is not a network occupant
-default	IWinCtrlFactory::Image	superseded	the installed factory is CtrlFactory (app/NativeUi.cpp), which answers the stock images; cGZWinCtrlMgr is not installed as the factory
+unwired	IWinCtrlFactory::Image	superseded	the installed factory is CtrlFactory (app/NativeUi.cpp), which answers the stock images; cGZWinCtrlMgr is not installed as the factory
 stub	HostScriptServices::UnscriptWindow	retail-unreachable	the comment strings (window parameter 0xbaca6879) are read only by the script writer (unscript_IGZWin 0x00962fc2 under 0x00966213), which nothing in the Windows build calls or references
 stub	BMPViewHost::DrawBuffer	superseded	with no draw buffer the picture view paints through its draw context, as every port window does (WinBMPView.cpp GZPaint)
 default	IWinBuffer::Init	superseded	the port's window buffer (app/NativeGraphics.h Buffer) is made at its size by DrawSystemCreateBuffer and draws through the GL driver: it needs no separate Init / Shutdown and no CPU lock, and is ready when made
@@ -605,4 +605,4 @@ default	IWinBuffer::Lock	superseded	the port's window buffer (app/NativeGraphics
 default	IWinBuffer::Unlock	superseded	the port's window buffer (app/NativeGraphics.h Buffer) is made at its size by DrawSystemCreateBuffer and draws through the GL driver: it needs no separate Init / Shutdown and no CPU lock, and is ready when made
 default	IWinBuffer::IsReady	superseded	the port's window buffer (app/NativeGraphics.h Buffer) is made at its size by DrawSystemCreateBuffer and draws through the GL driver: it needs no separate Init / Shutdown and no CPU lock, and is ready when made
 default	IWinBuffer::QueryDrawTarget	original	the region's CPU bitmaps answer no draw target, as a plain Windows cGZBuffer does not answer 0xab300b2b
-default	IWinCtrlFactory::Font	superseded	the installed factory is CtrlFactory (app/NativeUi.cpp), which answers Font through RZ::WCM(); cGZWinCtrlMgr is not installed as the factory
+unwired	IWinCtrlFactory::Font	superseded	the installed factory is CtrlFactory (app/NativeUi.cpp), which answers Font through RZ::WCM(); cGZWinCtrlMgr is not installed as the factory

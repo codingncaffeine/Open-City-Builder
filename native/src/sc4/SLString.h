@@ -7,6 +7,7 @@
 // the text and then turns every bullet (U+2022) into a zero-width space (U+200B). Quirk kept: the language-offset retry
 // only happens when the offset is non-zero and the first lookup answered something other than exactly 1.
 #pragma once
+#include "platform/Unwired.h"
 #include <cstdint>
 
 #include "gz/cGZPersistResourceKey.h"
@@ -27,7 +28,8 @@ public:
     virtual cSCStringDetokenizer* Detokenizer() = 0;
     // The string resource read straight from the packages, for when the resource manager has no string factory (the
     // native builds); false when there is no such string.
-    virtual bool LoadText(const cGZPersistResourceKey& key, cIGZString& out) { (void)key; (void)out; return false; }
+    // the installed string host (InitUiScripts, app/NativeUi.cpp) answers it; this default is no Windows behavior
+    virtual bool LoadText(const cGZPersistResourceKey& key, cIGZString& out) { (void)key; (void)out; SC4_UNWIRED("ISLStringHost::LoadText"); return false; }
 };
 ISLStringHost* SLStringHost();
 void SetSLStringHost(ISLStringHost* host);
