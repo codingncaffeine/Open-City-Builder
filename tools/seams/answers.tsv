@@ -638,17 +638,14 @@ stub	SurfaceNetworkFilter::IsOccupantTypeIncluded	original	these filters only go
 stub	SurfaceNetworkFilter::IsPropertyHolderIncluded	original	these filters only go to occupant manager queries, which call IsOccupantIncluded alone (OccupantManager.cpp); type / holder tests are asked only by the model maker of its own filter
 stub	DemolishByNetworksFilter::IsOccupantTypeIncluded	original	these filters only go to occupant manager queries, which call IsOccupantIncluded alone (OccupantManager.cpp); type / holder tests are asked only by the model maker of its own filter
 stub	LayerFilter::IsOccupantTypeIncluded	original	these filters only go to occupant manager queries, which call IsOccupantIncluded alone (OccupantManager.cpp); type / holder tests are asked only by the model maker of its own filter
-stub	ResidentialHost::CellWorkforce	gap:sim-misc	local-notes/seams/GAPS.md
-stub	ResidentialHost::GlobalWorkforce	gap:sim-misc	local-notes/seams/GAPS.md
-stub	ResidentialHost::CellLifeExpectancyBase	gap:sim-misc	local-notes/seams/GAPS.md
+stub	ResidentialHost::CellWorkforce	original	asked only when the residential simulator has no grids of its own; with its grids (always, in a running city) the class answers itself
+stub	ResidentialHost::GlobalWorkforce	original	asked only when the residential simulator has no grids of its own; with its grids (always, in a running city) the class answers itself
+stub	ResidentialHost::CellLifeExpectancyBase	original	asked only when the residential simulator has no grids of its own; with its grids (always, in a running city) the class answers itself
 stub	LandValueApi::LandValueAtCell	gap:sim-misc	local-notes/seams/GAPS.md
-stub	AutomataHost::AnimationUpdateAllowed	gap:sim-misc	local-notes/seams/GAPS.md
 stub	PlacementServices::RemoveOccupant	gap:sim-misc	local-notes/seams/GAPS.md
 stub	BuildingDevelopmentHost::PostBuildingTypesUpdated	gap:sim-misc	local-notes/seams/GAPS.md
 stub	FireHost::DepartmentBudget	gap:sim-misc	local-notes/seams/GAPS.md
-stub	CrimeBuilding::OccupantId	gap:sim-misc	local-notes/seams/GAPS.md
 stub	DispatchHost::NeighborConnection	gap:sim-misc	local-notes/seams/GAPS.md
-stub	DispatchHost::UDriveViewAvailable	gap:sim-misc	local-notes/seams/GAPS.md
 stub	MySimHost::OccupantAtCell	gap:sim-misc	local-notes/seams/GAPS.md
 stub	WeatherHost::MoistureValueRange	gap:sim-misc	local-notes/seams/GAPS.md
 stub	CityApi::RemoveDeveloper	gap:sim-misc	local-notes/seams/GAPS.md
@@ -659,7 +656,6 @@ stub	NoScripts::FindGroupTemplate	gap:sim-misc	local-notes/seams/GAPS.md
 stub	NoScripts::FindControllerTemplate	gap:sim-misc	local-notes/seams/GAPS.md
 stub	ControlView::HandlesGroup	gap:sim-misc	local-notes/seams/GAPS.md
 stub	QueryResidential::SetQueryCell	gap:sim-misc	local-notes/seams/GAPS.md
-stub	OccupantManagerView::VisibleOccupantsOfGroup	gap:sim-misc	local-notes/seams/GAPS.md
 default	ITrafficNetworkMapAutomaton::IsTrain	gap:sim-misc	local-notes/seams/GAPS.md
 default	ITrafficNetworkMapAutomaton::MapOccupantOfAutomaton	gap:sim-misc	local-notes/seams/GAPS.md
 default	ISituationOccupant::SetGroup	gap:sim-misc	local-notes/seams/GAPS.md
@@ -667,7 +663,6 @@ default	ISituationOccupant::DisplayName	gap:sim-misc	local-notes/seams/GAPS.md
 stub	CoverageTarget::PropertyHolder	gap:sim-misc	local-notes/seams/GAPS.md
 stub	CoverageTarget::AsAutomaton	gap:sim-misc	local-notes/seams/GAPS.md
 stub	CoverageTarget::IsNetworkOccupant	gap:sim-misc	local-notes/seams/GAPS.md
-stub	CoverageTarget::NetworkFlagsMatch	gap:sim-misc	local-notes/seams/GAPS.md
 default	IWinCtrlFactory::CreateButton	gap:ui-hosts	local-notes/seams/GAPS.md
 default	IWinCtrlFactory::Image	gap:ui-hosts	local-notes/seams/GAPS.md
 default	IWinCtrlFactory::Font	gap:ui-hosts	local-notes/seams/GAPS.md

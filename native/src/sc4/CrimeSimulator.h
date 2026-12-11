@@ -65,7 +65,6 @@ class ICrimeBuilding {
 public:
     virtual ~ICrimeBuilding() = default;
     virtual const std::int32_t* ClassAndSubclass() = 0;   // vslot 0x58: [0] subclass (0 = none), [1] class (both 1-based)
-    virtual std::uint32_t OccupantId() = 0;               // vslot 0x18
 };
 class ICrimeLot {
 public:

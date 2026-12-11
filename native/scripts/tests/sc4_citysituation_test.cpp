@@ -244,7 +244,6 @@ public:
     bool IsInGroup(std::uint32_t group) override { return group == this->group; }
     ISituationAutomaton* AsAutomaton() override { return automaton; }
     bool IsNetworkOccupant() override { return false; }
-    bool NetworkFlagsMatch(std::uint32_t) override { return false; }
     void NetworkCell(int& x, int& z) override { x = z = 0; }
     void SetGroup(std::uint32_t value) override { group = value; }
 

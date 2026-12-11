@@ -1,3 +1,5 @@
+#include "app/NativeCity.h"
+#include "sc4/Simulator.h"
 #include "app/NativeZoneDeveloperHost.h"
 #include "app/NativeAudio.h"
 #include "app/NativeAutomata.h"
@@ -298,7 +300,21 @@ public:
         return off ? nullptr : NativeFindAttraction(occupant, direction, distance, strength);
     }
     IAutomatonGroupTemplate* FindAutomataGroup(std::uint32_t id) override { return NativeFindAutomatonGroup(id); }
-    bool AnimationUpdateAllowed() override { return true; }
+    // SL::spSimulator: Windows vslot 0x44 IsEmergencyPaused || !vslot 0x3c IsPaused (no simulator: allowed)
+    bool AnimationUpdateAllowed() override {
+        sc4::cSC4City* city = native::HostCity();
+        cIGZUnknown* object = city ? city->GetComponent(sc4::CityComponent::Simulator) : nullptr;
+        void* raw = nullptr;
+        if (!object || !object->QueryInterface(0xe4fda3d4, &raw) || !raw) return true;
+        auto* serializable = static_cast<cIGZSerializable*>(raw);
+        bool allowed = true;
+        if (serializable->GetGZCLSID() == sc4::kGZCLSID_cSC4Simulator) {
+            auto* simulator = static_cast<sc4::cSC4Simulator*>(serializable);
+            allowed = simulator->IsEmergencyPaused() || !simulator->IsPaused();
+        }
+        serializable->Release();
+        return allowed;
+    }
     float SimSpeedModifier() override { return cSC4AutomataManager::SimSpeedModifier(); }   // cSC4AutomataManager::sfSimSpeedModifier
     // The int global 0x100b21888 = the second value of tuning property 0x4998c900 (the shipped default speed range 80..110 km/h):
     // every new vehicle starts at this speed (cSC4Vehicle ctor), so a wrong value sends the whole traffic flow at it.

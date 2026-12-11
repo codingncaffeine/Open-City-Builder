@@ -30,7 +30,6 @@ public:
 struct FakeBuilding : ICrimeBuilding {
     std::int32_t info[2] = {0, 0};
     const std::int32_t* ClassAndSubclass() override { return info; }
-    std::uint32_t OccupantId() override { return 77; }
 };
 
 struct FakeLot : ICrimeLot {

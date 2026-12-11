@@ -465,7 +465,6 @@ struct FakeHost final : IMySimDispatchHost {
     cISC4Occupant* CallbackOccupant(void* automaton) override {
         return automaton ? static_cast<IMySimDispatchAutomaton*>(automaton)->AsOccupant() : nullptr;
     }
-    bool UDriveViewAvailable() override { return false; }
     void EnterUDriveView(IMySimDispatchAutomaton*, cIGZMessageTarget2*) override { ++enterViewCalls; }
     void ShowUDriveAdvice() override { ++adviceCalls; }
     void ClearVehiclePlayerDrive() override { ++clearDriveCalls; }

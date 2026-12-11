@@ -154,7 +154,6 @@ struct FakeOccupant final : ISituationOccupant {
     bool IsInGroup(std::uint32_t g) override { return g == group; }
     ISituationAutomaton* AsAutomaton() override { return nullptr; }
     bool IsNetworkOccupant() override { return false; }
-    bool NetworkFlagsMatch(std::uint32_t) override { return false; }
     void NetworkCell(int&, int&) override {}
     bool QueryInterface(std::uint32_t, void**) override { return false; }
     std::uint32_t AddRef() override { return 1; }

@@ -44,7 +44,6 @@ public:
     virtual ISituationAutomaton* AsAutomaton() = 0;
     // QueryInterface(0xa821ef94) = cISC4NetworkOccupant
     virtual bool IsNetworkOccupant() = 0;
-    virtual bool NetworkFlagsMatch(std::uint32_t networkFlags) = 0;   // network occupant vslot 0x48
     virtual void NetworkCell(int& x, int& z) = 0;                      // network occupant vslot 0x1d8
     // QueryInterface(0x87dda3a9) then vslot 0x60: the occupant's localized name (GetCurrentTargetName). Defaulted:
     // only the target-name path needs it. Borrowed, may be null.
@@ -198,7 +197,6 @@ public:
                                                                   const float center[3], float minDistanceSquared) = 0;
     virtual void ReleaseOccupants(std::vector<ISituationOccupant*>& list) = 0;   // vslot 0x180
     // Occupants of `group` visible in the camera frustum (falls back to the whole city); the group filter of FindOccupantByGroup.
-    virtual std::vector<ISituationOccupant*> VisibleOccupantsOfGroup(std::uint32_t group, bool wholeCityFallback) = 0;
 };
 class ISituationNeighborConnection {
 public:

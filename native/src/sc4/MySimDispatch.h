@@ -288,7 +288,6 @@ public:
     virtual cISC4Occupant* CallbackOccupant(void* automaton) = 0;
         // the automaton an automaton event message (0x09d92fc3) names in its first pointer, as its occupant (borrowed)
     // --- U-Drive-It view -------------------------------------------------------------------------------------
-    virtual bool UDriveViewAvailable() = 0;                                   // SL::spCity 0x188 != null
     virtual void EnterUDriveView(IMySimDispatchAutomaton* automaton, cIGZMessageTarget2* target) = 0;
         // cSC4AutomataManager::EnterPlayerDriveView 0x100ff652 (no view) or the view's 0xc0/0xb0/0x200 path
     virtual void ShowUDriveAdvice() = 0;                                      // SL::spAdvisorSystem 0x38(0x1d) -> 0x108

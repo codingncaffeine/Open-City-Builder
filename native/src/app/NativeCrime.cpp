@@ -78,7 +78,6 @@ public:
         values_[1] = static_cast<std::int32_t>(profile.wealth);
         return values_;
     }
-    std::uint32_t OccupantId() override { return 0; }
     cISC4BuildingOccupant* Building() const { return building_; }
 private:
     cISC4BuildingOccupant* building_;

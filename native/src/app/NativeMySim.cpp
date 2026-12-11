@@ -1133,7 +1133,6 @@ public:
     cISC4Occupant* CallbackOccupant(void* automaton) override {
         return automaton ? static_cast<cSC4Automaton*>(automaton)->AsOccupant() : nullptr;
     }
-    bool UDriveViewAvailable() override { return false; }
     // cSC4MySimDispatch::EnterUDriveIt (i386 0x00483512): without a situation manager (city vslot 0xc4) the vehicle manager's
     // EnterPlayerDriveView; with one, when a situation of the MySim group 0x4209 is available the car counts as that group and
     // a situation for it may start (InitiateSituationForOccupant(car, none)); otherwise it is a joyride with the countdown.

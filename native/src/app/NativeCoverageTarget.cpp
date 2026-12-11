@@ -31,7 +31,6 @@ public:
     bool IsInGroup(std::uint32_t group) override { return prop_->IsOccupantGroup(group); }
     ISituationAutomaton* AsAutomaton() override { return nullptr; }
     bool IsNetworkOccupant() override { return false; }
-    bool NetworkFlagsMatch(std::uint32_t) override { return false; }
     void NetworkCell(int& x, int& z) override { x = z = -1; }
     sc4::cISC4Occupant* Engine() const { return static_cast<sc4::cISC4Occupant*>(prop_); }
 

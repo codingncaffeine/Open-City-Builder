@@ -71,10 +71,6 @@ public:
     ISituationAutomaton* AsAutomaton() override;                                        // QueryInterface(0xa9b40f05)
     // The network occupant queries (QI 0xa821ef94): a network piece, its flags (vslot 0x48 HasAnyNetworkFlag) and its cell.
     bool IsNetworkOccupant() override { return dynamic_cast<cSC4NetworkOccupant*>(&o_) != nullptr; }
-    bool NetworkFlagsMatch(std::uint32_t flags) override {
-        auto* network = dynamic_cast<cSC4NetworkOccupant*>(&o_);
-        return network && network->HasAnyNetworkFlag(flags);
-    }
     void NetworkCell(int& x, int& z) override {
         std::uint32_t cx = 0, cz = 0;
         if (auto* network = dynamic_cast<cSC4NetworkOccupant*>(&o_)) network->GetOccupiedCell(cx, cz);
@@ -367,7 +363,6 @@ public:
             if (occupant) occupant->Release();
         list.clear();
     }
-    std::vector<ISituationOccupant*> VisibleOccupantsOfGroup(std::uint32_t, bool) override { return {}; }
 } g_occupants;
 
 }  // namespace
