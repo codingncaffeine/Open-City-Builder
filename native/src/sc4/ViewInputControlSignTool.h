@@ -68,7 +68,9 @@ public:
     virtual void ProjectToViewport(float point[3]) = 0;               // SC4ViewUtilities::ProjectPointToViewportCoordinates2D
     virtual void PlaySound(std::uint32_t group, std::uint32_t id) = 0;   // sound system vslot 0x50
     virtual cIGZMessageServer* MessageServer() = 0;                   // framework service 0x64063387 (may be null)
-    virtual cIGZClipboardManager* ClipboardManager() = 0;             // framework service 0x27ebfffd (may be null)
+    // the paste: framework service 0x27ebfffd (cIGZClipboardManager) vslot 0x88 GetClipboardText(out, 0); the port's clipboard is
+    // the system one, as the text edits' (false when it holds no text)
+    virtual bool ClipboardText(cIGZString& out) = 0;
 };
 ISignToolHost* SignToolHost();
 void SetSignToolHost(ISignToolHost* host);
@@ -112,7 +114,6 @@ private:
     cRZString savedText_;                        // +0x88
     int codePage_ = 0;                           // +0xb0
     cRZString pendingChar_;                      // +0xb8
-    cIGZClipboardManager* clipboard_ = nullptr;  // +0xe0
 };
 
 }  // namespace sc4

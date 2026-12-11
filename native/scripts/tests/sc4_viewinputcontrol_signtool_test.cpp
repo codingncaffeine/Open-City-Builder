@@ -168,7 +168,12 @@ struct FakeHost final : ISignToolHost {
     void ProjectToViewport(float p[3]) override { p[0] = projectedX; p[1] = projectedY; }
     void PlaySound(std::uint32_t g, std::uint32_t id) override { sounds.emplace_back(g, id); }
     cIGZMessageServer* MessageServer() override { return hasServer ? &server : nullptr; }
-    cIGZClipboardManager* ClipboardManager() override { return hasClipboard ? &clipboard : nullptr; }
+    bool ClipboardText(cIGZString& out) override {
+        if (!hasClipboard) return false;
+        if (clipboard.text.empty()) return false;
+        out.AssignFromChars(clipboard.text.data(), static_cast<std::uint32_t>(clipboard.text.size()));
+        return true;
+    }
 };
 
 struct ViewHost final : IViewInputHost {
@@ -195,7 +200,7 @@ int main() {
     CHECK(tool->Init());
     CHECK(tool->GetID() == 0x8b4ce5a0);
     CHECK(host.propDevMode == 1 && host.server.added == 1 && host.server.lastType == kSignToolMessage);
-    CHECK(host.clipboard.refs == 2 && tool->CodePage() == 8);
+    CHECK(tool->CodePage() == 8);
     CHECK(tool->Init() && host.server.added == 1);   // second Init does nothing
     void* iface = nullptr;
     CHECK(tool->QueryInterface(kGZIID_cIGZMessageTargetLegacy, &iface) && iface == static_cast<cIGZMessageTarget*>(tool));
@@ -324,7 +329,7 @@ int main() {
 
     // --- Shutdown while editing
     CHECK(tool->Shutdown());
-    CHECK(!third->editing && tool->Selection() == nullptr && host.server.removed == 1 && host.clipboard.refs == 1);
+    CHECK(!third->editing && tool->Selection() == nullptr && host.server.removed == 1);
     CHECK(tool->Shutdown());   // idempotent
     tool->Release();
 

@@ -22,7 +22,39 @@ public:
     void NativeToRGB(std::uint32_t n, std::uint8_t& r, std::uint8_t& g, std::uint8_t& b) override { buffer_->ConvertNativeValueToRGB(n, r, g, b); }
     void* GetDrawContext() override { return nullptr; }
     bool SetFadeAlpha(std::uint8_t) override { return false; }
+    // The rest of the window-buffer calls go to the picture itself, as on the original's one object.
+    bool Init(int width, int height) override {
+        return buffer_->Init(static_cast<std::uint32_t>(width), static_cast<std::uint32_t>(height), buffer_->GetColorType());
+    }
+    void Shutdown() override { buffer_->Shutdown(); }
+    bool Lock(std::uint32_t flags) override { return buffer_->Lock(static_cast<cIGZBuffer::eLockFlags>(flags)); }
+    void Unlock(std::uint32_t flags) override { buffer_->Unlock(static_cast<cIGZBuffer::eLockFlags>(flags)); }
+    bool IsReady() override { return buffer_->IsReady(); }
+    bool Fill(std::uint32_t color, const cRZRect& rect) override { return buffer_->Fill(color, rect, nullptr); }
     void SetTransparency(std::uint32_t color) override { buffer_->SetTransparency(color); }
+    bool GetTransparency() override { return buffer_->GetTransparency(); }
+    bool IsPixelTransparent(int x, int y) override { return buffer_->IsPixelTransparent(static_cast<std::uint32_t>(x), static_cast<std::uint32_t>(y)); }
+    bool GetTransparentColor(std::uint32_t& color) override { return buffer_->GetTransparentColor(color); }
+    void RemoveTransparency() override { buffer_->RemoveTransparency(); }
+    bool Blt(IWinBuffer* source, const cRZRect& sourceRect, const cRZRect& destRect) override {
+        cIGZBuffer* from = source ? source->AsGZBuffer() : nullptr;
+        return from && buffer_->Blt(from, sourceRect, destRect, nullptr);
+    }
+    bool GetShadeColor(std::uint8_t& r, std::uint8_t& g, std::uint8_t& b, std::uint8_t& a) override {
+        void* raw = nullptr;
+        if (!buffer_->QueryInterface(kGZIID_cIGZBufferShade, &raw) || !raw) return false;
+        auto* shade = static_cast<cIGZBufferShade*>(raw);
+        const bool ok = shade->GetShadeColor(r, g, b, a);
+        shade->Release();
+        return ok;
+    }
+    cIGZBufferDrawTarget* QueryDrawTarget() override {   // borrowed, as the window code uses it
+        void* raw = nullptr;
+        if (!buffer_->QueryInterface(kGZIID_cIGZBufferDrawTarget, &raw) || !raw) return nullptr;
+        auto* target = static_cast<cIGZBufferDrawTarget*>(raw);
+        target->Release();
+        return target;
+    }
     cIGZBuffer* AsGZBuffer() override { return buffer_; }
     gz::IDrawTargetBuffer* AsDrawSource() override { return buffer_; }
 

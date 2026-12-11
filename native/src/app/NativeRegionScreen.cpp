@@ -93,6 +93,21 @@ public:
     bool GetShadeColor(std::uint8_t& r, std::uint8_t& g, std::uint8_t& b, std::uint8_t& a) override { return buffer_->GetShadeColor(r, g, b, a); }
     bool Init(int width, int height) override { return buffer_->Init(std::uint32_t(width), std::uint32_t(height), cGZBufferColorType{kBufferColorARGB8888, 32}); }
     bool Fill(std::uint32_t color, const cRZRect& rect) override { return buffer_->Fill(color, rect, nullptr); }
+    // The rest of the window-buffer calls go to the bitmap itself, as on the original's one cGZBuffer.
+    void Shutdown() override { buffer_->Shutdown(); }
+    bool Lock(std::uint32_t flags) override { return buffer_->Lock(static_cast<cIGZBuffer::eLockFlags>(flags)); }
+    void Unlock(std::uint32_t flags) override { buffer_->Unlock(static_cast<cIGZBuffer::eLockFlags>(flags)); }
+    bool IsReady() override { return buffer_->IsReady(); }
+    void SetTransparency(std::uint32_t color) override { buffer_->SetTransparency(color); }
+    bool GetTransparency() override { return buffer_->GetTransparency(); }
+    bool IsPixelTransparent(int x, int y) override { return buffer_->IsPixelTransparent(std::uint32_t(x), std::uint32_t(y)); }
+    bool GetTransparentColor(std::uint32_t& color) override { return buffer_->GetTransparentColor(color); }
+    void RemoveTransparency() override { buffer_->RemoveTransparency(); }
+    bool Blt(IWinBuffer* source, const cRZRect& sourceRect, const cRZRect& destRect) override {
+        cIGZBuffer* from = source ? source->AsGZBuffer() : nullptr;
+        return from && buffer_->Blt(from, sourceRect, destRect, nullptr);
+    }
+    cIGZBuffer* AsGZBuffer() override { return buffer_; }
     gz::IDrawTargetBuffer* AsDrawSource() override { return buffer_; }
     cGZBuffer* Pixels() { return buffer_; }
 

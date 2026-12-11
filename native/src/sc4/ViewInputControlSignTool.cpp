@@ -34,7 +34,6 @@ std::uint64_t FloatToU64(float v) {
 cSC4ViewInputControlSignTool::cSC4ViewInputControlSignTool() = default;
 
 cSC4ViewInputControlSignTool::~cSC4ViewInputControlSignTool() {
-    if (clipboard_) clipboard_->Release();
     if (selection_) selection_->Release();
 }
 
@@ -59,13 +58,6 @@ bool cSC4ViewInputControlSignTool::Init() {
         codePage_ = GetCurrentFrameworkCodePage();
 
         ISignToolHost* host = SignToolHost();
-        cIGZClipboardManager* clipboard = host->ClipboardManager();
-        if (clipboard_ != clipboard) {
-            cIGZClipboardManager* old = clipboard_;
-            if (clipboard) clipboard->AddRef();
-            clipboard_ = clipboard;
-            if (old) old->Release();
-        }
         if (cIGZMessageServer* server = host->MessageServer())
             server->AddNotification(static_cast<cIGZMessageTarget*>(this), kSignToolMessage);
         host->SetPropDeveloperMode(1);
@@ -81,11 +73,6 @@ bool cSC4ViewInputControlSignTool::Shutdown() {
             selection_->SetDynamic(true);
         }
         SetSelection(nullptr);
-        if (clipboard_) {
-            cIGZClipboardManager* c = clipboard_;
-            clipboard_ = nullptr;
-            c->Release();
-        }
         if (cIGZMessageServer* server = SignToolHost()->MessageServer())
             server->RemoveNotification(static_cast<cIGZMessageTarget*>(this), kSignToolMessage);
         cSC4ViewInputControl::Shutdown();
@@ -324,7 +311,7 @@ bool cSC4ViewInputControlSignTool::OnKeyDown(std::uint32_t key, std::uint32_t mo
         }
         if (key == 0x56 && (mods & 7) == 2) {
             cRZString clip;
-            if (clipboard_ && clipboard_->GetClipboardText(clip, 0)) AppendText(clip);
+            if (SignToolHost()->ClipboardText(clip)) AppendText(clip);
         }
         return true;
     }

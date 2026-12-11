@@ -39,6 +39,8 @@
 #include "rz/cRZSysServPtr.h"
 #include "gz/WinStyle.h"
 #include "gz/WinCtrlFactory.h"
+#include "gz/RZServices.h"
+#include "gz/WinCtrlMgr.h"
 #include "gz/WinFont.h"
 #include "gz/WinGrid.h"
 #include "gz/WinKnob.h"
@@ -360,15 +362,33 @@ public:
         gz::cIGZWinSlider* slider = view->AsIGZWinSlider();
         view->AsIGZWin()->SetID(id);
         slider->SetDirection(static_cast<gz::tSliderWindowDirection>(direction));
-        // the slider header forward-declares its own gz::cIGZBuffer; the stock image is the same object (cf. IWinGridHost::AsScrollBarImage)
-        slider->SetImage(reinterpret_cast<gz::cIGZBuffer*>(Image(0xe8963ec7)), nullptr);
+        slider->SetImage(Image(0xe8963ec7), nullptr);
         slider->SetMinimumValue(low);
         slider->SetMaximumValue(high);
         view->SetValue(value);
         return view;
     }
-    std::uint32_t DefaultColor(int) override { return 0xff000000u; }
-    std::uint32_t DoubleClickMilliseconds() override { return 500; }
+    // RZ::WCM() vslot 0xf8 DefaultColor: the manager's color table (the combo boxes' fill, outline and highlight colors).
+    std::uint32_t DefaultColor(int id) override {
+        gz::cIGZWinCtrlMgr* manager = RZ::WCM();
+        return manager ? manager->DefaultColor(id) : 0xff000000u;
+    }
+    std::uint32_t DoubleClickMilliseconds() override {   // RZ::WCM() [40]
+        gz::cIGZWinCtrlMgr* manager = RZ::WCM();
+        return manager ? manager->GetDoubleClickTimeMilliseconds() : 500;
+    }
+    // RZ::WCM() vslot 0x48 CreateButton(style, ...): the generic window title bar's system buttons (style 2), one reference.
+    gz::cIGZWinBtn* CreateButton(std::uint32_t style, std::uint32_t id, const char* caption, cIGZBuffer* image, const cRZRect* area,
+                                 std::uint32_t key) override {
+        gz::cIGZWinCtrlMgr* manager = RZ::WCM();
+        return manager ? manager->CreateButton(style, id, cRZString(caption ? caption : ""), image, area, key) : nullptr;
+    }
+    // RZ::WCM() vslot 0x28: the system font of an id (borrowed), as the font itself.
+    cIGZUnknown* Font(std::uint32_t id) override {
+        gz::cIGZWinCtrlMgr* manager = RZ::WCM();
+        gz::IWinFont* font = manager ? manager->SystemFont(static_cast<int>(id)) : nullptr;
+        return font ? font->AsFont() : nullptr;
+    }
     // The stock images cSC4App::SetupWinCtrlMgr (Mac i386 0x0000d190) registers: UI art {0x856ddbac, 0x46a006b0, instance}
     // under the window control manager's ids. Loaded on first use, kept for the session (borrowed pointers).
     cIGZBuffer* Image(std::uint32_t id) override {
@@ -394,7 +414,10 @@ bool InitUiScripts(WinMgr* mgr) {
     gz::SetWinCtrlFactory(&ctrlFactory);
     // cSLString: the strings come straight from the packages (the resource manager has no string factory natively)
     static struct : sc4::ISLStringHost {
-        int LanguageOffset() override { return 0; }
+        int LanguageOffset() override {   // Mac i386 cSLString::Load: RZ::LM() vslot 0x1c GetCurrentLanguage, added to the group first
+            cIGZLanguageManager* languages = RZ::LM();
+            return languages ? static_cast<int>(languages->GetCurrentLanguage()) : 0;
+        }
         sc4::cSCStringDetokenizer* Detokenizer() override { return NativeDetokenizer(); }
         bool LoadText(const cGZPersistResourceKey& key, cIGZString& out) override { return LoadLocalizedString(key.group, key.instance, out); }
     } stringHost;

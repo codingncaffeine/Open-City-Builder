@@ -474,18 +474,17 @@ host	SetGateServices	port-only	the lot developer takes its gate services from th
 host	SetPedestrianHost	port-only	the pedestrian manager gets its host in its constructor
 host	SetVehicleHost	port-only	the vehicle manager and the vehicle get their hosts in their constructors
 host	SetSuitabilityHost	original	no caller in the retail game: Windows 0x00695430 is referenced only by the vtable 0x00ab0ac0 (slot 0xf0) and no code calls slot 0xf0 through SL::spBuildingDevelopmentSim (0x00b43d68); the Mac build likewise references it only from its vtable; the port has no caller either
-host	SetWinFoldersHost	gap:ui-hosts	local-notes/seams/GAPS.md
-host	SetWinGenHost	gap:ui-hosts	local-notes/seams/GAPS.md
-host	SetWinGridHost	gap:ui-hosts	local-notes/seams/GAPS.md
-host	SetWinTextTickerHost	gap:ui-hosts	local-notes/seams/GAPS.md
-host	SetTreeViewServices	gap:ui-hosts	local-notes/seams/GAPS.md
-host	SetDirectoryFilesServices	gap:ui-hosts	local-notes/seams/GAPS.md
-host	SetMeshBuilderHost	gap:ui-hosts	local-notes/seams/GAPS.md
-host	SetResourceCatalogHost	gap:ui-hosts	local-notes/seams/GAPS.md
-default	ITreeViewServices::RunNodeDrag	gap:ui-hosts	local-notes/seams/GAPS.md
+host	SetWinFoldersHost	superseded	WinFoldersHost() falls back to the built-in default host, which makes the real folder rows (gz/WinFolders.cpp)
+host	SetWinGenHost	original	the host only subscribes the window to 0xa2bf8ad8; nothing in the Windows build posts it (its only references are cGZWinGen Init / Shutdown / DoMessage / SetWinProc)
+host	SetWinTextTickerHost	original	no retail window makes a cGZWinTextTicker: none of the 330 retail UI scripts (type 0x00000000 in SimCity_1..5.dat and EP1.dat) names the control's class (0xe32f0b31), and no game code creates one
+host	SetTreeViewServices	original	no retail window makes a tree view: none of the 330 retail UI scripts (type 0x00000000 in SimCity_1..5.dat and EP1.dat) names the control's class (0x3ae8bae1)
+host	SetDirectoryFilesServices	original	only the Resources.ini [DBSegmentDirectories] entries (none in retail) and the debug property view make a cGZDBSegmentDirectoryFiles
+host	SetMeshBuilderHost	original	SC4DrawContext::DrawBoundingBox runs only with the render property kShowBoundingBoxes (bool 26: 0 in the defaults, set by no Graphics Rules entry), a debug view
+host	SetResourceCatalogHost	gap:debug-tools	local-notes/seams/GAPS.md (the Ingred.ini resource catalog editor)
+default	ITreeViewServices::RunNodeDrag	original	no retail window makes a tree view: none of the 330 retail UI scripts (type 0x00000000 in SimCity_1..5.dat and EP1.dat) names the control's class (0x3ae8bae1)
 orphan	IFrameworkPlatform::ShowWarningBox	gap:startup-alerts	local-notes/seams/GAPS.md
-orphan	IWinNumberFormatter::CompareStrings	gap:ui-hosts	local-notes/seams/GAPS.md
-orphan	ISLStringHost::LoadText	gap:ui-hosts	local-notes/seams/GAPS.md
+orphan	IWinNumberFormatter::CompareStrings	original	the default body is the comparison itself (cIGZString::CompareToString with the flag), as the original formatter compares
+orphan	ISLStringHost::LoadText	superseded	implemented by the string host InitUiScripts installs (app/NativeUi.cpp, an unnamed struct the scan does not see)
 default	ICursorPlatform::HasGraphicsSystem	original	the default is what the original does (a placeholder slot, a base-class body, a constant the original also answers, or an error text the original formats and drops)
 default	cGZWinMgrBase::IncrementBusyCount	original	the default is what the original does (a placeholder slot, a base-class body, a constant the original also answers, or an error text the original formats and drops)
 default	cIGZWinProc::DoWinMsg	original	the default is what the original does (a placeholder slot, a base-class body, a constant the original also answers, or an error text the original formats and drops)
@@ -610,27 +609,14 @@ default	ISituationOccupant::DisplayName	original	an interface default; OccupantS
 stub	CoverageTarget::PropertyHolder	original	the coverage target is a bare, never-placed prop controller: no exemplar, so no properties to read
 stub	CoverageTarget::AsAutomaton	original	a prop occupant automata controller does not answer the automaton interface (0xa9b40f05)
 stub	CoverageTarget::IsNetworkOccupant	original	a prop controller is not a network occupant
-default	IWinCtrlFactory::CreateButton	gap:ui-hosts	local-notes/seams/GAPS.md
-default	IWinCtrlFactory::Image	gap:ui-hosts	local-notes/seams/GAPS.md
-default	IWinCtrlFactory::Font	gap:ui-hosts	local-notes/seams/GAPS.md
-stub	CtrlFactory::DefaultColor	gap:ui-hosts	local-notes/seams/GAPS.md
-stub	LanguageOffset	gap:ui-hosts	local-notes/seams/GAPS.md
-stub	HostScriptServices::UnscriptWindow	gap:ui-hosts	local-notes/seams/GAPS.md
-stub	SignHost::ClipboardManager	gap:ui-hosts	local-notes/seams/GAPS.md
-stub	BMPViewHost::DrawBuffer	gap:ui-hosts	local-notes/seams/GAPS.md
-default	IWinBuffer::Init	gap:ui-hosts	local-notes/seams/GAPS.md
-default	IWinBuffer::Shutdown	gap:ui-hosts	local-notes/seams/GAPS.md
-default	IWinBuffer::Lock	gap:ui-hosts	local-notes/seams/GAPS.md
-default	IWinBuffer::Unlock	gap:ui-hosts	local-notes/seams/GAPS.md
-default	IWinBuffer::IsReady	gap:ui-hosts	local-notes/seams/GAPS.md
-default	IWinBuffer::Fill	gap:ui-hosts	local-notes/seams/GAPS.md
-default	IWinBuffer::SetTransparency	gap:ui-hosts	local-notes/seams/GAPS.md
-default	IWinBuffer::GetTransparency	gap:ui-hosts	local-notes/seams/GAPS.md
-default	IWinBuffer::IsPixelTransparent	gap:ui-hosts	local-notes/seams/GAPS.md
-default	IWinBuffer::GetTransparentColor	gap:ui-hosts	local-notes/seams/GAPS.md
-default	IWinBuffer::RemoveTransparency	gap:ui-hosts	local-notes/seams/GAPS.md
-default	IWinBuffer::Blt	gap:ui-hosts	local-notes/seams/GAPS.md
-default	IWinBuffer::GetShadeColor	gap:ui-hosts	local-notes/seams/GAPS.md
-default	IWinBuffer::QueryDrawTarget	gap:ui-hosts	local-notes/seams/GAPS.md
-default	IWinBuffer::AsGZBuffer	gap:ui-hosts	local-notes/seams/GAPS.md
+default	IWinCtrlFactory::Image	superseded	the installed factory is CtrlFactory (app/NativeUi.cpp), which answers the stock images; cGZWinCtrlMgr is not installed as the factory
+stub	HostScriptServices::UnscriptWindow	gap:debug-tools	local-notes/seams/GAPS.md (unscript_IGZWin, the window editor's write-back)
+stub	BMPViewHost::DrawBuffer	superseded	with no draw buffer the picture view paints through its draw context, as every port window does (WinBMPView.cpp GZPaint)
 stub	DealHost::ReportDealStatus	gap:deal-status	local-notes/seams/GAPS.md
+default	IWinBuffer::Init	superseded	the port's window buffer (app/NativeGraphics.h Buffer) is made at its size by DrawSystemCreateBuffer and draws through the GL driver: it needs no separate Init / Shutdown and no CPU lock, and is ready when made
+default	IWinBuffer::Shutdown	superseded	the port's window buffer (app/NativeGraphics.h Buffer) is made at its size by DrawSystemCreateBuffer and draws through the GL driver: it needs no separate Init / Shutdown and no CPU lock, and is ready when made
+default	IWinBuffer::Lock	superseded	the port's window buffer (app/NativeGraphics.h Buffer) is made at its size by DrawSystemCreateBuffer and draws through the GL driver: it needs no separate Init / Shutdown and no CPU lock, and is ready when made
+default	IWinBuffer::Unlock	superseded	the port's window buffer (app/NativeGraphics.h Buffer) is made at its size by DrawSystemCreateBuffer and draws through the GL driver: it needs no separate Init / Shutdown and no CPU lock, and is ready when made
+default	IWinBuffer::IsReady	superseded	the port's window buffer (app/NativeGraphics.h Buffer) is made at its size by DrawSystemCreateBuffer and draws through the GL driver: it needs no separate Init / Shutdown and no CPU lock, and is ready when made
+default	IWinBuffer::QueryDrawTarget	original	the region's CPU bitmaps answer no draw target, as a plain Windows cGZBuffer does not answer 0xab300b2b
+default	IWinCtrlFactory::Font	superseded	the installed factory is CtrlFactory (app/NativeUi.cpp), which answers Font through RZ::WCM(); cGZWinCtrlMgr is not installed as the factory

@@ -4,6 +4,8 @@
 // (sc4/TextDecalOccupant.h): the terrain view's overlay managers, the glyph texture manager's string textures, the terrain.
 // All replace the generated stubs.
 #include "app/NativeSignLabel.h"
+
+#include <SDL3/SDL.h>
 #include "app/NativeViewFilterSet.h"
 #include "platform/Unwired.h"
 
@@ -148,7 +150,14 @@ struct SignHost final : ISignToolHost {
     }
     void PlaySound(std::uint32_t group, std::uint32_t id) override { PostSoundSystemEvent(group, id); }   // the group is the sound event (start)
     cIGZMessageServer* MessageServer() override { return SL::spMS; }
-    cIGZClipboardManager* ClipboardManager() override { return nullptr; }   // the clipboard service is not started natively
+    bool ClipboardText(cIGZString& out) override {   // the system clipboard (the text edits' paste reads the same)
+        if (!SDL_HasClipboardText()) return false;
+        char* text = SDL_GetClipboardText();
+        if (!text) return false;
+        out.AssignFromCString(text);
+        SDL_free(text);
+        return true;
+    }
 };
 
 // cS3DTextureBinding of a frame / post texture: the driver texture stays in the process cache.

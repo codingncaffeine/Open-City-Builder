@@ -1017,6 +1017,34 @@ struct TextEditHost final : gz::IWinTextEditHost {
     bool ShiftDown() override { return (SDL_GetModState() & SDL_KMOD_SHIFT) != 0; }
 } gTextEditHost;
 
+// The grid control's cell windows and scrollbar pictures (gz::IWinGridHost): a cell window's text through cIGZWinTextEdit
+// (iid 0x231a1c57, vslots 0x170 / 0x180), a new cGZWinTextEdit for a cell that gets an edit, and the scrollbar image's picture.
+class GridHost final : public gz::IWinGridHost {
+public:
+    bool GetCellWindowText(cIGZWin* window, cIGZString& out) override {
+        gz::cIGZWinTextEdit* edit = nullptr;
+        if (!window || !window->QueryInterface(gz::kGZIID_cIGZWinTextEdit, reinterpret_cast<void**>(&edit)) || !edit) return false;
+        edit->GetText(out);
+        edit->Release();
+        return true;
+    }
+    bool SetCellWindowText(cIGZWin* window, const char* text, std::uint32_t length) override {
+        gz::cIGZWinTextEdit* edit = nullptr;
+        if (!window || !window->QueryInterface(gz::kGZIID_cIGZWinTextEdit, reinterpret_cast<void**>(&edit)) || !edit) return false;
+        const bool ok = edit->SetText(text, length, false);
+        edit->Release();
+        return ok;
+    }
+    cIGZWin* CreateCellTextEdit(cIGZWinMgr* mgr) override {
+        auto* edit = new gz::cGZWinTextEdit(mgr);
+        cIGZWin* window = edit->AsIGZWin();
+        window->AddRef();
+        return window;
+    }
+    // the grid header forward-declares its own gz::cIGZBuffer: the same object as the window buffer's picture
+    gz::cIGZBuffer* AsScrollBarImage(IWinBuffer* image) override { return image ? reinterpret_cast<gz::cIGZBuffer*>(image->AsGZBuffer()) : nullptr; }
+} gGridHost;
+
 struct SplashHost final : sc4::ISplashScreenHost {
     struct Unknown final : cIGZUnknown {
         bool QueryInterface(std::uint32_t, void**) override { return false; }
@@ -3776,6 +3804,7 @@ int main(int argc, char** argv) {
     native::SetDisplayModeHost({FullscreenSizes, CurrentDisplayMode, ApplyDisplayMode});
 
     gz::SetWinTextEditHost(&gTextEditHost);
+    gz::SetWinGridHost(&gGridHost);
     gDriver = gd::cGLGDriver::Create(std::uint32_t(gW), std::uint32_t(gH), std::uint32_t(windowW), std::uint32_t(windowH));
     native::SetSnapshotFrameReader([](std::vector<std::uint8_t>& bgra, std::uint32_t& w, std::uint32_t& h) {
         return gDriver && gDriver->ReadBack(bgra, w, h);

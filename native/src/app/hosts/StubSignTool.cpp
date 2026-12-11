@@ -18,7 +18,7 @@ struct StubSignTool final : ISignToolHost {
     void ProjectToViewport(float point[3]) override { SC4_UNWIRED("StubSignTool::ProjectToViewport"); }
     void PlaySound(std::uint32_t group, std::uint32_t id) override { SC4_UNWIRED("StubSignTool::PlaySound"); }
     cIGZMessageServer* MessageServer() override { SC4_UNWIRED("StubSignTool::MessageServer"); return {}; }
-    cIGZClipboardManager* ClipboardManager() override { SC4_UNWIRED("StubSignTool::ClipboardManager"); return {}; }
+    bool ClipboardText(cIGZString&) override { SC4_UNWIRED("StubSignTool::ClipboardText"); return false; }
 };
 }  // namespace
 
