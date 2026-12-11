@@ -421,8 +421,8 @@ unwired	cGDriver::Flush	port-only	the DirectX-era software driver path; the Linu
 unwired	cSC4App::SaveCity	guard	the connectedCities / writeRegionalCityFile hooks are set by NativeCity.cpp (GetAdjacentCities + SC4WriteRegionalCity per neighbor); the site fires only without them
 unwired	IView3DWinHost::ClockChanged	original	an interface default; the live host (StubView3DWin, NativeView3DWinHost.cpp) overrides it
 unwired	IView3DWinHost::AmbientLightChanged	original	an interface default; the live host (StubView3DWin, NativeView3DWinHost.cpp) overrides it
-unwired	cSC4AudioAEMSEventSystem::Init	gap:sndsys-aems	local-notes/seams/GAPS.md
-unwired	sndsys	gap:sndsys-aems	local-notes/seams/GAPS.md
+unwired	cSC4AudioAEMSEventSystem::Init	guard	the AEMS engine is ported (sndsys/) and installed at boot (SC4Audio::SetAemsEngineHost(sndsys::AemsEngine()), app/NativeAppServices.cpp); the site reports only a build without it (unit tests, probes)
+unwired	sndsys	retail-unreachable	every event of all 27 retail AB module banks played through the ported engine (unit sndsys_aems with SC4_TEST_FXCENSUS=1, rerun 2026-12-11) reaches none of the remaining sndsys sites (time stretch, hardware / dynamic voices, SFILTER_dynrvstop / dsrvover, voice control, MIXI_stop callback); the aems_udi kit asserts no "UNWIRED: sndsys" line in play
 unwired	cRZCookieManager::ParseCookieText	gap:online	local-notes/seams/GAPS.md (the cookies only serve the online services)
 unwired	cSC4App::RegisterDBSegmentCallback	original	the retail Resources.ini has no [DBSegments] entries: the unwired report of every kit and the press sweep never shows this site
 unwired	cSC4App::RegisterDBSegmentDirectoryFilesCallback	original	the retail Resources.ini has no [DBSegmentDirectories] entries: the unwired report of every kit and the press sweep never shows this site
