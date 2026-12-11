@@ -168,7 +168,7 @@ for f, s2 in code.items():
 # SC4_UNWIRED sites
 for f, s2 in text.items():
     for m in re.finditer(r'SC4_UNWIRED\s*\(\s*"([^"]*)"', s2):
-        rows.append(("unwired", f"{rel(f)}:{s2[:m.start()].count(chr(10)) + 1}", m.group(1).split(":")[0][:80], "", m.group(1)[:160]))
+        rows.append(("unwired", f"{rel(f)}:{s2[:m.start()].count(chr(10)) + 1}", m.group(1).split(": ")[0][:80], "", m.group(1)[:160]))
 
 seen = set()
 for r in sorted(rows):

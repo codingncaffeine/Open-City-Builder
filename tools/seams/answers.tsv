@@ -416,3 +416,37 @@ unwired	GZCOM_CreatecGZWinLuaScriptViewVariables	gap:debug-tools	local-notes/sea
 unwired	GZCOM_CreatecGZWinLuaScriptViewBreakpoints	gap:debug-tools	local-notes/seams/GAPS.md
 unwired	GZCOM_CreatecGZDrawFontRenderer	superseded	constructed directly by app/linux/game_main_linux.cpp
 unwired	GZCOM_CreatecSC4ConfigRuleManager	superseded	constructed directly by app/NativeBoot.cpp
+unwired	IClockHost (loaded 24-hour clock)	guard	a guard for a missing host: the game installs every one of these hosts at boot, so only a dev probe without hosts reaches it (the gate's run-time report never shows it)
+unwired	automata generator class (loaded generator)	guard	a guard for a missing host: the game installs every one of these hosts at boot, so only a dev probe without hosts reaches it (the gate's run-time report never shows it)
+unwired	INeighborsHost (loaded neighbors simulator)	guard	a guard for a missing host: the game installs every one of these hosts at boot, so only a dev probe without hosts reaches it (the gate's run-time report never shows it)
+unwired	IWeatherHost (loaded weather simulator)	guard	a guard for a missing host: the game installs every one of these hosts at boot, so only a dev probe without hosts reaches it (the gate's run-time report never shows it)
+unwired	ICommercialHost (loaded commercial simulator)	guard	a guard for a missing host: the game installs every one of these hosts at boot, so only a dev probe without hosts reaches it (the gate's run-time report never shows it)
+unwired	ILandValueHost (loaded land value simulator)	guard	a guard for a missing host: the game installs every one of these hosts at boot, so only a dev probe without hosts reaches it (the gate's run-time report never shows it)
+unwired	IDemolitionHost (loaded demolition)	guard	a guard for a missing host: the game installs every one of these hosts at boot, so only a dev probe without hosts reaches it (the gate's run-time report never shows it)
+unwired	ICrimeHost (loaded crime simulator)	guard	a guard for a missing host: the game installs every one of these hosts at boot, so only a dev probe without hosts reaches it (the gate's run-time report never shows it)
+unwired	IPedestrianHost (loaded pedestrian)	guard	a guard for a missing host: the game installs every one of these hosts at boot, so only a dev probe without hosts reaches it (the gate's run-time report never shows it)
+unwired	ITrafficAutomatonHost / IAutomatonHost / IVehicleHost (loaded vehicle)	guard	a guard for a missing host: the game installs every one of these hosts at boot, so only a dev probe without hosts reaches it (the gate's run-time report never shows it)
+unwired	IPatrolCarHost / IEmergencyVehicleHost (loaded patrol car)	guard	a guard for a missing host: the game installs every one of these hosts at boot, so only a dev probe without hosts reaches it (the gate's run-time report never shows it)
+unwired	IFireTruckHost / IEmergencyVehicleHost (loaded fire truck)	guard	a guard for a missing host: the game installs every one of these hosts at boot, so only a dev probe without hosts reaches it (the gate's run-time report never shows it)
+unwired	IEmergencyVehicleHost (loaded ambulance)	guard	a guard for a missing host: the game installs every one of these hosts at boot, so only a dev probe without hosts reaches it (the gate's run-time report never shows it)
+unwired	cSC4City::Init component left uninitialised (its host is still a city-probe bind	guard	a guard for a missing host: the game installs every one of these hosts at boot, so only a dev probe without hosts reaches it (the gate's run-time report never shows it)
+unwired	cSC4City::Init component slot 0x18 (class or Init not recovered)	guard	a guard for a missing host: the game installs every one of these hosts at boot, so only a dev probe without hosts reaches it (the gate's run-time report never shows it)
+unwired	IMySimAgentHost (GZCOM_CreatecSC4MySimAgentSimulator has no host)	guard	a guard for a missing host: the game installs every one of these hosts at boot, so only a dev probe without hosts reaches it (the gate's run-time report never shows it)
+unwired	ISurfaceWaterHost (GZCOM_CreatecSTESurfaceWater has no host)	guard	a guard for a missing host: the game installs every one of these hosts at boot, so only a dev probe without hosts reaches it (the gate's run-time report never shows it)
+unwired	cSC4CityDetailManager::Init	guard	a guard for a missing host: the game installs every one of these hosts at boot, so only a dev probe without hosts reaches it (the gate's run-time report never shows it)
+unwired	Interface::Method	not-a-site	the macro's usage example in platform/Unwired.h
+unwired	cSC4EffectsManager::LoadAllEffects	retail-unreachable	the plug-in text effects path (main.fx), which no install ships
+unwired	cGDriver::CopyColorBuffer	port-only	the DirectX-era software driver path; the Linux game draws through cGLGDriver
+unwired	cGDriver::Flush	port-only	the DirectX-era software driver path; the Linux game draws through cGLGDriver
+unwired	cSC4App::SaveCity	gap:save-neighbors	local-notes/seams/GAPS.md
+unwired	IView3DWinHost::ClockChanged	gap:view-clock-light	local-notes/seams/GAPS.md
+unwired	IView3DWinHost::AmbientLightChanged	gap:view-clock-light	local-notes/seams/GAPS.md
+unwired	cSC4AdvisorSystem::UpdateResourcesFromDirectory	gap:advisor-plugin-scripts	local-notes/seams/GAPS.md
+unwired	cSC4MySimPool::Import	gap:sims-import	local-notes/seams/GAPS.md
+unwired	cSC4AudioAEMSEventSystem::Init	gap:sndsys-aems	local-notes/seams/GAPS.md
+unwired	sndsys	gap:sndsys-aems	local-notes/seams/GAPS.md
+unwired	cRZCookieManager::ParseCookieText	gap:misc-small	local-notes/seams/GAPS.md
+unwired	cSC4App::RegisterDBSegmentCallback	gap:misc-small	local-notes/seams/GAPS.md
+unwired	cSC4App::RegisterDBSegmentDirectoryFilesCallback	gap:misc-small	local-notes/seams/GAPS.md
+unwired	cSC4ViewInputControlQuery::MakeRoutePath	gap:misc-small	local-notes/seams/GAPS.md
+unwired	cGZLegacyControl::InterpretPropertiesGZWinCommon	gap:misc-small	local-notes/seams/GAPS.md
