@@ -152,8 +152,10 @@ public:
     // Text always goes through the context (the windows' fonts draw the same way: WinFont::DrawText).
     cIGZBuffer* TextTarget() { return buffer_->AsBuffer(); }
 
-    bool Begin(std::uint32_t) override { return true; }
-    void End(std::uint32_t) override {}
+    // The surface is the cIGZBuffer being painted: Begin / End are its Lock / Unlock with the drawing's flags (0x8001 fill, 0x8004
+    // lines, 0x8010 blit). The 0x8000 bit counts a change, so a page drawn into its own pixels is uploaded again.
+    bool Begin(std::uint32_t flags) override { return Target()->Lock(cIGZBuffer::eLockFlags(flags)); }
+    void End(std::uint32_t flags) override { Target()->Unlock(cIGZBuffer::eLockFlags(flags)); }
 
     void FillRect(html::Color color, const cRZRect& rect, const cRZRect* clip) override {
         Target()->Fill(color, rect, clip);
