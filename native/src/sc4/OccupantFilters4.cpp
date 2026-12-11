@@ -10,14 +10,6 @@ bool cSC4StoplightPropOccupantFilter::IsOccupantIncluded(cISC4Occupant* occupant
     return false;
 }
 
-bool cSC4ZoomRotationModelChangeOccupantFilter::IsOccupantIncluded(cISC4Occupant* occupant) {
-    if (!occupant) return false;
-    cISC43DPlaceableObject* placeable = occupant->GetPlaceableObject();
-    if (!placeable) return true;
-    const std::uint32_t word = ((placeable->GetRotationsCreatedFor() << 7) | (placeable->GetZoomLevelsCreatedFor() << 2)) & mask_;
-    if ((word & 0x780) != 0 && (word & 0x7c) != 0) return false;
-    return true;
-}
 
 // 0x100193514: a network occupant with one of the drivable flags (0x1f4f) is included; one with interface 0xea0a5acf is too;
 // everything else is decided by its property holder.

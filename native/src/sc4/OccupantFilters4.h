@@ -26,7 +26,14 @@ public:
     }
     // @ 0x1002c11f6: null -> no; an occupant without models is included; otherwise it is included unless the models were
     // built for both the current rotation and the current zoom... (0x780 and 0x7c both set in the masked word means "excluded").
-    bool IsOccupantIncluded(cISC4Occupant* occupant) override;
+    // Inline: the game links this class alone (the rest of OccupantFilters4.cpp duplicates ComplexViewOccupantFilter).
+    bool IsOccupantIncluded(cISC4Occupant* occupant) override {
+        if (!occupant) return false;
+        cISC43DPlaceableObject* placeable = occupant->GetPlaceableObject();
+        if (!placeable) return true;
+        const std::uint32_t word = ((placeable->GetRotationsCreatedFor() << 7) | (placeable->GetZoomLevelsCreatedFor() << 2)) & mask_;
+        return (word & 0x780) == 0 || (word & 0x7c) == 0;
+    }
     std::uint32_t Mask() const { return mask_; }
 
 private:

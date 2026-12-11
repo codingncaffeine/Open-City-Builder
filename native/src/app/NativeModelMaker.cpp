@@ -51,6 +51,7 @@
 #include "sc4/NetworkOccupant.h"
 #include "sc4/OccupantManager.h"
 #include "sc4/TrafficNetworkMap.h"
+#include "sc4/OccupantFilters4.h"
 #include "sc4/PlaceableObject.h"
 #include "sc4/PowerPoleOccupant.h"
 #include "sc4/ServiceLocator.h"
@@ -1004,8 +1005,11 @@ public:
     }
     sc4::IModelAnimationCoordinator* CreateAnimationCoordinator() override { return NativeCreateAnimationCoordinator(); }
     s3d::cIS3DModelInstanceAnimated* CreateAnimatedModel(const cGZPersistResourceKey& key) override { return NativeCreateAnimatedModel(key); }
-    sc4::cISC4OccupantFilter* CreateZoomRotationModelChangeOccupantFilter() override { return nullptr; }
-    void SetZoomRotationFilter(sc4::cISC4OccupantFilter*, int, int) override {}
+    // new cSC4ZoomRotationModelChangeOccupantFilter (the caller takes the reference) and its SetZoomAndRotation.
+    sc4::cISC4OccupantFilter* CreateZoomRotationModelChangeOccupantFilter() override { return new sc4::cSC4ZoomRotationModelChangeOccupantFilter(); }
+    void SetZoomRotationFilter(sc4::cISC4OccupantFilter* filter, int zoom, int rotation) override {
+        static_cast<sc4::cSC4ZoomRotationModelChangeOccupantFilter*>(filter)->SetZoomAndRotation(zoom, rotation);
+    }
     std::uint32_t GetModelInstanceID(sc4::cISC4Occupant* occupant, int zoom, int rotation, int state, bool lit, std::uint32_t* outA, std::uint32_t* outB) override {
         std::vector<std::uint32_t> ids;
         sc4::cSC4ModelMakerUtility::GetAllModelInstanceIDs(ids, nullptr, occupant->AsPropertyHolder(), false, zoom, rotation, state, lit, 0, outA, outB);

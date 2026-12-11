@@ -108,13 +108,11 @@ stub	Host::DrawTerrainMeshSubset	gap:overlay-draw	local-notes/seams/GAPS.md
 stub	Host::DrawWaterSurfaceSubset	gap:overlay-draw	local-notes/seams/GAPS.md
 stub	Host::DrawMixedMeshSubset	gap:overlay-draw	local-notes/seams/GAPS.md
 stub	Host::TextureFactory	gap:overlay-draw	local-notes/seams/GAPS.md
-stub	ModelMakerHost::CreateZoomRotationModelChangeOccupantFilter	gap:zoom-filter	local-notes/seams/GAPS.md
-stub	ModelMakerHost::SetZoomRotationFilter	gap:zoom-filter	local-notes/seams/GAPS.md
-stub	ModelMakerHost::RefreshViewFilter	gap:zoom-filter	local-notes/seams/GAPS.md
-stub	ModelMakerHost::ViewUtilities	gap:zoom-filter	local-notes/seams/GAPS.md
+stub	ModelMakerHost::RefreshViewFilter	original	Windows asks SL::spView3D vslot 0x90 (GetCurrentViewFilterInfo) and discards the answer; the model maker takes the filter again right after through CurrentViewFilter
+stub	ModelMakerHost::ViewUtilities	superseded	the model maker keeps the view utilities at +0x28 but never reads them in the port: its view questions go through the host's ViewZoom / ViewRotation / ViewRotationAngle / ViewportUnitsPerWorldUnit
 stub	StubRender3D::Settings	original	the null settings select cSC43DRender DefaultSettings, which reads SL::spRenderProperties (kNoPartialBackingStoreCopies, kUseUpdateRectClipping, kBackingStoreMaxZoom*, ...) at each use as the Windows readers do (SetGDriver 0x007c3be0, SetClipRect 0x007c3c60, ModelShouldGoIntoBackingStore 0x007c5540)
-default	IEffectsManagerHost::SetTextureFactorySettings	gap:texture-factory	local-notes/seams/GAPS.md
-default	IEffectsManagerHost::SetEnableRenderToScreen	gap:texture-factory	local-notes/seams/GAPS.md
+default	IEffectsManagerHost::SetTextureFactorySettings	original	the retail Graphics Rules.sgr never set kLODOffset (Texture Quality drives modelLODOffset, Visual Effects particleLODOffset), so the factory LOD offset stays 0; kTextureBits is 32 for every card class but the low-video-memory rule (16), and the port's GL texture cache keeps 32-bit textures; the free-pool size only bounds the original's cache memory
+default	IEffectsManagerHost::SetEnableRenderToScreen	original	kRenderUI is on in every retail configuration (RenderPropertyDefaults: 1, no rule clears it), so the original keeps presenting to the screen as the port's window always does
 stub	Host::KindManager	superseded	Windows GetAutomataManagerForGroup 0x0050cca0 is called by cSC4DispatchManager::GetDispatchSource (0x00469981: the port's dispatch host GetAutomataManagerForGroup, NativeDispatch.cpp) and cSC4AutomataGenerator::TriggerGenerator (0x0051a03c: the generator host ManagerForGroup); cSC4AutomataManager::StaticCreateAutomaton, the only port caller of KindManager, has no caller
 stub	Host::CreatePathView	gap:automata-debug	local-notes/seams/GAPS.md
 stub	Host::AddRendererLayer	gap:automata-debug	local-notes/seams/GAPS.md
@@ -553,7 +551,7 @@ stub	WebSystem::IsVisited	gap:online	local-notes/seams/GAPS.md
 stub	Canvas::Begin	gap:online	local-notes/seams/GAPS.md
 stub	Canvas::End	gap:online	local-notes/seams/GAPS.md
 stub	Host::NotifyKindManagersTuningChanged	original	the "automata tuning changed" token 0xa9918d0b appears nowhere in the Windows executable (no sender, no compare), so this branch of the vehicle manager message 0xc53d10aa never runs there
-stub	BufferHost::LowQualityTextures	gap:texture-factory	local-notes/seams/GAPS.md
+stub	BufferHost::LowQualityTextures	gap:sl-buffer-lowq	local-notes/seams/GAPS.md
 stub	ScreenHost::GraphicSystemObject	superseded	the region screen only holds SL::spGS (the reference is kept; neither cSC4WinRegionScreen nor the splash screen calls through it); the port draws through its GL driver and has no cIGZGraphicSystem object
 stub	ScreenHost::ClearEffectsManagerGlobal	superseded	native::StopRegionEffects (run by the screen's effects manager Shutdown right after) clears SL::spEffectsManager together with the manager it set
 stub	BitmapBuffer::GetDrawContext	original	a CPU bitmap has no draw context: cGZWin asks its buffer for the draw-target interface 0xab300b2b and a plain cGZBuffer does not answer it (only cGZDrawContextAsBuffer does), so the window gets null as here
