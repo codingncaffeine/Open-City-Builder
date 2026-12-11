@@ -86,3 +86,19 @@ stub	NativeTerrainHost::ReleaseResourceManager	port-only	the host hands out SL::
 stub	LoaderHost::PreloadOccupantModels	port-only	the Windows load thread preloads model resources ahead of the main thread; the port creates models on the main thread when they are needed, with the same models
 stub	LoaderHost::ReleasePreloadedModels	port-only	the Windows load thread preloads model resources ahead of the main thread; the port creates models on the main thread when they are needed, with the same models
 stub	ResModelFactory::SerialWrite	original	model resources are read-only in the game: nothing writes a cS3DResModel record (the factory's write is reached only by resource editors)
+stub	AnimationTickServer::MessageSend	port-only	the message-server view of SL::ATM exists for the callers of its AddTickableObject / RemoveTickableObject slots; nothing calls this slot through it
+stub	AnimationTickServer::MessagePost	port-only	the message-server view of SL::ATM exists for the callers of its AddTickableObject / RemoveTickableObject slots; nothing calls this slot through it
+stub	AnimationTickServer::GeneralMessagePostToTarget	port-only	the message-server view of SL::ATM exists for the callers of its AddTickableObject / RemoveTickableObject slots; nothing calls this slot through it
+stub	AnimationTickServer::CancelGeneralMessagePostsToTarget	port-only	the message-server view of SL::ATM exists for the callers of its AddTickableObject / RemoveTickableObject slots; nothing calls this slot through it
+stub	AnimationTickServer::GetMessageQueueSize	port-only	the message-server view of SL::ATM exists for the callers of its AddTickableObject / RemoveTickableObject slots; nothing calls this slot through it
+stub	AnimationTickServer::SetAlwaysClearQueueOnTick	port-only	the message-server view of SL::ATM exists for the callers of its AddTickableObject / RemoveTickableObject slots; nothing calls this slot through it
+stub	AnimationTickServer::GetRefCount	port-only	the message-server view of SL::ATM exists for the callers of its AddTickableObject / RemoveTickableObject slots; nothing calls this slot through it
+stub	AnimationTickServer::CreateMessage	port-only	the message-server view of SL::ATM exists for the callers of its AddTickableObject / RemoveTickableObject slots; nothing calls this slot through it
+stub	Graphics::DrawSystemActive	original	the draw system and the framework are always present in the running game, as the constant says
+stub	Graphics::HasGraphicsSystem	original	the draw system and the framework are always present in the running game, as the constant says
+stub	Graphics::GraphicsCreateBuffer	port-only	asked only when there is no draw system, which the running game always has
+stub	DriverServices::RegisterBufferCache	port-only	the GZ draw system's buffer-cache and screen-flush bookkeeping; the GL driver keeps its own texture cache and the native window presents each frame
+stub	DriverServices::UnregisterBufferCache	port-only	the GZ draw system's buffer-cache and screen-flush bookkeeping; the GL driver keeps its own texture cache and the native window presents each frame
+stub	DriverServices::DriverStateChanged	port-only	the GZ draw system's buffer-cache and screen-flush bookkeeping; the GL driver keeps its own texture cache and the native window presents each frame
+stub	DriverServices::ScreenDirty	port-only	the GZ draw system's buffer-cache and screen-flush bookkeeping; the GL driver keeps its own texture cache and the native window presents each frame
+stub	DriverServices::TranslucencyAllowed	port-only	false only under SetForceNoTranslucency, which the port never sets (Graphics::SetForceNoTranslucency answer)

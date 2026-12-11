@@ -195,11 +195,7 @@ public:
 // call returns the per-type cSC4NetworkTool, not the manager.
 class IZoneDeveloperNetworkApi : public IZoneDeveloperService {
 public:
-    virtual bool HasFlag(std::uint32_t flag) = 0;                                   // tool vslot 0x40
     virtual bool GetCellFlags(int x, int z, std::uint32_t flag, std::uint32_t& out) = 0;  // vslot 0x48
-    virtual std::uint32_t GetTypeFlags() = 0;                                       // vslot 0x60
-    virtual std::uint32_t GetConnectionFlags() = 0;                                 // vslot 0x130
-    virtual bool IsConnected(std::uint32_t direction, int networkType) = 0;         // vslot 0x178
     virtual void ClearHighlight() = 0;                                              // vslot 0x28
     // vslot 0x38 PlaceNetworkOccupants(x0, z0, x1, z1, flags, tool, arg7, arg8). The sixth argument is
     // the tool pointer: DrawStreet passes the tool itself, the two connection fix-ups pass null.

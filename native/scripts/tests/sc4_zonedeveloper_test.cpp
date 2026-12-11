@@ -110,9 +110,6 @@ struct NetworkPlacement {
 struct FakeNetwork : IZoneDeveloperNetworkApi {
     FAKE_SERVICE_BOILERPLATE
     std::map<std::pair<int, int>, std::uint32_t> cells;
-    std::map<std::pair<std::uint32_t, int>, bool> connections;
-    std::uint32_t typeFlags = 0;
-    std::uint32_t connectionFlags = 0;
     int clearHighlightCalls = 0;
     std::vector<NetworkPlacement> placements;
     bool PlaceNetworkOccupants(int x0, int z0, int x1, int z1, std::uint32_t flags, bool nullTool,
@@ -120,18 +117,11 @@ struct FakeNetwork : IZoneDeveloperNetworkApi {
         placements.push_back({x0, z0, x1, z1, flags, nullTool, arg7, arg8});
         return false;
     }
-    bool HasFlag(std::uint32_t flag) override { return (typeFlags & flag) != 0; }
     bool GetCellFlags(int x, int z, std::uint32_t flag, std::uint32_t& out) override {
         auto it = cells.find({x, z});
         if (it == cells.end() || (it->second & flag) == 0) return false;
         out = it->second;
         return true;
-    }
-    std::uint32_t GetTypeFlags() override { return typeFlags; }
-    std::uint32_t GetConnectionFlags() override { return connectionFlags; }
-    bool IsConnected(std::uint32_t direction, int networkType) override {
-        auto it = connections.find({direction, networkType});
-        return it != connections.end() && it->second;
     }
     void ClearHighlight() override { ++clearHighlightCalls; }
 };

@@ -302,11 +302,7 @@ public:
     void Release() override { if (--refs_ == 0) delete this; }
     void Init() override { tool_->Init(); }
     void Shutdown() override { tool_->Shutdown(); }
-    bool HasFlag(std::uint32_t) override { return false; }
     bool GetCellFlags(int x, int z, std::uint32_t flag, std::uint32_t& out) override { return tool_->OccupantExists(x, z, flag, out); }
-    std::uint32_t GetTypeFlags() override { return 0; }
-    std::uint32_t GetConnectionFlags() override { return 0; }
-    bool IsConnected(std::uint32_t, int) override { return false; }
     void ClearHighlight() override { tool_->Reset(); }
     bool PlaceNetworkOccupants(int x0, int z0, int x1, int z1, std::uint32_t flags, bool nullToolArgument, bool place, int type) override {
         const bool ok = tool_->PlaceNetworkOccupants(x0, z0, x1, z1, flags, nullToolArgument ? nullptr : tool_, place, type);
