@@ -143,6 +143,7 @@ for f, s in code.items():
         if calls - decls <= 0: rows.append(("host", f"{rel(f)}:{line}", n, "", "never called"))
 
 # stubs: overrides in app/ with a constant body
+spans_of = {}
 const = re.compile(r'^\s*(?:return\s*(?:0|0u|0\.0f?|false|true|nullptr|\{\}|-?\d+[uUlLfF]*|0x[0-9a-fA-F]+[uU]?|"[^"]*")\s*;)?\s*$')
 for f, s2 in code.items():
     if "/app/" not in f.replace(os.sep, "/"): continue
@@ -151,12 +152,10 @@ for f, s2 in code.items():
         if m.group(1) in COM_PLUMBING: continue   # COM plumbing
         if "\n" in b.strip() or not const.match(b): continue
         line = s2[:m.start()].count("\n") + 1
-        owner = None   # the innermost class or struct whose body holds the override
-        for name, _, body, at in classes(s2):
-            if at < m.start() < at + len(body) + 400 + len(name) and (owner is None or at > owner[1]):
-                start = s2.index("{", at) + 1
-                if start <= m.start() < start + len(body): owner = (name, at)
-        seam = f"{owner[0]}::{m.group(1)}" if owner else m.group(1)
+        if f not in spans_of:   # each class or struct body of the file, once
+            spans_of[f] = [(name, s2.index("{", at) + 1, s2.index("{", at) + 1 + len(body)) for name, _, body, at in classes(s2)]
+        inner = [(start, name) for name, start, end in spans_of[f] if start <= m.start() < end]
+        seam = f"{max(inner)[1]}::{m.group(1)}" if inner else m.group(1)   # the innermost one holding the override
         rows.append(("stub", f"{rel(f)}:{line}", seam, " ".join(b.split()), "constant override"))
 # raw function-pointer members, never assigned
 for f, s2 in code.items():
