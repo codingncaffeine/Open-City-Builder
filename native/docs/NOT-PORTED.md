@@ -5,7 +5,9 @@ Builder. The reason is not that they were hard to port: nothing in the shipped g
 would add code that never executes. The evidence for each family is below. If a later find shows one of them is
 reachable (a plugin, a setting, a code path missed here), this file says where it is and what it would take.
 
-Decided 2026-12-07 (phase 6o). The names ledger (`re/names/win-hand.tsv`, not in the repository) holds the same
+Section 12 is the exception: the online services run in the shipped game, but the servers they talk to are gone.
+
+Decided 2026-12-07 (phase 6o); section 11 and 12 in phase 17 (2026-12-11). The names ledger (`re/names/win-hand.tsv`, not in the repository) holds the same
 rows with the answer `not-needed`. Addresses are virtual addresses in the GOG Windows executable.
 
 ## 1. The 2D alpha-blit routines (25 functions)
@@ -261,3 +263,23 @@ terrain view host.
 | `0x00762360` | cSTEWaterWave::RectIntersectsTheBoundRectOfCurrentProducers |
 | `0x007623b0` | cSTEWaterWave::GetMeanWaveOrientation |
 | `0x007623d0` | cSTEWaterWave::AddProducer |
+
+## 12. The online services (the WWW system's network side, cookies, the exception report uploader)
+
+What it is: the in-game HTML windows' web system fetched pages and pictures over HTTP from EA's servers (news, the
+SimCity Exchange), kept cookies for them (`cRZCookieManager`) and remembered visited links; at exit the game started
+`Exception Report Uploader.exe` to send crash reports.
+
+Why not ported: unlike the families above, the shipped game does run this code, but everything it talks to is gone: the
+servers no longer answer, and the uploader is a separate Windows program. Open City Builder's web system serves the
+game's own local pages and pictures (the HTML windows work on them), keeps no cookies and runs no uploader.
+
+To bring it back: a network job in `WebSystem::StartJob` (`app/NativeWinHtml.cpp`) for `http://` URLs, the cookie
+manager's HTTP host (`SetCookieHTTPHost`, `rz/CookieManager.h`), and a server that answers.
+
+| Seam | What it is |
+|---|---|
+| `WebSystem::StartJob`, `WebSystem::IsVisited` | the web system's HTTP fetch and visited-link list |
+| `cRZCookieManager::ParseCookieText`, `SetCookieHTTPHost` | the cookies of the online pages |
+| `configureWWWSystem` | the WWW system's cache folder and network switch |
+| `spawnWait` | `Exception Report Uploader.exe` at exit |

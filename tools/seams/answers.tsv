@@ -113,16 +113,16 @@ stub	StubRender3D::Settings	original	the null settings select cSC43DRender Defau
 default	IEffectsManagerHost::SetTextureFactorySettings	original	the retail Graphics Rules.sgr never set kLODOffset (Texture Quality drives modelLODOffset, Visual Effects particleLODOffset), so the factory LOD offset stays 0; kTextureBits is 32 for every card class but the low-video-memory rule (16), and the port's GL texture cache keeps 32-bit textures; the free-pool size only bounds the original's cache memory
 default	IEffectsManagerHost::SetEnableRenderToScreen	original	kRenderUI is on in every retail configuration (RenderPropertyDefaults: 1, no rule clears it), so the original keeps presenting to the screen as the port's window always does
 stub	Host::KindManager	superseded	Windows GetAutomataManagerForGroup 0x0050cca0 is called by cSC4DispatchManager::GetDispatchSource (0x00469981: the port's dispatch host GetAutomataManagerForGroup, NativeDispatch.cpp) and cSC4AutomataGenerator::TriggerGenerator (0x0051a03c: the generator host ManagerForGroup); cSC4AutomataManager::StaticCreateAutomaton, the only port caller of KindManager, has no caller
-stub	Host::CreatePathView	gap:automata-debug	local-notes/seams/GAPS.md
-stub	Host::AddRendererLayer	gap:automata-debug	local-notes/seams/GAPS.md
-stub	Host::RemoveRendererLayer	gap:automata-debug	local-notes/seams/GAPS.md
-stub	Host::DebugAutomatonRemoved	gap:automata-debug	local-notes/seams/GAPS.md
-stub	Host::DebugViewSetEnabled	gap:automata-debug	local-notes/seams/GAPS.md
-stub	Host::DebugViewShutdown	gap:automata-debug	local-notes/seams/GAPS.md
+stub	Host::CreatePathView	phase:18	developer tools, reached only with the debug switches (retail never creates these objects); local-notes/PLAN.md phase 18
+stub	Host::AddRendererLayer	phase:18	developer tools, reached only with the debug switches (retail never creates these objects); local-notes/PLAN.md phase 18
+stub	Host::RemoveRendererLayer	phase:18	developer tools, reached only with the debug switches (retail never creates these objects); local-notes/PLAN.md phase 18
+stub	Host::DebugAutomatonRemoved	phase:18	developer tools, reached only with the debug switches (retail never creates these objects); local-notes/PLAN.md phase 18
+stub	Host::DebugViewSetEnabled	phase:18	developer tools, reached only with the debug switches (retail never creates these objects); local-notes/PLAN.md phase 18
+stub	Host::DebugViewShutdown	phase:18	developer tools, reached only with the debug switches (retail never creates these objects); local-notes/PLAN.md phase 18
 stub	StubView3DWin::ShutdownCameraObject	superseded	the port's 3D window holds no camera object: NativeCityView.cpp AttachRenderStack passes a null camera (the renderer adapter owns the cS3DCamera), and cS3DCamera::Shutdown is an empty body (Windows cS3DCamera::Shutdown returns true)
 stub	StubView3DWin::SimulationFrameCounter	original	it only feeds the frame marker (Windows GZPaint 0x007f6200 stores the view +0xdc object vslot 0x24 value at draw context +0x1c); no SC4DrawContext function of the Windows build reads its own +0x1c (byte scan of every named SC4DrawContext function: the two +0x1c reads are of the camera and the matrix argument)
 stub	StubView3DWin::SetDrawContextFrameMarker	original	Windows GZPaint 0x007f6200 stores the marker at draw context +0x1c, which no SC4DrawContext function of the Windows build reads (byte scan of every named SC4DrawContext function); the port's SC4DrawContext keeps that slot as an unread field
-stub	StubView3DWin::ShutdownLotConfigurationEditors	gap:debug-tools	local-notes/seams/GAPS.md
+stub	StubView3DWin::ShutdownLotConfigurationEditors	phase:18	developer tools, reached only with the debug switches (retail never creates these objects); local-notes/PLAN.md phase 18
 default	ITerrainView::WaveSystem	original	the Windows terrain view never creates cSTEWaterWave: its constructor 0x007567c0 zeroes +0x74 and no terrain code stores anything else there (native/docs/NOT-PORTED.md section 11)
 default	IWinFont::WordsToFitInWidth	original	the default forwards to cGZFont through AsFont(), which every production window font (the Linux WinFont) answers: cIGZFont [41] CalculateWordsToFitInWidth / [50] FormatForEllipsis, the calls Windows makes on the font itself
 default	IWinFont::FormatForEllipsis	original	the default forwards to cGZFont through AsFont(), which every production window font (the Linux WinFont) answers: cIGZFont [41] CalculateWordsToFitInWidth / [50] FormatForEllipsis, the calls Windows makes on the font itself
@@ -181,7 +181,7 @@ unwired-file	app/hosts/StubPortDeveloper.cpp	superseded	the generated stub Insta
 unwired-file	app/hosts/StubProp.cpp	superseded	the generated stub InstallPropStub installs first; NativeProps.cpp installs the real host through SetPropHost at boot, and no kit reaches the stub (gate unwired report)
 unwired-file	app/hosts/StubPropDeveloper.cpp	superseded	the generated stub InstallPropDeveloperStub installs first; NativePropDeveloper.cpp installs the real host through SetPropDeveloperHost at boot, and no kit reaches the stub (gate unwired report)
 unwired-file	app/hosts/StubPropManager.cpp	superseded	the generated stub InstallPropManagerStub installs first; NativeProps.cpp installs the real host through SetPropManagerHost at boot, and no kit reaches the stub (gate unwired report)
-unwired-file	app/hosts/StubPropertyView.cpp	gap:debug-tools	the debug-mode PropertyView (reachable in GOG only with debug functionality); no real host yet
+unwired-file	app/hosts/StubPropertyView.cpp	phase:18	developer tools, reached only with the debug switches (retail never creates these objects); local-notes/PLAN.md phase 18
 unwired-file	app/hosts/StubPylonOccupant.cpp	superseded	the generated stub InstallPylonOccupantStub installs first; NativeDispatchTool.cpp installs the real host through SetPylonOccupantHost at boot, and no kit reaches the stub (gate unwired report)
 unwired-file	app/hosts/StubQuery.cpp	superseded	the generated stub InstallQueryStub installs first; NativeQuery.cpp installs the real host through SetQueryHost at boot, and no kit reaches the stub (gate unwired report)
 unwired-file	app/hosts/StubResizableOutline.cpp	superseded	the generated stub InstallResizableOutlineStub installs first; NativeAnimationRecorder.cpp installs the real host through SetResizableOutlineHost at boot, and no kit reaches the stub (gate unwired report)
@@ -198,7 +198,7 @@ unwired-file	app/hosts/StubWeather.cpp	superseded	the generated stub InstallWeat
 unwired-file	app/hosts/StubWinAdviceList.cpp	superseded	the generated stub InstallWinAdviceListStub installs first; NativeWinHtml.cpp installs the real host through SetWinAdviceListHost at boot, and no kit reaches the stub (gate unwired report)
 unwired-file	app/hosts/StubWinAnimationRecorder.cpp	superseded	the generated stub InstallWinAnimationRecorderStub installs first; NativeAnimationRecorder.cpp installs the real host through SetWinAnimationRecorderHost at boot, and no kit reaches the stub (gate unwired report)
 unwired-file	app/hosts/StubWinBMPView.cpp	superseded	the generated stub InstallWinBMPViewStub installs first; NativeSnapshot.cpp installs the real host through SetWinBMPViewHost at boot, and no kit reaches the stub (gate unwired report)
-unwired-file	app/hosts/StubWinLotConfigurationEditor.cpp	gap:debug-tools	the debug-mode WinLotConfigurationEditor (reachable in GOG only with debug functionality); no real host yet
+unwired-file	app/hosts/StubWinLotConfigurationEditor.cpp	phase:18	developer tools, reached only with the debug switches (retail never creates these objects); local-notes/PLAN.md phase 18
 unwired-file	app/hosts/StubWinMapView.cpp	superseded	the generated stub InstallWinMapViewStub installs first; NativeWinMapView.cpp installs the real host through SetWinMapViewHost at boot, and no kit reaches the stub (gate unwired report)
 unwired-file	app/hosts/StubWinTertiaryMenuFrame.cpp	superseded	the generated stub InstallWinTertiaryMenuFrameStub installs first; NativeCatalogUi.cpp installs the real host through SetWinTertiaryMenuFrameHost at boot, and no kit reaches the stub (gate unwired report)
 unwired-file	app/hosts/StubZoneDeveloper.cpp	superseded	the generated stub InstallZoneDeveloperStub installs first; NativeZoneDeveloperHost.cpp installs the real host through SetZoneDeveloperHost at boot, and no kit reaches the stub (gate unwired report)
@@ -372,9 +372,9 @@ unwired	GZCOM_CreatecSC4PropPlacementPropertiesFactory	not-ported	native/docs/NO
 unwired	GZCOM_CreatecSC4CrimeSimulator	superseded	the port's class factory (app/NativeCityClasses*.cpp and the window makers) creates it before the GZCOM table is asked
 unwired	GZCOM_CreatecSC4LineItem	superseded	the port's class factory (app/NativeCityClasses*.cpp and the window makers) creates it before the GZCOM table is asked
 unwired	GZCOM_CreatecS3DTextureBindingFactory	port-only	the DirectX driver and the S3D texture / material / model factories are replaced by the GL driver and the native texture and model caches
-unwired	GZCOM_CreatecGZWinDebugDisplay	gap:debug-tools	local-notes/seams/GAPS.md
+unwired	GZCOM_CreatecGZWinDebugDisplay	phase:18	developer tools, reached only with the debug switches (retail never creates these objects); local-notes/PLAN.md phase 18
 unwired	GZCOM_CreatecSC4ComplexViewOccupantFilter	superseded	constructed directly by sc4/WinMapView.cpp
-unwired	GZCOM_CreatecGZRealtimeDebugDisplay	gap:debug-tools	local-notes/seams/GAPS.md
+unwired	GZCOM_CreatecGZRealtimeDebugDisplay	phase:18	developer tools, reached only with the debug switches (retail never creates these objects); local-notes/PLAN.md phase 18
 unwired	GZCOM_CreatecSC4DisasterInstanceRiot	superseded	constructed directly by app/NativeDisasters.cpp
 unwired	GZCOM_CreatecSC4DisasterInstanceFire	superseded	constructed directly by app/NativeDisasters.cpp
 unwired	GZCOM_CreatecSC4DisasterInstanceEarthquake	superseded	constructed directly by app/NativeDisasters.cpp
@@ -382,7 +382,7 @@ unwired	GZCOM_CreatecSC4DisasterInstanceVolcano	superseded	constructed directly 
 unwired	GZCOM_CreatecSC4PathInfoFactory	superseded	the port's class factory (app/NativeCityClasses*.cpp and the window makers) creates it before the GZCOM table is asked
 unwired	GZCOM_CreatecS3DFSHTextureFactory	port-only	the DirectX driver and the S3D texture / material / model factories are replaced by the GL driver and the native texture and model caches
 unwired	GZCOM_CreatecS3DResModelFactory	port-only	the DirectX driver and the S3D texture / material / model factories are replaced by the GL driver and the native texture and model caches
-unwired	GZCOM_CreatecGZWinTestService	gap:debug-tools	local-notes/seams/GAPS.md
+unwired	GZCOM_CreatecGZWinTestService	phase:18	developer tools, reached only with the debug switches (retail never creates these objects); local-notes/PLAN.md phase 18
 unwired	GZCOM_CreatecGZWinHTML	superseded	the port's class factory (app/NativeCityClasses*.cpp and the window makers) creates it before the GZCOM table is asked
 unwired	GZCOM_CreatecS3DMaterialManager	port-only	the DirectX driver and the S3D texture / material / model factories are replaced by the GL driver and the native texture and model caches
 unwired	GZCOM_CreatecSC4EffectsResource	retail-unreachable	the plug-in text effects path (main.fx), which no install ships (see the effects host answers)
@@ -392,11 +392,11 @@ unwired	GZCOM_CreatecSC4WinMiniMap	superseded	constructed directly by app/Native
 unwired	GZCOM_CreatecSC4WinAdviceList	superseded	constructed directly by app/NativeWinHtml.cpp
 unwired	GZCOM_CreatecSC4EffectsParser	retail-unreachable	the plug-in text effects path (main.fx), which no install ships (see the effects host answers)
 unwired	GZCOM_CreatecSGLDriverDX7	port-only	the DirectX driver and the S3D texture / material / model factories are replaced by the GL driver and the native texture and model caches
-unwired	GZCOM_CreatecGZWinLuaScriptConsole	gap:debug-tools	local-notes/seams/GAPS.md
-unwired	GZCOM_CreatecGZWinLuaScriptView	gap:debug-tools	local-notes/seams/GAPS.md
-unwired	GZCOM_CreatecGZWinLuaScriptViewCallStack	gap:debug-tools	local-notes/seams/GAPS.md
-unwired	GZCOM_CreatecGZWinLuaScriptViewVariables	gap:debug-tools	local-notes/seams/GAPS.md
-unwired	GZCOM_CreatecGZWinLuaScriptViewBreakpoints	gap:debug-tools	local-notes/seams/GAPS.md
+unwired	GZCOM_CreatecGZWinLuaScriptConsole	phase:18	developer tools, reached only with the debug switches (retail never creates these objects); local-notes/PLAN.md phase 18
+unwired	GZCOM_CreatecGZWinLuaScriptView	phase:18	developer tools, reached only with the debug switches (retail never creates these objects); local-notes/PLAN.md phase 18
+unwired	GZCOM_CreatecGZWinLuaScriptViewCallStack	phase:18	developer tools, reached only with the debug switches (retail never creates these objects); local-notes/PLAN.md phase 18
+unwired	GZCOM_CreatecGZWinLuaScriptViewVariables	phase:18	developer tools, reached only with the debug switches (retail never creates these objects); local-notes/PLAN.md phase 18
+unwired	GZCOM_CreatecGZWinLuaScriptViewBreakpoints	phase:18	developer tools, reached only with the debug switches (retail never creates these objects); local-notes/PLAN.md phase 18
 unwired	GZCOM_CreatecGZDrawFontRenderer	superseded	constructed directly by app/linux/game_main_linux.cpp
 unwired	GZCOM_CreatecSC4ConfigRuleManager	superseded	constructed directly by app/NativeBoot.cpp
 unwired	IClockHost (loaded 24-hour clock)	guard	a guard for a missing host: the game installs every one of these hosts at boot, so only a dev probe without hosts reaches it (the gate's run-time report never shows it)
@@ -424,13 +424,13 @@ unwired	cGDriver::Flush	port-only	the DirectX-era software driver path; the Linu
 unwired	cSC4App::SaveCity	guard	the connectedCities / writeRegionalCityFile hooks are set by NativeCity.cpp (GetAdjacentCities + SC4WriteRegionalCity per neighbor); the site fires only without them
 unwired	IView3DWinHost::ClockChanged	original	an interface default; the live host (StubView3DWin, NativeView3DWinHost.cpp) overrides it
 unwired	IView3DWinHost::AmbientLightChanged	original	an interface default; the live host (StubView3DWin, NativeView3DWinHost.cpp) overrides it
-unwired	cSC4MySimPool::Import	gap:sims-import	local-notes/seams/GAPS.md
-unwired	cSC4AudioAEMSEventSystem::Init	gap:sndsys-aems	local-notes/seams/GAPS.md
-unwired	sndsys	gap:sndsys-aems	local-notes/seams/GAPS.md
-unwired	cRZCookieManager::ParseCookieText	gap:online	local-notes/seams/GAPS.md (the cookies only serve the online services)
+unwired	cSC4MySimPool::Import	phase:20	MySim import from The Sims; local-notes/PLAN.md phase 20
+unwired	cSC4AudioAEMSEventSystem::Init	phase:19	the AEMS sound engine and sndsys effects; local-notes/PLAN.md phase 19
+unwired	sndsys	phase:19	the AEMS sound engine and sndsys effects; local-notes/PLAN.md phase 19
+unwired	cRZCookieManager::ParseCookieText	not-ported	native/docs/NOT-PORTED.md section 12 (the online services are gone)
 unwired	cSC4App::RegisterDBSegmentCallback	original	the retail Resources.ini has no [DBSegments] entries: the unwired report of every kit and the press sweep never shows this site
 unwired	cSC4App::RegisterDBSegmentDirectoryFilesCallback	original	the retail Resources.ini has no [DBSegmentDirectories] entries: the unwired report of every kit and the press sweep never shows this site
-unwired	cGZLegacyControl::InterpretPropertiesGZWinCommon	gap:debug-tools	local-notes/seams/GAPS.md (the comment strings property 0xbaca6879 is read only by unscript 0x00963178, the window editor's write-back)
+unwired	cGZLegacyControl::InterpretPropertiesGZWinCommon	phase:18	developer tools, reached only with the debug switches (retail never creates these objects); local-notes/PLAN.md phase 18
 hook	sizes	assigned	DisplayModeHost is set by aggregate initialization: SetDisplayModeHost({FullscreenSizes, CurrentDisplayMode, ApplyDisplayMode}) in game_main_linux.cpp
 hook	apply	assigned	DisplayModeHost is set by aggregate initialization in game_main_linux.cpp (see sizes)
 hook	mouseButtonState	port-only	the cGZCanvasW32 Win32 message path; the Linux main posts pointer and key messages itself (game_main_linux.cpp)
@@ -448,15 +448,15 @@ hook	setTextureBindingDriver	port-only	the GZ graphic system / DirectX-era setup
 hook	graphicsWantsQuietLog	port-only	the GZ graphic system / DirectX-era setup the native window and the GL driver replace (the window title, renderer statics and driver are set by the Linux main)
 hook	setCanvasTitle	port-only	the GZ graphic system / DirectX-era setup the native window and the GL driver replace (the window title, renderer statics and driver are set by the Linux main)
 hook	initializeAlphaSystem	not-ported	cGZAlphaBlt, NOT-PORTED.md section 1 (no code in the GOG build reaches the service)
-hook	showFpsPreference	gap:debug-tools	local-notes/seams/GAPS.md
-hook	configureDebugDisplay	gap:debug-tools	local-notes/seams/GAPS.md
+hook	showFpsPreference	phase:18	developer tools, reached only with the debug switches (retail never creates these objects); local-notes/PLAN.md phase 18
+hook	configureDebugDisplay	phase:18	developer tools, reached only with the debug switches (retail never creates these objects); local-notes/PLAN.md phase 18
 hook	registerSegmentCategoryCallback	original	debug builds only (the comment); the retail build has none
 hook	setSimulatorTickInterval	original	Init runs it only when a city already exists, which at application start it never does
 hook	installedLanguage	port-only	without the hook the app asks SC4GetInstalledLanguageAndCountryIDs, the port's own answer
 hook	registerScriptResourceFactory	port-only	the port loads Lua scripts through its own script loader, not as resources of the script service
-hook	createNetCommandGenerator	gap:online	local-notes/seams/GAPS.md
-hook	configureWWWSystem	gap:online	local-notes/seams/GAPS.md
-hook	spawnWait	gap:online	local-notes/seams/GAPS.md
+hook	createNetCommandGenerator	phase:18	developer tools (cRZNetCommandGenerator, GOG 0x0081e990.., the -NetCommandGenerator:on command socket); local-notes/PLAN.md phase 18
+hook	configureWWWSystem	not-ported	native/docs/NOT-PORTED.md section 12 (the online services are gone)
+hook	spawnWait	not-ported	native/docs/NOT-PORTED.md section 12 (the online services are gone)
 hook	rightHandTraffic	assigned	by the factory's constructor argument in app/NativeNetworkManager.cpp (RZ::LM GetLanguageUtility(0) GetLanguageRoadDrivingSide)
 host	SetDrawSystemHost	port-only	the GZ draw / graphic system and the DirectX 7 driver, replaced by the native window and the GL driver
 host	SetGraphicSystemHost	port-only	the GZ draw / graphic system and the DirectX 7 driver, replaced by the native window and the GL driver
@@ -465,7 +465,7 @@ host	SetCityHost	port-only	the city is created by the city class factory with it
 host	SetIMEProxyHost	port-only	the Windows IME proxy; text input comes from SDL in the Linux main
 host	SetPersistHost	port-only	its only method is a diagnostic print (IPersistHost::Diagnostic)
 orphan	IPersistHost::Diagnostic	port-only	a diagnostic print of the persist streams; no production host
-host	SetCookieHTTPHost	gap:online	local-notes/seams/GAPS.md
+host	SetCookieHTTPHost	not-ported	native/docs/NOT-PORTED.md section 12 (the online services are gone)
 host	SetRadioHost	original	the built-in host answers "not using iTunes", the original path on a system without iTunes (rz/Radio.cpp)
 host	SetRadioStationHost	port-only	the disk radio station uses its built-in host (DiskRadioStationHost)
 host	SetPlacementServices	port-only	the simulator takes its placement services from its host at Init (g_host->PlacementServices())
@@ -479,7 +479,7 @@ host	SetWinTextTickerHost	original	no retail window makes a cGZWinTextTicker: no
 host	SetTreeViewServices	original	no retail window makes a tree view: none of the 330 retail UI scripts (type 0x00000000 in SimCity_1..5.dat and EP1.dat) names the control's class (0x3ae8bae1)
 host	SetDirectoryFilesServices	original	only the Resources.ini [DBSegmentDirectories] entries (none in retail) and the debug property view make a cGZDBSegmentDirectoryFiles
 host	SetMeshBuilderHost	original	SC4DrawContext::DrawBoundingBox runs only with the render property kShowBoundingBoxes (bool 26: 0 in the defaults, set by no Graphics Rules entry), a debug view
-host	SetResourceCatalogHost	gap:debug-tools	local-notes/seams/GAPS.md (the Ingred.ini resource catalog editor)
+host	SetResourceCatalogHost	phase:18	developer tools, reached only with the debug switches (retail never creates these objects); local-notes/PLAN.md phase 18
 default	ITreeViewServices::RunNodeDrag	original	no retail window makes a tree view: none of the 330 retail UI scripts (type 0x00000000 in SimCity_1..5.dat and EP1.dat) names the control's class (0x3ae8bae1)
 orphan	IWinNumberFormatter::CompareStrings	original	the default body is the comparison itself (cIGZString::CompareToString with the flag), as the original formatter compares
 orphan	ISLStringHost::LoadText	superseded	implemented by the string host InitUiScripts installs (app/NativeUi.cpp, an unnamed struct the scan does not see)
@@ -537,14 +537,14 @@ stub	CitySituationManagerHost::MySimActor	port-only	a platform, debug-log, stati
 stub	NativeAutomataControllerHost::EndEffectQuery	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
 stub	ZoneDeveloperHost::SafeListIterator	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
 stub	ZoneDeveloperHost::ReadLot	port-only	a platform, debug-log, static-shutdown, registry or reference-count step the native port does its own way; or a port object (place-lot preview, neighbor-connection view, native automata outside the occupant manager, services reached through the city) that is never saved, never a lot or holds no reference
-stub	HostWinSC4App::RealtimeDebugDisplay	gap:debug-tools	local-notes/seams/GAPS.md
-stub	HostWinSC4App::AddDebugTextDisplay	gap:debug-tools	local-notes/seams/GAPS.md
-stub	HostWinSC4App::RemoveDebugTextDisplay	gap:debug-tools	local-notes/seams/GAPS.md
-stub	HostWinSC4App::ShowFps	gap:debug-tools	local-notes/seams/GAPS.md
-stub	WebSystem::StartJob	gap:online	local-notes/seams/GAPS.md
-stub	WebSystem::IsVisited	gap:online	local-notes/seams/GAPS.md
-stub	Canvas::Begin	gap:online	local-notes/seams/GAPS.md
-stub	Canvas::End	gap:online	local-notes/seams/GAPS.md
+stub	HostWinSC4App::RealtimeDebugDisplay	phase:18	developer tools, reached only with the debug switches (retail never creates these objects); local-notes/PLAN.md phase 18
+stub	HostWinSC4App::AddDebugTextDisplay	phase:18	developer tools, reached only with the debug switches (retail never creates these objects); local-notes/PLAN.md phase 18
+stub	HostWinSC4App::RemoveDebugTextDisplay	phase:18	developer tools, reached only with the debug switches (retail never creates these objects); local-notes/PLAN.md phase 18
+stub	HostWinSC4App::ShowFps	phase:18	developer tools, reached only with the debug switches (retail never creates these objects); local-notes/PLAN.md phase 18
+stub	WebSystem::StartJob	not-ported	native/docs/NOT-PORTED.md section 12 (the online services are gone)
+stub	WebSystem::IsVisited	not-ported	native/docs/NOT-PORTED.md section 12 (the online services are gone)
+stub	Canvas::Begin	superseded	the port's HTML canvas draws through the window's draw context (Canvas, app/NativeWinHtml.cpp), so there is no buffer to lock
+stub	Canvas::End	superseded	the port's HTML canvas draws through the window's draw context (Canvas, app/NativeWinHtml.cpp), so there is no buffer to lock
 stub	Host::NotifyKindManagersTuningChanged	original	the "automata tuning changed" token 0xa9918d0b appears nowhere in the Windows executable (no sender, no compare), so this branch of the vehicle manager message 0xc53d10aa never runs there
 stub	ScreenHost::GraphicSystemObject	superseded	the region screen only holds SL::spGS (the reference is kept; neither cSC4WinRegionScreen nor the splash screen calls through it); the port draws through its GL driver and has no cIGZGraphicSystem object
 stub	ScreenHost::ClearEffectsManagerGlobal	superseded	native::StopRegionEffects (run by the screen's effects manager Shutdown right after) clears SL::spEffectsManager together with the manager it set
@@ -561,8 +561,8 @@ stub	ControllerEffect::Stop	port-only	ILandfillEffect merges the original contro
 stub	VisualEffectView::SetFlag	port-only	ILandfillEffect merges the original controller and visual effect interfaces; LandfillZone / LandfillDeveloper call SetFlag / SetEnabled only on the truck controllers (zone +0x68 / +0x70, developer generator) and SetTransform / Start / Stop only on the seagull effects (zone +0x78, developer flock), so this adapter never receives the call
 stub	VisualEffectView::SetEnabled	port-only	ILandfillEffect merges the original controller and visual effect interfaces; LandfillZone / LandfillDeveloper call SetFlag / SetEnabled only on the truck controllers (zone +0x68 / +0x70, developer generator) and SetTransform / Start / Stop only on the seagull effects (zone +0x78, developer flock), so this adapter never receives the call
 stub	NetworkLayoutCustomView::RefreshCustomView	original	Windows cSC4NetworkLayoutCustomView vtable 0x00aa75dc slot 0x14 is 0x00407990, a one-byte ret
-stub	ConfigurationHost::CreateExemplar	gap:debug-tools	local-notes/seams/GAPS.md (the lot configuration editor's save)
-stub	ConfigurationHost::StoreExemplar	gap:debug-tools	local-notes/seams/GAPS.md (the lot configuration editor's save)
+stub	ConfigurationHost::CreateExemplar	phase:18	developer tools, reached only with the debug switches (retail never creates these objects); local-notes/PLAN.md phase 18
+stub	ConfigurationHost::StoreExemplar	phase:18	developer tools, reached only with the debug switches (retail never creates these objects); local-notes/PLAN.md phase 18
 stub	ConfigurationHost::SegmentFor	superseded	a version-1 configuration is written back into its database segment after it is read; every later load parses version 1 the same way (the loaders read both versions), so the write-back changes nothing the game reads, and the port does not write into the game's data segments
 stub	Host::GetConfigDBSegment	superseded	a version-1 configuration is written back into its database segment after it is read; every later load parses version 1 the same way (the loaders read both versions), so the write-back changes nothing the game reads, and the port does not write into the game's data segments
 stub	Host::StoreExemplar	superseded	a version-1 configuration is written back into its database segment after it is read; every later load parses version 1 the same way (the loaders read both versions), so the write-back changes nothing the game reads, and the port does not write into the game's data segments
@@ -604,7 +604,7 @@ stub	CoverageTarget::PropertyHolder	original	the coverage target is a bare, neve
 stub	CoverageTarget::AsAutomaton	original	a prop occupant automata controller does not answer the automaton interface (0xa9b40f05)
 stub	CoverageTarget::IsNetworkOccupant	original	a prop controller is not a network occupant
 default	IWinCtrlFactory::Image	superseded	the installed factory is CtrlFactory (app/NativeUi.cpp), which answers the stock images; cGZWinCtrlMgr is not installed as the factory
-stub	HostScriptServices::UnscriptWindow	gap:debug-tools	local-notes/seams/GAPS.md (unscript_IGZWin, the window editor's write-back)
+stub	HostScriptServices::UnscriptWindow	phase:18	developer tools, reached only with the debug switches (retail never creates these objects); local-notes/PLAN.md phase 18
 stub	BMPViewHost::DrawBuffer	superseded	with no draw buffer the picture view paints through its draw context, as every port window does (WinBMPView.cpp GZPaint)
 default	IWinBuffer::Init	superseded	the port's window buffer (app/NativeGraphics.h Buffer) is made at its size by DrawSystemCreateBuffer and draws through the GL driver: it needs no separate Init / Shutdown and no CPU lock, and is ready when made
 default	IWinBuffer::Shutdown	superseded	the port's window buffer (app/NativeGraphics.h Buffer) is made at its size by DrawSystemCreateBuffer and draws through the GL driver: it needs no separate Init / Shutdown and no CPU lock, and is ready when made
