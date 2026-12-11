@@ -7,3 +7,11 @@ default	IRender3DHost::CityCellCounts	original	only the region screen's host lac
 default	IRender3DHost::CitySize	original	only the region screen's host lacks it: Windows cSC43DRender::DoMessage 0x007cb0b0 takes the city size and the terrain (+0x198) on the city-init message 0x26d31ec1, which the region screen never sends
 default	IRender3DHost::HasTerrain	original	only the region screen's host lacks it: Windows cSC43DRender::DoMessage 0x007cb0b0 takes the city size and the terrain (+0x198) on the city-init message 0x26d31ec1, which the region screen never sends
 default	IRender3DHost::TerrainAltitudeAtVertex	original	only the region screen's host lacks it: Windows cSC43DRender::DoMessage 0x007cb0b0 takes the city size and the terrain (+0x198) on the city-init message 0x26d31ec1, which the region screen never sends
+default	IBudgetHost::BuildingTypeOf	port-only	the repair of saves made by port builds before 3cc03288 (Budget.cpp recount); the budget simulator, the live host, answers it; the load host has nothing to repair
+default	IBudgetHost::ChangeBudgetItemLine	port-only	the same port-save repair as BuildingTypeOf; answered by the budget simulator
+default	IPoliceHost::WriteOccupant	port-only	the port's plain-stream branch (unit tests); Windows cSC4PoliceSimulator::Write 0x006e03f0 writes every jail through the list writer 0x005daff0 (SC4WriteGZSerializable), the city-file branch
+default	IPoliceHost::ReadOccupant	port-only	the plain-stream counterpart of WriteOccupant; retail reads city files only
+default	IResidentialHost::ReleaseServices	port-only	the host holds no service references (AcquireServices only checks the city), so there is nothing to release
+default	IZoneManagerHost::OnServiceLoaded	port-only	the Windows manager keeps the five services it reads (+0x1c..+0x2c); the port's host resolves them from the live city (GetServiceForStream), so nothing is kept
+default	IZoneDeveloperService::Init	original	the zone developer calls Init only on its three network tools at city init (ZoneDeveloper.cpp DoMessage), and ZoneNetworkTool overrides it; no other service view is initialized by the developer
+default	IZoneDeveloperService::Shutdown	original	Shutdown likewise reaches only the three network tools (ZoneNetworkTool overrides it)

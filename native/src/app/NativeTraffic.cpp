@@ -367,6 +367,16 @@ public:
     }
     std::uint32_t SimDateNumber() override { cSC4Simulator* s = Simulator(); return s ? s->GetSimDateNumber() : 0; }
     // The lot's building as a property holder (a station's switch rules and capacity are on its exemplar).
+    // GetTransitSwitchQueryData: the switch's building (the entry's +0) vslot 0x30, its property holder (budget item lookup).
+    sc4::cISCPropertyHolder* TransitSwitchProperties(void* occupant) override {
+        cIGZUnknown* object = static_cast<cIGZUnknown*>(occupant);
+        void* raw = nullptr;
+        if (!object || !object->QueryInterface(kGZIID_cISC4Occupant, &raw) || !raw) return nullptr;
+        auto* building = static_cast<cISC4Occupant*>(raw);
+        sc4::cISCPropertyHolder* holder = building->AsPropertyHolder();
+        building->Release();
+        return holder;
+    }
     sc4::cISCPropertyHolder* LotBuildingProperties(ITrafficLot* lot) override {
         auto* view = dynamic_cast<LotView*>(lot);
         cIGZUnknown* object = view ? view->Lot()->GetBuilding() : nullptr;

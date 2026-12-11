@@ -193,8 +193,6 @@ public:
     virtual ~ITractDeveloperService() = default;
     virtual void AddRef() {}       // cIGZUnknown slot 0x08
     virtual void Release() {}      // cIGZUnknown slot 0x10
-    virtual void Init() {}         // slot 0x18 (where the owner calls it)
-    virtual void Shutdown() {}     // slot 0x20
 };
 
 class ITractCityApi : public ITractDeveloperService {

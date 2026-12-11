@@ -47,13 +47,11 @@ public:
     virtual int CityCellsX() = 0;
     virtual int CityCellsZ() = 0;
     virtual cISCPropertyHolder* GetTunables(const cGZPersistResourceKey& key) = 0;   // null when absent
-    virtual void RegisterNotifications() {}                                           // occupant removed (0x99ef1142)
     // SL::spMS2: the manager listens to kSC4MessageInsertOccupant (0x99ef1142) through it (DoMessage, dezone under new networks).
     virtual cIGZMessageServer2* MessageServer() { return nullptr; }
     // QueryInterface(0xa821ef94) as cISC4NetworkOccupant + slot 9 HasAnyNetworkFlag(flags): -1 when the occupant is no network
     // occupant, else 1 when it has any of `flags`, 0 when none.
     virtual int NetworkOccupantHasAnyFlag(cISC4Occupant* occupant, std::uint32_t flags) { (void)occupant; (void)flags; return -1; }
-    virtual void UnregisterNotifications() {}
     // The five services the manager references in its stream, in stream order and with the
     // interface ids it reads them as: city 0x66ba4db5, occupant manager 0xc6bb8334, terrain
     // 0xc70bd37e, pollution simulator 0x877181ec, budget simulator 0x6772bd23.
@@ -77,16 +75,20 @@ public:
     virtual bool SpendFunds(std::int64_t cost) = 0;                      // budget vslot 0x40
     virtual bool NetworkAt(int x, int z) = 0;                            // occupant manager vslot 0x50(x, z, 0x1f4f, 1) -> a network occupant
     virtual bool IsWater(int x, int z) = 0;                              // terrain vslot 0x110
-    virtual float CellDevelopmentCost(int x, int z) { return 0.0f; }     // building development simulator vslot 0xe8 (the slope check)
-    virtual bool PropBlocksCell(int x, int z) { return false; }          // prop manager vslot 0x100(x, z, 0x6a11bd2b) found and not removable
+    // Windows PlaceZone 0x004dd780: SL::spBuildingDevelopmentSim vslot 0x90 (its lot developer) vslot 0x74 GetAreaSlope({x, z, x, z},
+    // true), compared with the zone type's slope limit.
+    virtual float CellDevelopmentCost(int x, int z) = 0;
+    // The occupant manager's vslot 0x84 GetFirstOccupantByStandardCityCell(x, z, 0x6a11bd2b), the landfill occupant: 0 none,
+    // 1 one that CanRemove(2) (occupant vslot 0x38), 2 one that cannot.
+    virtual int LandfillAt(int x, int z) = 0;
     virtual cSC4Lot* LotAt(int x, int z) = 0;                            // lot manager vslot 0x28(x, z, 0)
     virtual void LotCells(cSC4Lot* lot, int& x0, int& z0, int& x1, int& z1) = 0;      // lot vslot 0xe
     virtual int LotKind(cSC4Lot* lot) = 0;                               // lot vslot 0x1f: kinds 11, 12 and 15 are never rezoned
     virtual bool LotCompatibleWithZone(cSC4Lot* lot, int zoneType) = 0;  // lot configuration vslot 0x78
-    virtual bool LotIsProtected(cSC4Lot* lot) { return false; }          // lot vslot 0x30 -> privilege test vslot 0x70(2) fails
+    virtual bool LotIsProtected(cSC4Lot* lot) = 0;                       // lot vslot 0xc0 (its building) -> CanRemove(2) fails
     virtual std::int64_t DemolishCost(const std::vector<cSC4Lot*>& lots) = 0;         // demolition vslot 0x38 (test pass)
     virtual void DemolishLots(const std::vector<cSC4Lot*>& lots) = 0;                 // demolition vslot 0x38 (do it)
-    virtual std::int64_t LandfillCost(const SC4CellRegion<int>& region) { return 0; } // city vslot 0x270 -> vslot 0x48
+    virtual std::int64_t LandfillCost(const SC4CellRegion<int>& region) = 0;    // the landfill developer's vslot 0x48 GetZoningCost
     virtual void ApplyZone(const SC4CellRegion<int>& changed, int zoneType, bool flag) = 0;   // zone developer vslot 0x30
     virtual void PostZoneChanged(const SC4CellRegion<int>& changed, int zoneType, bool flag) = 0;   // message 0x7699455
 };

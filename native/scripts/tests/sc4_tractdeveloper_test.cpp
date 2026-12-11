@@ -47,11 +47,7 @@ using namespace sc4;
 #define FAKE_SERVICE_BOILERPLATE                    \
     int refs = 0;                                   \
     void AddRef() override { ++refs; }              \
-    void Release() override { if (refs > 0) --refs; } \
-    int inits = 0;                                  \
-    int shutdowns = 0;                              \
-    void Init() override { ++inits; }               \
-    void Shutdown() override { ++shutdowns; }
+    void Release() override { if (refs > 0) --refs; }
 
 //----------------------------------------------------------------------------------------------- services
 
@@ -202,12 +198,8 @@ struct FakeZoneManager : ITractZoneManagerApi {
 
 struct FakeService : ITractDeveloperService {
     int refs = 0;
-    int inits = 0;
-    int shutdowns = 0;
     void AddRef() override { ++refs; }
     void Release() override { if (refs > 0) --refs; }
-    void Init() override { ++inits; }
-    void Shutdown() override { ++shutdowns; }
 };
 
 struct FakeValueMap : ITractValueMap {

@@ -160,7 +160,8 @@ bool cSC4ZoneManager::PlaceZone(SC4CellRegion<int>& region, int zoneType, bool c
             if (!region.Test(x, z)) continue;
             int old = zoneGrid_->GetTractValue(x, z);
             if (static_cast<unsigned>(old) > 0xf) old = 0;
-            if (host.NetworkAt(x, z) && type != 14) {
+            const bool network = host.NetworkAt(x, z);
+            if (network && type != 14) {
                 if (type != 0) { clearCell(x, z); continue; }   // a road cell cannot be zoned; it is left out
             }
             if (host.IsWater(x, z) && type != 0 && type != 12) {
@@ -174,7 +175,9 @@ bool cSC4ZoneManager::PlaceZone(SC4CellRegion<int>& region, int zoneType, bool c
             }
             cSC4Lot* lot = host.LotAt(x, z);
             if (!lot) {
-                if (host.PropBlocksCell(x, z)) { fail(5); aborted = true; break; }
+                // a landfill occupant that cannot be removed blocks the cell; with none, a landfill zone cannot cover a network
+                const int landfill = host.LandfillAt(x, z);
+                if (landfill == 2 || (landfill == 0 && type == 14 && network)) { fail(5); aborted = true; break; }
             } else {
                 if (clipToRegion) {
                     int lx0, lz0, lx1, lz1;
@@ -232,7 +235,6 @@ bool cSC4ZoneManager::PlaceZone(SC4CellRegion<int>& region, int zoneType, bool c
 bool cSC4ZoneManager::Init() {
     if (initialized_) return true;
     ReadSimulatorTunableValues();
-    host_->RegisterNotifications();
     if (cIGZMessageServer2* server = host_->MessageServer()) server->AddNotification(this, kMessageInsertOccupant);
     if (!countsLoaded_) {
         const std::int32_t cells = host_->CityCellsX() * host_->CityCellsZ();
@@ -256,7 +258,6 @@ bool cSC4ZoneManager::Init() {
 bool cSC4ZoneManager::Shutdown() {
     if (!initialized_) return true;
     initialized_ = false;
-    host_->UnregisterNotifications();
     if (cIGZMessageServer2* server = host_->MessageServer()) server->RemoveNotification(this, kMessageInsertOccupant);
     if (zoneGrid_) {
         zoneGrid_->Shutdown();

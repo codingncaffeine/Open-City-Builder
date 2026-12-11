@@ -71,6 +71,7 @@ def _derived_uncached(iface):   # production classes naming iface among their ba
 def overrides(body, name):
     return re.search(r'\b' + re.escape(name) + r'\s*\([^;{]*?\)\s*(?:const\s*)?(?:noexcept\s*)?(?:override|final)\b', body)
 
+COM_PLUMBING = ("QueryInterface", "AddRef", "Release", "RemoveRef", "RefCount", "FinalRelease")
 virt = re.compile(r'virtual\s+(?!~)[^;{}()]*?\b(\w+)\s*\(([^()]|\([^()]*\))*\)\s*(?:const\s*)?(?:noexcept\s*)?\{')
 rows = []
 for f, s in code.items():
@@ -79,6 +80,7 @@ for f, s in code.items():
         kids = None
         for m in virt.finditer(body):
             name = m.group(1); dflt = " ".join(body_from(body, m.end())[:-1].split())
+            if name in COM_PLUMBING: continue   # reference counting of the port's own adapters
             if kids is None: kids = [k for k in derived(cname) if k[1] != f or True]
             line = s[:at].count("\n") + body[:m.start()].count("\n") + 1
             place = f"{rel(f)}:{line}"
@@ -140,7 +142,7 @@ for f, s2 in code.items():
     if "/app/" not in f.replace(os.sep, "/"): continue
     for m in re.finditer(r'(\w+)\s*\([^;{}]*?\)\s*(?:const\s*)?(?:noexcept\s*)?override\s*\{', s2):
         b = body_from(s2, m.end())[:-1]
-        if m.group(1) in ("QueryInterface", "AddRef", "Release", "RemoveRef", "RefCount", "FinalRelease"): continue   # COM plumbing
+        if m.group(1) in COM_PLUMBING: continue   # COM plumbing
         if "\n" in b.strip() or not const.match(b): continue
         line = s2[:m.start()].count("\n") + 1
         rows.append(("stub", f"{rel(f)}:{line}", m.group(1), " ".join(b.split()), "constant override"))

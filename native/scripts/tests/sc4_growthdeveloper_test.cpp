@@ -74,11 +74,7 @@ void DeleteGrid(cSC4SimGrid<T>*& grid) {
     int refs = 0;                                   \
     int releases = 0;                               \
     void AddRef() override { ++refs; }              \
-    void Release() override { ++releases; }         \
-    int inits = 0;                                  \
-    int shutdowns = 0;                              \
-    void Init() override { ++inits; }               \
-    void Shutdown() override { ++shutdowns; }
+    void Release() override { ++releases; }
 
 //----------------------------------------------------------------------------------------------- services
 struct FakeService : IGrowthDeveloperService {

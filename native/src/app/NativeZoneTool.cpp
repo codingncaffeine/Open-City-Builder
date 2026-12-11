@@ -14,6 +14,9 @@
 #include "rz/cRZMessage2Standard.h"
 #include "sc4/BudgetSimulator.h"
 #include "sc4/OccupantManager.h"
+#include "sc4/LandfillZone.h"
+#include "sc4/LandfillDeveloper.h"
+#include "sc4/LotDeveloper.h"
 #include "sc4/ServiceLocator.h"
 #include "sc4/SLString.h"
 #include "sc4/View3DWin.h"
@@ -154,6 +157,36 @@ public:
     std::int64_t Funds() override { sc4::cSC4BudgetSimulator* b = Budget(); return b ? b->GetTotalFunds() : 0; }
     bool SpendFunds(std::int64_t cost) override { sc4::cSC4BudgetSimulator* b = Budget(); return b && b->WithdrawFunds(cost); }
     bool NetworkAt(int x, int z) override { return ZoneToolHost::CellHasNetwork(x, z); }
+    float CellDevelopmentCost(int x, int z) override {
+        sc4::cSC4LotDeveloper* developer = Component<sc4::cSC4LotDeveloper>(sc4::CityComponent::LotDeveloper, sc4::kGZCLSID_cSC4LotDeveloper);
+        return developer ? developer->GetAreaSlope(sc4::LotCellRect{x, z, x, z}, true) : 0.0f;
+    }
+    int LandfillAt(int x, int z) override {
+        sc4::cISC4OccupantManager* occupants = Occupants();
+        sc4::cISC4Occupant* landfill = nullptr;
+        if (!occupants || !occupants->GetFirstOccupantByStandardCityCell(landfill, x, z, 0x6a11bd2bu) || !landfill) return 0;
+        const bool removable = landfill->CanRemove(2);
+        landfill->Release();
+        return removable ? 1 : 2;
+    }
+    bool LotIsProtected(sc4::cSC4Lot* lot) override {
+        cIGZUnknown* building = lot ? lot->GetBuilding() : nullptr;
+        void* raw = nullptr;
+        if (!building || !building->QueryInterface(sc4::kGZIID_cISC4Occupant, &raw) || !raw) return false;
+        auto* occupant = static_cast<sc4::cISC4Occupant*>(raw);
+        const bool protectedLot = !occupant->CanRemove(2);
+        occupant->Release();
+        return protectedLot;
+    }
+    std::int64_t LandfillCost(const sc4::SC4CellRegion<int>& region) override {
+        auto* developer = Component<sc4::cSC4LandfillDeveloper>(sc4::CityComponent::LandfillDeveloper, sc4::kGZCLSID_cSC4LandfillDeveloper);
+        if (!developer) return 0;
+        sc4::LandfillCellRegion cells;   // the same SC4CellRegion<int> layout
+        cells.bounds = {region.bounds.x0, region.bounds.z0, region.bounds.x1, region.bounds.z1};
+        cells.rowCount = region.rowCount; cells.bitCount = region.bitCount; cells.wordCount = region.wordCount;
+        cells.rows = region.rows;
+        return developer->GetZoningCost(&cells);
+    }
     bool IsWater(int x, int z) override { return ZoneToolHost::CellIsWater(x, z); }
     sc4::cSC4Lot* LotAt(int x, int z) override { sc4::cISC4ZoneDeveloper* d = Developer(); return d ? d->GetLot(x, z, false) : nullptr; }
     void LotCells(sc4::cSC4Lot* lot, int& x0, int& z0, int& x1, int& z1) override {

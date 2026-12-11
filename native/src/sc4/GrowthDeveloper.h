@@ -161,16 +161,14 @@ struct GrowthMapUpdateCursor {
 static_assert(sizeof(GrowthMapUpdateCursor) == 0x20, "GrowthMapUpdateCursor must stay 0x20 bytes");
 
 // ---------------------------------------------------------------------------------------------------
-// Services (one small view per original global; AddRef/Release/Init/Shutdown mirror the COM calls the
-// original makes on the stored pointer, like cSC4TractDeveloper's ITractDeveloperService).
+// Services (one small view per original global; AddRef/Release mirror the COM calls the original makes on the
+// stored pointer, like cSC4TractDeveloper's ITractDeveloperService).
 // ---------------------------------------------------------------------------------------------------
 class IGrowthDeveloperService {
 public:
     virtual ~IGrowthDeveloperService() = default;
     virtual void AddRef() {}       // cIGZUnknown slot 0x08
     virtual void Release() {}      // cIGZUnknown slot 0x10
-    virtual void Init() {}         // slot 0x18
-    virtual void Shutdown() {}     // slot 0x20
 };
 
 class IGrowthCityApi : public IGrowthDeveloperService {

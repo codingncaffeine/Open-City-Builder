@@ -1,6 +1,7 @@
 // The disasters in a native city: the real IDisasterHost (the layer's and the managers' city services), the instance factory,
 // the fire instance's services (IFireInstanceHost), the flame effects of cSC4FireOccupant and the flammability simulator's
 // host (the simulator that starts the random fires). Installed after the stub hosts (NativeCityHosts.cpp).
+#include "gz/CommandServer.h"
 #include <cstdio>
 #include "platform/Unwired.h"
 #include <cstdlib>
@@ -146,6 +147,13 @@ public:
         NativeZoomInForDisaster(zoomLevel);
     }
     bool AutoJumpToDisasters() override { return SL::spPreferences && SL::spPreferences[0xf08] != 0; }
+    // the toxic spill command (cSC4DisasterLayer Init / Shutdown): SL::spCommandServer vslot 0x30 RegisterCommand / 0x48 UnregisterCommand
+    void RegisterCommand(std::uint32_t id, const char* name) override {
+        if (auto* server = static_cast<cIGZCommandServer*>(SL::spCommandServer)) server->RegisterCommand(id, name, nullptr);
+    }
+    void UnregisterCommand(std::uint32_t id) override {
+        if (auto* server = static_cast<cIGZCommandServer*>(SL::spCommandServer)) server->UnregisterCommand(id);
+    }
     cISC4DisasterManager* CreateManager(std::uint32_t classId) override {
         cISC4DisasterManager* manager = nullptr;
         switch (classId) {
