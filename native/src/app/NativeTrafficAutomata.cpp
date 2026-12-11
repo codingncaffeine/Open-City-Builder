@@ -44,7 +44,6 @@
 #include "sc4/EffectsManager.h"
 #include "sc4/cSC4City.h"
 
-namespace sc4 { IVehicleHost* NewStubIVehicleHost(); }   // app/hosts/IfaceIVehicleHost.cpp
 
 namespace native {
 sc4::ITrafficSimulatorApi* NativeTrafficSimulatorApi();   // below
@@ -58,7 +57,8 @@ void NativeSetCrimeVisualsCreated(std::uint32_t index, bool created);
 }
 namespace native {
 sc4::ITrafficAutomatonOccupant* NativeTrafficPiece(sc4::cISC4Occupant* occupant);   // app/NativeTrafficNetworkMap.cpp
-sc4::ITrafficNetworkMapLot* NativeTrafficLotAt(int cellX, int cellZ);                 // app/NativeTrafficNetworkMap.cpp
+sc4::ITrafficNetworkMapLot* NativeTrafficLotAt(int cellX, int cellZ);
+float NativeVolcanoLavaAt(float x, float z);                                           // app/NativeRiot.cpp                 // app/NativeTrafficNetworkMap.cpp
 void NativeOccupantsInBox(const float* lo, const float* hi, std::uint32_t type, int count, std::vector<sc4::cISC4Occupant*>& out);
 int NativeZipperPieceType(sc4::ITrafficAutomatonOccupant* occupant);                   // app/NativeTrafficNetworkMap.cpp
 bool NativeLotBuildingInGroup(void* lot, std::uint32_t group);
@@ -554,8 +554,15 @@ public:
             PedestriansInBox(lo, hi, count, out);
         } else if (type == kVehicleOccupantType) {
             VehiclesInBox(lo, hi, count, out);
-        } else {
-            stub()->OccupantsInBox(lo, hi, type, count, out);
+        } else if (cSC4City* city = HostCity()) {   // SL::spOccupantManager vslot 0x90 GetOccupantsByBBox(list, lo, hi, type, count)
+            void* raw = nullptr;
+            cIGZUnknown* object = city->GetComponent(CityComponent::OccupantManager);
+            if (!object || !object->QueryInterface(kGZIID_cISC4OccupantManager, &raw) || !raw) return;
+            auto* occupants = static_cast<cISC4OccupantManager*>(raw);
+            OccupantList list;
+            if (occupants->GetOccupantsByBBox(list, lo, hi, type, static_cast<std::uint32_t>(count)))
+                out.insert(out.end(), list.begin(), list.end());   // the list's references go to the caller
+            occupants->Release();
         }
     }
     bool DisasterOngoing() override { return NativeDisasterOngoing(); }
@@ -567,7 +574,7 @@ public:
     int ZipperPieceType(ITrafficAutomatonOccupant* occupant) override { return NativeZipperPieceType(occupant); }
     bool IsLotAtCell(int cellX, int cellZ) override { return NativeTrafficLotAt(cellX, cellZ) != nullptr; }
     bool IsLotBuildingInGroup(void* lot, std::uint32_t group) override { return NativeLotBuildingInGroup(lot, group); }
-    float PlayerDriveDisasterDamage(float x, float z) override { return stub()->PlayerDriveDisasterDamage(x, z); }
+    float PlayerDriveDisasterDamage(float x, float z) override { return NativeVolcanoLavaAt(x, z); }
     cSC4Automaton* CollidingAutomaton(cSC4Automaton* automaton, float distance) override {
         auto* manager = Component<cSC4TrafficAutomataManager>(CityComponent::VehicleManager);
         IAutomataAutomaton* hit = manager && automaton ? manager->GetCollidingAutomaton(AutomatonView(automaton), distance) : nullptr;
@@ -575,7 +582,6 @@ public:
     }
     void PostCollisionMessage() override {}
 private:
-    static IVehicleHost* stub() { return NewStubIVehicleHost(); }
     VehicleTuning tuning_;
 };
 

@@ -1,6 +1,8 @@
 // Riots in a native city: the riot instance's services (IRiotInstanceHost): the police power map, the road tiles, the
 // pedestrian manager that makes the riot leaders, the automata controllers and the animation tick. The leader the riot drives is
 // the recovered pedestrian behind a small adapter; a road tile is its occupant behind one kept per tile.
+#include "sc4/DisasterManagers.h"
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <map>
@@ -182,6 +184,21 @@ void NativeRiotCityClosed() { g_riotHost.ForgetTiles(); }
 bool NativeDisasterOngoing() {
     cISC4DisasterLayer* layer = g_riotHost.DisasterLayer();
     return layer && layer->IsADisasterOngoing();
+}
+
+// The driven car's lava (Windows DoPlayerDriveTick 0x005603f0): while a disaster runs, the disaster layer's volcano manager
+// (vslot 0x1c, 0xc4c90997) as cISC4DisasterManagerVolcano (0xa9b5ab9e) vslot 0x14 GetLavaHeightByCityCell at the car's cell
+// (x / 16 rounded down, the 1.5 * 2^23 trick less a half).
+float NativeVolcanoLavaAt(float x, float z) {
+    cISC4DisasterLayer* layer = g_riotHost.DisasterLayer();
+    if (!layer || !layer->IsADisasterOngoing()) return 0.0f;
+    cISC4DisasterManager* manager = layer->GetDisasterManager(kDisasterManagerIdVolcano);
+    void* raw = nullptr;
+    if (!manager || !manager->QueryInterface(0xa9b5ab9eu, &raw) || !raw) return 0.0f;
+    auto* volcano = static_cast<cISC4DisasterManagerVolcano*>(raw);
+    const float lava = volcano->GetLavaHeightByCityCell(static_cast<int>(std::floor(x * 0.0625f)), static_cast<int>(std::floor(z * 0.0625f)));
+    volcano->Release();
+    return lava;
 }
 
 // Kit command `riot X Z`: what the mayor rating simulator does at a hotspot (the riot manager's AttemptDisasterStart).
