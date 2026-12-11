@@ -45,8 +45,6 @@ public:
     virtual bool IsSystemLocked() = 0;           // MacGlobals::IsSystemLocked
     virtual void EndRun() = 0;                   // stop text input
     virtual void ExitProcess(int code) = 0;      // _exit
-    // MessageBoxA(null, text, title, MB_ICONWARNING); a platform without one writes the box to stderr.
-    virtual void ShowWarningBox(const char* title, const char* text) { std::fprintf(stderr, "%s: %s\n", title, text); }
 };
 
 namespace cRZAppCmdLine {
@@ -75,6 +73,9 @@ public:
     static bool sShutdown();                                         // GOG Windows 0x0087ab07
     static int ReturnCode() { return sReturnCode; }
     static void SetPlatform(IFrameworkPlatform* platform) { sPlatform = platform; }
+    // ReportException's MessageBoxA(null, text, title, MB_ICONWARNING); without one the box goes to stderr.
+    using WarningBoxFn = void (*)(const char* title, const char* text);
+    static void SetWarningBox(WarningBoxFn show) { sWarningBox = show; }
     // RZGetCOMDllDirector(): the process-wide director the COM registry initialises with.
     static void SetProcessDirector(cIGZCOMDirector* director) { sProcessDirector = director; }
 
@@ -181,6 +182,7 @@ private:
     static cIGZApp* sApp;
     static int sReturnCode;
     static IFrameworkPlatform* sPlatform;
+    static WarningBoxFn sWarningBox;
     static cIGZCOMDirector* sProcessDirector;
 
     std::uint32_t refCount_ = 0;                                         // +0xc0

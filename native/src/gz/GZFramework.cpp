@@ -18,6 +18,7 @@ cGZFramework* cGZFramework::sSavedFrameWork = nullptr;
 cIGZApp* cGZFramework::sApp = nullptr;
 int cGZFramework::sReturnCode = 0;
 IFrameworkPlatform* cGZFramework::sPlatform = nullptr;
+cGZFramework::WarningBoxFn cGZFramework::sWarningBox = nullptr;
 cIGZCOMDirector* cGZFramework::sProcessDirector = nullptr;
 
 namespace {
@@ -481,7 +482,7 @@ void cGZFramework::sReleaseGlobals() {
 void cGZFramework::ReportException(const char* text) {
     if (!text) text = "??? Unknown exception ??";
     ToggleTick(false);
-    if (sPlatform) sPlatform->ShowWarningBox("Exception encountered", text);
+    if (sWarningBox) sWarningBox("Exception encountered", text);
     else std::fprintf(stderr, "Exception encountered: %s\n", text);
     ToggleTick(true);
 }

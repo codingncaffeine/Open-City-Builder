@@ -115,6 +115,7 @@
 #include "gz/DrawFontRenderer.h"
 #include "gz/GZFont.h"
 #include "gz/GZFramework.h"
+#include "app/NativeRenderProperties.h"
 #include "gz/Cursor.h"
 #include "gz/FontSys.h"
 #include "gz/RZServices.h"
@@ -556,7 +557,7 @@ public:
         if (buffer) buffer->Release();
         return buffer != nullptr;
     }
-    bool LowQualityTextures() override { return false; }
+    bool PreferOpaque() override { return native::RenderBool(native::kRenderPreferOpaque); }
     bool LoadBufferFromFile(const std::string& path, std::int32_t, cIGZBuffer** out) override {
         std::ifstream in(path, std::ios::binary);
         if (!in) return false;
@@ -1372,6 +1373,12 @@ bool Boot() {
         SL::SetFramework(&framework);             // the locator's RZGetFramework(): without it every SL:: service stays null
         // cSC4App::Init's startup alerts (the software-driver fallbacks): Windows shows them in a message box; a scripted run
         // keeps printing them so nothing waits on a click.
+        // cGZFramework::ReportException (GOG Windows 0x00879685): MessageBoxA(null, text, "Exception encountered", MB_ICONWARNING).
+        if (gInteractive)
+            cGZFramework::SetWarningBox([](const char* title, const char* text) {
+                std::fprintf(stderr, "%s: %s\n", title, text);
+                SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, title, text, nullptr);
+            });
         if (gInteractive)
             app.StartupHooks().messageBox = [](const std::string& text, const std::string& title) {
                 std::printf("  alert: %s\n", text.c_str());
