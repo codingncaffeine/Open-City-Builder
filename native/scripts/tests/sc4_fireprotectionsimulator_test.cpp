@@ -60,7 +60,6 @@ struct Host : IFireHost {
     bool LotAllowsDispatch(IProtectionStation*) override { return lotAllowed; }
     bool IsAboveWater(float, float) override { return true; }
     bool IsZonedAt(int, int) override { return true; }
-    void TakeStationDispatch(IProtectionStation*) override {}
 };
 
 }  // namespace

@@ -92,7 +92,6 @@ public:
     virtual bool LotAllowsDispatch(IProtectionStation* station) = 0;
     virtual bool IsAboveWater(float x, float z) = 0;
     virtual bool IsZonedAt(int x, int z) = 0;
-    virtual void TakeStationDispatch(IProtectionStation* station) = 0;
     // ---- stream seams: jail/station occupants are reached through the host ----
     // Init's services (SL::spSimulator agents, SL::spMS2 notifications, the tuning exemplar) and the station view of the
     // occupant a message names (null when it is not one).
@@ -262,7 +261,6 @@ private:
     bool IsZonedAt(int x, int z) override { return host_->IsZonedAt(x, z); }
     void RegisterStationProperty(IProtectionStation* station, bool add) override;
     void GetDispatchEffect(const ProtectionDispatchInfo& info, ProtectionEffect& effect) override;
-    void TakeStationDispatch(IProtectionStation* station) override { host_->TakeStationDispatch(station); }
 
     IPoliceHost* host_;
     cRZRandom random_{0xffffffff};

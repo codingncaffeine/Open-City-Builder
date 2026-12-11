@@ -102,7 +102,7 @@ std::vector<std::uint8_t> WithoutObjectIds(std::vector<std::uint8_t> b) {
 }
 
 struct Host : IProtectionHost {
-    int passes = 0, cells = 0, taken = 0;
+    int passes = 0, cells = 0;
     bool above = true;
     int avail = 3;
     bool GetStationEffect(IProtectionStation* s, ProtectionEffect& e) override {
@@ -130,7 +130,6 @@ struct Host : IProtectionHost {
     bool IsZonedAt(int, int) override { return true; }
     void RegisterStationProperty(IProtectionStation*, bool) override {}
     void GetDispatchEffect(const ProtectionDispatchInfo&, ProtectionEffect&) override {}
-    void TakeStationDispatch(IProtectionStation*) override { ++taken; }
 };
 
 }  // namespace
@@ -183,7 +182,8 @@ int main() {
     host.above = false;
     CHECK(!sim.CanDispatch(10, 10, &enough));
     std::uint32_t id = 99;
-    CHECK(sim.DispatchFromNearestStation(150, 150, &id) == &b && id == 0 && host.taken == 1);
+    // b's mask 0b10: the first unit at home is index 1, which leaves (Windows DispatchFromStation)
+    CHECK(sim.DispatchFromNearestStation(150, 150, &id) == &b && id == b.offset + 1 && b.mask == 0);
     b.available = 0;
     CHECK(sim.DispatchFromNearestStation(150, 150, &id) == &a);
 

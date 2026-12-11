@@ -698,6 +698,7 @@ bool NativeDispatchRecord(std::uint32_t id, ProtectionDispatchInfo& out) {
     out.active = info.active;
     out.targetX = info.x;
     out.targetZ = info.z;
+    out.callNumber = info.callNumber;
     out.origin = nullptr;
     if (info.station) {
         if (info.type == kDispatchTypeFire) out.origin = NativeFireStation(info.station);

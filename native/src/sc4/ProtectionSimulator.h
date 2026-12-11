@@ -13,8 +13,8 @@
 // +0x58 coverage-less byte list, +0xb8 station list (+0xc8 count), +0xd0 zoned count, +0xd4 protection sum,
 // +0xd8 protected count, +0xdc average, +0xe0 coverage share, +0xe4 scale, +0xf0 dispatch bits in use.
 // Stream Read/Write, message registration and Init/Shutdown wiring need the full service locator and stay
-// unrecovered, as do DispatchFromStation / ReturnDispatchToStation whose decompilation is degenerate (the
-// bit-scan loops constant-fold away); the dispatch-manager calls are reached through the host.
+// unrecovered; the dispatch-manager calls are reached through the host. DispatchFromStation / ReturnDispatchToStation follow
+// the i386 build's bit-scan loops (their PC decompilation constant-folds away), as cSC4AircraftDispatchSource's do.
 #pragma once
 #include <cstdint>
 #include <list>
@@ -52,6 +52,7 @@ struct ProtectionDispatchInfo {   // one active dispatch as reported by the disp
     bool valid = false;
     bool active = false;      // original tests the flag at +0x10 of the record
     IProtectionStation* origin = nullptr;   // station the dispatch left from
+    std::uint32_t callNumber = 0;           // the unit's call number (its bit at the station, plus the station's base)
     float targetX = 0, targetZ = 0;
 };
 
@@ -89,7 +90,6 @@ public:
     virtual bool IsZonedAt(int x, int z) = 0;                     // zone manager grid, byte per cell
     virtual void RegisterStationProperty(IProtectionStation* station, bool add) = 0;   // occupant manager 0x198
     virtual void GetDispatchEffect(const ProtectionDispatchInfo& info, ProtectionEffect& effect) = 0;   // vslot 0xa8
-    virtual void TakeStationDispatch(IProtectionStation* station) = 0;   // vslot 0x60 (hands out one vehicle)
 };
 
 // cSC4MapUtilities::AddRadiusEffect: adds a linear falloff (peak at the centre, `edge` at the radius) to every
@@ -122,6 +122,12 @@ public:
     int GetMaxPossibleDispatchCount();
     bool CanDispatch(float x, float z, bool* enough);
     IProtectionStation* DispatchFromNearestStation(float x, float z, std::uint32_t* dispatchId);
+    // i386 0x0007c88e / 0x0007c94e: a unit leaves the station (its bit in the station's mask is cleared; `*callNumber` 0 takes
+    // the first unit at home) and comes back (its bit is set again unless every unit is home); DoDispatchEnd, on the dispatch
+    // manager's end message, returns the dispatch's unit.
+    bool DispatchFromStation(IProtectionStation* station, std::uint32_t* callNumber);
+    bool ReturnDispatchToStation(IProtectionStation* station, std::uint32_t callNumber);
+    void DoDispatchEnd(std::uint32_t dispatchId);
     const std::list<IProtectionStation*>& Stations() const { return stations_; }
     // The stations a city file listed become the live list (the original's Read fills +0xb8 with the occupants themselves; the
     // port reads them as references): `convert` gives the subclass's station view of an occupant object, null to skip it.

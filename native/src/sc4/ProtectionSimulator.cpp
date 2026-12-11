@@ -265,8 +265,47 @@ IProtectionStation* cSC4ProtectionSimulator::DispatchFromNearestStation(float x,
         }
     }
     *dispatchId = 0;
-    if (best) host_->TakeStationDispatch(best);
+    if (best) DispatchFromStation(best, dispatchId);
     return best;
+}
+
+bool cSC4ProtectionSimulator::DispatchFromStation(IProtectionStation* station, std::uint32_t* callNumber) {
+    int maskBits = 0;
+    std::uint32_t base = 0, count = 0;
+    host_->GetStationInfo(station, &maskBits, &base, &count);
+    const auto mask = static_cast<std::uint32_t>(maskBits);
+    std::uint32_t index = 0, bit = 0;
+    if (*callNumber == 0) {
+        while (index < count) {
+            bit = 1u << (index & 31);
+            if (bit & mask) break;
+            ++index;
+        }
+    } else {
+        index = *callNumber - base;
+        if (count < index) return false;
+        bit = 1u << (index & 31);
+    }
+    host_->SetStationDispatchMask(station, mask & ~bit);
+    *callNumber = index + base;
+    return true;
+}
+
+bool cSC4ProtectionSimulator::ReturnDispatchToStation(IProtectionStation* station, std::uint32_t callNumber) {
+    int maskBits = 0;
+    std::uint32_t base = 0, count = 0;
+    host_->GetStationInfo(station, &maskBits, &base, &count);
+    const auto mask = static_cast<std::uint32_t>(maskBits);
+    const auto home = static_cast<std::uint32_t>(__builtin_popcount(mask));
+    const std::uint32_t bit = 1u << ((callNumber - base) & 31);
+    if (home >= count || (bit & mask) != 0) return false;
+    host_->SetStationDispatchMask(station, mask | bit);
+    return true;
+}
+
+void cSC4ProtectionSimulator::DoDispatchEnd(std::uint32_t dispatchId) {
+    ProtectionDispatchInfo info;
+    if (host_->GetDispatch(dispatchId, info) && info.origin) ReturnDispatchToStation(info.origin, info.callNumber);
 }
 
 // ---- streams ------------------------------------------------------------------------------------------------------

@@ -101,8 +101,11 @@ bool cSC4FireProtectionSimulator::DoMessage(cIGZMessage2* message) {
     case 0x99ef1142: if (IFireOccupant* o = station()) DoOccupantInserted(o); break;
     case 0x99ef1143: if (IFireOccupant* o = station()) DoOccupantRemoved(o); break;
     case 0xc8dac052: if (IFireOccupant* o = station()) DoOccupantChanged(o); break;
-    case 0xe94671ec: case 0xe94671ed:   // a dispatch became active / inactive (the end message's revoke always finds the unit home)
+    case 0xe94671ec: case 0xe94671ed:   // a dispatch became active / inactive
         if (static_cast<std::uint32_t>(standard->GetData1()) == 1u) protection_.DoDispatchActivated(static_cast<std::uint32_t>(standard->GetData2()));
+        break;
+    case 0x894671f6:   // a fire dispatch ended: its unit goes home (cSC4ProtectionSimulator::DoMessage -> DoDispatchEnd)
+        if (static_cast<std::uint32_t>(standard->GetData1()) == 1u) protection_.DoDispatchEnd(static_cast<std::uint32_t>(standard->GetData2()));
         break;
     case 0x66956814: DoDailySimulation(); break;
     case 0x66956816: DoMonthlySimulation(); break;
