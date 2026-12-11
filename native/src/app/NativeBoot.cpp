@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+#include "gz/CheatCodeManager.h"
+#include "app/NativeCheats.h"
 #include "sc4/DBSegment.h"
 #include "platform/GameDataPath.h"
 #include "app/NativeGameData.h"
@@ -189,6 +191,11 @@ bool RunBoot(bool verbose, bool keepAlive, gd::cIGZGDriver* driver, const std::f
     graphics.driver = driver;
     app->StartupHooks().graphicSystem = [&] { return &graphics; };
     app->StartupHooks().createVideoOptionStore = [&] { return &options; };
+    // each -x:<code> switch: cGZCheatCodeManager::DoDefaultCheatCodeProcessing
+    app->StartupHooks().processCheatCode = [](const cIGZString& code) {
+        std::uint32_t id = 0;
+        if (cGZCheatCodeManager* cheats = native::GameCheatCodeManager()) cheats->DoDefaultCheatCodeProcessing(code, id);
+    };
     app->StartupHooks().messageBox = [](const std::string& text, const std::string&) { std::printf("  alert: %s\n", text.c_str()); };
     app->StartupHooks().initializeManager = [](const char* name, cIGZUnknown*) { std::printf("  init %s\n", name); };
     app->StartupHooks().fileSystemDirectories = [&](sc4::FileSystemDirectories& d) {

@@ -450,3 +450,58 @@ unwired	cSC4App::RegisterDBSegmentCallback	gap:misc-small	local-notes/seams/GAPS
 unwired	cSC4App::RegisterDBSegmentDirectoryFilesCallback	gap:misc-small	local-notes/seams/GAPS.md
 unwired	cSC4ViewInputControlQuery::MakeRoutePath	gap:misc-small	local-notes/seams/GAPS.md
 unwired	cGZLegacyControl::InterpretPropertiesGZWinCommon	gap:misc-small	local-notes/seams/GAPS.md
+hook	sizes	assigned	DisplayModeHost is set by aggregate initialization: SetDisplayModeHost({FullscreenSizes, CurrentDisplayMode, ApplyDisplayMode}) in game_main_linux.cpp
+hook	apply	assigned	DisplayModeHost is set by aggregate initialization in game_main_linux.cpp (see sizes)
+hook	mouseButtonState	port-only	the cGZCanvasW32 Win32 message path; the Linux main posts pointer and key messages itself (game_main_linux.cpp)
+hook	convertToFramework	port-only	the cGZCanvasW32 Win32 message path; the Linux main posts pointer and key messages itself (game_main_linux.cpp)
+hook	frameworkCodePage	port-only	the cGZCanvasW32 Win32 message path; the Linux main posts pointer and key messages itself (game_main_linux.cpp)
+hook	followByteCount	port-only	the cGZCanvasW32 Win32 message path; the Linux main posts pointer and key messages itself (game_main_linux.cpp)
+hook	realizeHandle	port-only	the cGZCanvasW32 Win32 message path; the Linux main posts pointer and key messages itself (game_main_linux.cpp)
+hook	makeBufferResource	port-only	buffer resources through the Gimex factory; the port loads UI and texture pictures through its own image loader
+hook	bufferOf	port-only	buffer resources through the Gimex factory; the port loads UI and texture pictures through its own image loader
+hook	colorTypeOf	port-only	buffer resources through the Gimex factory; the port loads UI and texture pictures through its own image loader
+hook	createActiveDrawBuffer	port-only	cGZScreenBuffer, which startup turns off (DisableScreenBuffer); the native window presents each frame
+hook	configureGraphicSystem	port-only	the GZ graphic system / DirectX-era setup the native window and the GL driver replace (the window title, renderer statics and driver are set by the Linux main)
+hook	initialize3DRender	port-only	the GZ graphic system / DirectX-era setup the native window and the GL driver replace (the window title, renderer statics and driver are set by the Linux main)
+hook	setTextureBindingDriver	port-only	the GZ graphic system / DirectX-era setup the native window and the GL driver replace (the window title, renderer statics and driver are set by the Linux main)
+hook	graphicsWantsQuietLog	port-only	the GZ graphic system / DirectX-era setup the native window and the GL driver replace (the window title, renderer statics and driver are set by the Linux main)
+hook	setCanvasTitle	port-only	the GZ graphic system / DirectX-era setup the native window and the GL driver replace (the window title, renderer statics and driver are set by the Linux main)
+hook	initializeAlphaSystem	not-ported	cGZAlphaBlt, NOT-PORTED.md section 1 (no code in the GOG build reaches the service)
+hook	showFpsPreference	gap:debug-tools	local-notes/seams/GAPS.md
+hook	configureDebugDisplay	gap:debug-tools	local-notes/seams/GAPS.md
+hook	registerSegmentCategoryCallback	original	debug builds only (the comment); the retail build has none
+hook	setSimulatorTickInterval	original	Init runs it only when a city already exists, which at application start it never does
+hook	installedLanguage	port-only	without the hook the app asks SC4GetInstalledLanguageAndCountryIDs, the port's own answer
+hook	registerScriptResourceFactory	port-only	the port loads Lua scripts through its own script loader, not as resources of the script service
+hook	createNetCommandGenerator	gap:online	local-notes/seams/GAPS.md
+hook	configureWWWSystem	gap:online	local-notes/seams/GAPS.md
+hook	spawnWait	gap:online	local-notes/seams/GAPS.md
+hook	regionCityClosed	gap:misc-small	local-notes/seams/GAPS.md (the region screen re-selecting the closed city)
+hook	rightHandTraffic	gap:left-hand-drive	local-notes/seams/GAPS.md
+host	SetDrawSystemHost	port-only	the GZ draw / graphic system and the DirectX 7 driver, replaced by the native window and the GL driver
+host	SetGraphicSystemHost	port-only	the GZ draw / graphic system and the DirectX 7 driver, replaced by the native window and the GL driver
+host	SetDX7Host	port-only	the GZ draw / graphic system and the DirectX 7 driver, replaced by the native window and the GL driver
+host	SetCityHost	port-only	the city is created by the city class factory with its CityHost (NativeCity.cpp), not through this GZCOM-side host
+host	SetIMEProxyHost	port-only	the Windows IME proxy; text input comes from SDL in the Linux main
+host	SetPersistHost	port-only	its only method is a diagnostic print (IPersistHost::Diagnostic)
+orphan	IPersistHost::Diagnostic	port-only	a diagnostic print of the persist streams; no production host
+host	SetCookieHTTPHost	gap:online	local-notes/seams/GAPS.md
+host	SetRadioHost	original	the built-in host answers "not using iTunes", the original path on a system without iTunes (rz/Radio.cpp)
+host	SetRadioStationHost	port-only	the disk radio station uses its built-in host (DiskRadioStationHost)
+host	SetPlacementServices	port-only	the simulator takes its placement services from its host at Init (g_host->PlacementServices())
+host	SetGateServices	port-only	the lot developer takes its gate services from the city at Init (city->GateServices())
+host	SetPedestrianHost	port-only	the pedestrian manager gets its host in its constructor
+host	SetVehicleHost	port-only	the vehicle manager and the vehicle get their hosts in their constructors
+host	SetSuitabilityHost	gap:bds-suitability	local-notes/seams/GAPS.md
+host	SetWinFoldersHost	gap:ui-hosts	local-notes/seams/GAPS.md
+host	SetWinGenHost	gap:ui-hosts	local-notes/seams/GAPS.md
+host	SetWinGridHost	gap:ui-hosts	local-notes/seams/GAPS.md
+host	SetWinTextTickerHost	gap:ui-hosts	local-notes/seams/GAPS.md
+host	SetTreeViewServices	gap:ui-hosts	local-notes/seams/GAPS.md
+host	SetDirectoryFilesServices	gap:ui-hosts	local-notes/seams/GAPS.md
+host	SetMeshBuilderHost	gap:ui-hosts	local-notes/seams/GAPS.md
+host	SetResourceCatalogHost	gap:ui-hosts	local-notes/seams/GAPS.md
+default	ITreeViewServices::RunNodeDrag	gap:ui-hosts	local-notes/seams/GAPS.md
+orphan	IFrameworkPlatform::ShowWarningBox	gap:startup-alerts	local-notes/seams/GAPS.md
+orphan	IWinNumberFormatter::CompareStrings	gap:ui-hosts	local-notes/seams/GAPS.md
+orphan	ISLStringHost::LoadText	gap:ui-hosts	local-notes/seams/GAPS.md

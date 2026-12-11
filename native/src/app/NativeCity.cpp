@@ -1,5 +1,6 @@
 #include "rz/LanguageManager.h"
 #include "gz/RZServices.h"
+#include "sc4/SC4UI.h"
 #include "sc4/SC4Utilities.h"
 #include <filesystem>
 // Loading a city file in the native application (see NativeCity.h). The factory and city host are the ones the city probe
@@ -483,6 +484,10 @@ void InstallCityServices(cSC4App& app) {
     hooks.loadText = [](std::uint32_t group, std::uint32_t instance) {
         cRZString text;
         return LoadLocalizedString(group, instance, text) ? std::string(text.ToChar()) : std::string();
+    };
+    // RequestCloseCity(true) (a city opened while one is open): nSC4UI::GenericConfirmationDialog(title, text, null, null)
+    hooks.confirm = [](const std::string& title, const std::string& text) {
+        return nSC4UI::GenericConfirmationDialog(cRZString(title.c_str()), cRZString(text.c_str()), nullptr, nullptr);
     };
     hooks.busy = [](bool) {};
     hooks.flushGraphics = [] {};
