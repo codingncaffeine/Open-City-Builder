@@ -8,6 +8,7 @@
 #include "app/NativeTraffic.h"
 #include "platform/Unwired.h"
 
+#include <functional>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -189,7 +190,7 @@ private:
 // A lot as the traffic simulator sees it; holds a reference while it lives.
 class LotView final : public ITrafficLot {
 public:
-    explicit LotView(cSC4Lot* lot) : lot_(lot) { lot_->AddRef(); }
+    LotView(cSC4Lot* lot, std::function<ITrafficLot*(cSC4Lot*)> viewOf) : lot_(lot), viewOf_(std::move(viewOf)) { lot_->AddRef(); }
     ~LotView() override { lot_->Release(); }
     sc4::cISCPropertyHolder* Properties() override { return &lot_->Properties(); }
     void OccupiedRect(SC4RectInt32& rect) override {
@@ -210,9 +211,14 @@ public:
     }
     int Facing() override { return lot_->GetFacing(); }
     void* Building() override { return lot_->GetBuilding(); }
+    // Windows FinishTripMap (0x0070fef0): lot vslots 0x30 / 0x34 clear flag 0x80; vslot 0xec, the lot's travel designate (+0x50),
+    // lends its trip length to a residential lot without road access.
+    void ClearTripFlag() override { lot_->SetFlags(lot_->GetFlags() & ~0x80); }
+    ITrafficLot* LinkedLot() override { return viewOf_(lot_->GetTravelDesignate()); }
     cSC4Lot* Lot() const { return lot_; }
 private:
     cSC4Lot* lot_;
+    std::function<ITrafficLot*(cSC4Lot*)> viewOf_;
 };
 
 class TrafficHost final : public ITrafficHost {
@@ -457,7 +463,7 @@ public:
         cSC4ZoneDeveloper* developer = ZoneDeveloper();
         if (!developer) return;
         for (cSC4Lot* lot : developer->Lots())
-            if (lot) out.push_back(std::make_unique<LotView>(lot));
+            if (lot) out.push_back(std::make_unique<LotView>(lot, [this](cSC4Lot* other) { return View(other); }));
     }
     // cSC4TrafficSimulator::TrafficSourceIterator::Reset (i386 0x00053fb2): the lot manager's lots (vslot 0x3c), then the
     // neighbors simulator's connections (vslot 0x40 GetAllConnections).
@@ -558,7 +564,7 @@ private:
     ITrafficLot* View(cSC4Lot* lot) {
         if (!lot) return nullptr;
         auto& view = views_[lot];
-        if (!view) view = std::make_unique<LotView>(lot);
+        if (!view) view = std::make_unique<LotView>(lot, [this](cSC4Lot* other) { return View(other); });
         return view.get();
     }
     // spec 4.9.1: GetLineItem(i) then SetFullExpenses; Init made every line (EnsureDepartments), so a missing one is a broken save

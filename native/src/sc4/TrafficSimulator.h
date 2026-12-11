@@ -171,7 +171,7 @@ public:
     virtual void Location(int& x, int& z) { SC4RectInt32 r; OccupiedRect(r); x = r.x0; z = r.z0; }
     virtual int ZoneType() { return 0; }
     virtual bool HasRoadAccess() { return false; }
-    virtual ITrafficLot* LinkedLot() { return nullptr; }            // slot 59: the lot whose trips this one shares (none natively)
+    virtual ITrafficLot* LinkedLot() { return nullptr; }            // lot vslot 0xec, the travel designate (none for a connection)
     virtual int Facing() { return 2; }                              // slot 23: 0..3 (2 leaves a transit switch's rule sides as stored)
     virtual void* Building() { return nullptr; }                    // the lot's building occupant, as an identity only
     virtual void ClearTripFlag() {}                                 // flag 0x80 (FinishTripMap)
