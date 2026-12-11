@@ -1,3 +1,5 @@
+#include <cstdlib>
+#include <cstdio>
 #include "sc4/Disaster.h"
 
 #include <algorithm>
@@ -116,6 +118,7 @@ void cSC4DisasterLayer::DisasterHasBegun(cISC4DisasterInstance* instance) {
         if (g_host) g_host->EmergencyPause();
         StartDamageAssessment();
         if (g_host) g_host->DisableSave();
+        if (std::getenv("SC4_DEBUG")) std::fprintf(stderr, "disaster: began %p: saving disabled\n", static_cast<void*>(instance));
     }
     int x = 0, z = 0;
     GetMostRecentDisasterLocation(instance, &x, &z);                 // vslot 0x80: the cell the message carries

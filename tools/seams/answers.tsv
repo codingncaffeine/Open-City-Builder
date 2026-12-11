@@ -682,3 +682,4 @@ default	IWinBuffer::GetShadeColor	gap:ui-hosts	local-notes/seams/GAPS.md
 default	IWinBuffer::QueryDrawTarget	gap:ui-hosts	local-notes/seams/GAPS.md
 default	IWinBuffer::AsGZBuffer	gap:ui-hosts	local-notes/seams/GAPS.md
 stub	PlayerDriveHost::SetCommandTable	gap:sim-misc	local-notes/seams/GAPS.md
+stub	DealHost::ReportDealStatus	gap:deal-status	local-notes/seams/GAPS.md

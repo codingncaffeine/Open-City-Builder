@@ -99,6 +99,7 @@ bool cSC4ObliterateCity::Init() {
     cSC4ViewInputControl::Init();
     SetCapture();
     host->DisableSave();
+    if (std::getenv("SC4_DEBUG")) std::fprintf(stderr, "obliterate: tool started: saving disabled\n");
     auto* filter = new Filter();
     filter->AddRef();
     filter_ = filter;
