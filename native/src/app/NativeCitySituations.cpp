@@ -26,6 +26,7 @@
 #include "gz/WinFont.h"
 #include "rz/cRZMessage2Standard.h"
 #include "rz/cRZString.h"
+#include "sc4/AutomataControllerManager.h"
 #include "sc4/DispatchVehicleView.h"
 #include "sc4/ViewInputControlCitySituations.h"
 #include "sc4/Advisor.h"
@@ -414,6 +415,21 @@ public:
         if (!view) return false;
         view->GetViewFrustumBoundingBox(boxMin, boxMax);
         return true;
+    }
+    // ActivateSituation of an evade mission (Windows 0x0052777b): SL::spCity vslot 0xbc (the automata controller manager)
+    // vslot 0x14 AddControllerFromTemplateName(target occupant, "mission_pursuit_generator", null), then the controller's
+    // vslot 0x40 SetAutomataGroups(the evade groups the vehicle manager handles).
+    void StartPursuitGenerator(ISituationOccupant* occupant, const std::vector<std::uint32_t>& groups) override {
+        cIGZUnknown* engine = SituationEngineOccupant(occupant);
+        void* raw = nullptr;
+        if (!engine || !engine->QueryInterface(sc4::kGZIID_cISC4Occupant, &raw) || !raw) return;
+        auto* target = static_cast<sc4::cISC4Occupant*>(raw);
+        sc4::cSC4City* city = HostCity();
+        auto* controllers = city ? dynamic_cast<sc4::cSC4AutomataControllerManager*>(city->GetComponent(sc4::CityComponent::AutomataControllerManager)) : nullptr;
+        sc4::cSC4AutomataController* generator =
+            controllers ? controllers->AddControllerFromTemplateName(target, cRZString("mission_pursuit_generator"), nullptr) : nullptr;
+        if (generator) generator->SetAutomataGroups(groups);
+        target->Release();
     }
     void RegisterTargetOccupant(ISituationOccupant* occupant, bool add) override {
         sc4::cISC4GameDataRegistry* registry = NativeGameDataRegistry();

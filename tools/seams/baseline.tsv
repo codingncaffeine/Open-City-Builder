@@ -9,7 +9,6 @@ default	cISC4VisualEffect::SetTransform
 default	cRZSystemService::GetServiceTickPriority
 default	IAutomataManagerHost::Report
 default	IAutomataStateAttachment::Slot3
-default	ICitySituationManagerHost::StartPursuitGenerator
 default	ICommandSystemSupportHost::InstallCrashReporter
 default	IControllerManagerHost::Report
 default	ICursorPlatform::HasGraphicsSystem
