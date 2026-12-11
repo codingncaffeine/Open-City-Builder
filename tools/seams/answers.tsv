@@ -631,13 +631,13 @@ stub	GameAudioAdapter::Shutdown	gap:audio-adapter	local-notes/seams/GAPS.md
 stub	GameAudioAdapter::StopAll	gap:audio-adapter	local-notes/seams/GAPS.md
 stub	GameAudioAdapter::SetMasterVolume	gap:audio-adapter	local-notes/seams/GAPS.md
 stub	SdlVoice::SetPan	gap:audio-adapter	local-notes/seams/GAPS.md
-stub	GroupFilter::IsOccupantTypeIncluded	gap:occupant-filters	local-notes/seams/GAPS.md
-stub	GroupFilter::IsPropertyHolderIncluded	gap:occupant-filters	local-notes/seams/GAPS.md
-stub	ScrubberDemolishFilter::IsOccupantTypeIncluded	gap:occupant-filters	local-notes/seams/GAPS.md
-stub	SurfaceNetworkFilter::IsOccupantTypeIncluded	gap:occupant-filters	local-notes/seams/GAPS.md
-stub	SurfaceNetworkFilter::IsPropertyHolderIncluded	gap:occupant-filters	local-notes/seams/GAPS.md
-stub	DemolishByNetworksFilter::IsOccupantTypeIncluded	gap:occupant-filters	local-notes/seams/GAPS.md
-stub	LayerFilter::IsOccupantTypeIncluded	gap:occupant-filters	local-notes/seams/GAPS.md
+stub	GroupFilter::IsOccupantTypeIncluded	original	these filters only go to occupant manager queries, which call IsOccupantIncluded alone (OccupantManager.cpp); type / holder tests are asked only by the model maker of its own filter
+stub	GroupFilter::IsPropertyHolderIncluded	original	these filters only go to occupant manager queries, which call IsOccupantIncluded alone (OccupantManager.cpp); type / holder tests are asked only by the model maker of its own filter
+stub	ScrubberDemolishFilter::IsOccupantTypeIncluded	original	these filters only go to occupant manager queries, which call IsOccupantIncluded alone (OccupantManager.cpp); type / holder tests are asked only by the model maker of its own filter
+stub	SurfaceNetworkFilter::IsOccupantTypeIncluded	original	these filters only go to occupant manager queries, which call IsOccupantIncluded alone (OccupantManager.cpp); type / holder tests are asked only by the model maker of its own filter
+stub	SurfaceNetworkFilter::IsPropertyHolderIncluded	original	these filters only go to occupant manager queries, which call IsOccupantIncluded alone (OccupantManager.cpp); type / holder tests are asked only by the model maker of its own filter
+stub	DemolishByNetworksFilter::IsOccupantTypeIncluded	original	these filters only go to occupant manager queries, which call IsOccupantIncluded alone (OccupantManager.cpp); type / holder tests are asked only by the model maker of its own filter
+stub	LayerFilter::IsOccupantTypeIncluded	original	these filters only go to occupant manager queries, which call IsOccupantIncluded alone (OccupantManager.cpp); type / holder tests are asked only by the model maker of its own filter
 stub	ResidentialHost::CellWorkforce	gap:sim-misc	local-notes/seams/GAPS.md
 stub	ResidentialHost::GlobalWorkforce	gap:sim-misc	local-notes/seams/GAPS.md
 stub	ResidentialHost::CellLifeExpectancyBase	gap:sim-misc	local-notes/seams/GAPS.md
