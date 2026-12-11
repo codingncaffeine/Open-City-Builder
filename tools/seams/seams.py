@@ -151,7 +151,13 @@ for f, s2 in code.items():
         if m.group(1) in COM_PLUMBING: continue   # COM plumbing
         if "\n" in b.strip() or not const.match(b): continue
         line = s2[:m.start()].count("\n") + 1
-        rows.append(("stub", f"{rel(f)}:{line}", m.group(1), " ".join(b.split()), "constant override"))
+        owner = None   # the innermost class or struct whose body holds the override
+        for name, _, body, at in classes(s2):
+            if at < m.start() < at + len(body) + 400 + len(name) and (owner is None or at > owner[1]):
+                start = s2.index("{", at) + 1
+                if start <= m.start() < start + len(body): owner = (name, at)
+        seam = f"{owner[0]}::{m.group(1)}" if owner else m.group(1)
+        rows.append(("stub", f"{rel(f)}:{line}", seam, " ".join(b.split()), "constant override"))
 # raw function-pointer members, never assigned
 for f, s2 in code.items():
     if not f.endswith((".h", ".hpp")): continue

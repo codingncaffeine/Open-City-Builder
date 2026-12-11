@@ -392,10 +392,10 @@ src/sc4/PowerPoleOccupant.cpp
 src/sc4/UndergroundConnectionOccupant.cpp
 src/sc4/UndergroundOccupant.cpp
 src/tools/city_probe_hostglobals.cpp
-src/app/hosts/IfaceIAutomatonHost.cpp
-src/app/hosts/IfaceIPedestrianHost.cpp
-src/app/hosts/IfaceITrafficAutomatonHost.cpp
-src/app/hosts/IfaceIVehicleHost.cpp
+src/tools/hosts/IfaceIAutomatonHost.cpp
+src/tools/hosts/IfaceIPedestrianHost.cpp
+src/tools/hosts/IfaceITrafficAutomatonHost.cpp
+src/tools/hosts/IfaceIVehicleHost.cpp
 src/tools/watercraft_neutral.cpp
 src/tools/automata_base_handle.cpp
 src/app/hosts/StubNetworkLotManager.cpp

@@ -5,7 +5,7 @@
 #include "sc4/PlainSerializableAdapter.h"
 
 namespace sc4 {
-IPedestrianHost* NewStubIPedestrianHost();   // app/hosts/IfaceIPedestrianHost.cpp
+IPedestrianHost* NewStubIPedestrianHost();   // tools/hosts/IfaceIPedestrianHost.cpp
 extern IPedestrianHost* g_loadPedestrianHost;   // tools/city_probe_hostglobals.cpp; the game sets the native one
 }  // namespace sc4
 

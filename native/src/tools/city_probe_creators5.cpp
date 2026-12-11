@@ -9,9 +9,9 @@
 #include "sc4/PlainSerializableAdapter.h"
 
 namespace sc4 {
-ITrafficAutomatonHost* NewStubITrafficAutomatonHost();   // app/hosts/IfaceITrafficAutomatonHost.cpp
-IAutomatonHost* NewStubIAutomatonHost();                  // app/hosts/IfaceIAutomatonHost.cpp
-IVehicleHost* NewStubIVehicleHost();                      // app/hosts/IfaceIVehicleHost.cpp
+ITrafficAutomatonHost* NewStubITrafficAutomatonHost();   // tools/hosts/IfaceITrafficAutomatonHost.cpp
+IAutomatonHost* NewStubIAutomatonHost();                  // tools/hosts/IfaceIAutomatonHost.cpp
+IVehicleHost* NewStubIVehicleHost();                      // tools/hosts/IfaceIVehicleHost.cpp
 extern ITrafficAutomatonHost* g_loadTrafficHost;          // tools/city_probe_hostglobals.cpp; the game sets the native one
 extern IVehicleHost* g_loadVehicleHost;                    // tools/city_probe_hostglobals.cpp; the game sets the native one
 }  // namespace sc4

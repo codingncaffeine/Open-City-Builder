@@ -633,10 +633,10 @@ src/gz/gzcom_creators/cSC4SubwayOccupant.cpp
 src/gz/gzcom_creators/cSC4SubwayConnectionOccupant.cpp
 src/gz/gzcom_creators/cSC4CitySituationAdvice.cpp
 src/app/NativeCityClassesAutomata.cpp
-src/app/hosts/IfaceITrafficAutomatonHost.cpp
-src/app/hosts/IfaceIAutomatonHost.cpp
-src/app/hosts/IfaceIVehicleHost.cpp
-src/app/hosts/IfaceIPedestrianHost.cpp
+src/tools/hosts/IfaceITrafficAutomatonHost.cpp
+src/tools/hosts/IfaceIAutomatonHost.cpp
+src/tools/hosts/IfaceIVehicleHost.cpp
+src/tools/hosts/IfaceIPedestrianHost.cpp
 src/app/NativeCityView.cpp
 src/app/NativeModelMaker.cpp
 src/app/NativeCityUi.cpp
