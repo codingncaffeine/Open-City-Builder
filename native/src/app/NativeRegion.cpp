@@ -795,7 +795,23 @@ public:
     }
     void* CurrentCity() override { return NativeCurrentRegionalCity(); }
     double CurrentCityFunds() override { sc4::cSC4BudgetSimulator* b = Budget(); return b ? double(b->GetTotalFunds()) : 0.0; }
-    void ReportDealStatus(bool, sc4::cSC4NeighborDeal*) override {}
+    // sReportDealStatus<cSC4NeighborDeal>(post, 0, deal) (Windows 0x006cf5c0): message 0xea418d8f with data1 0 and the deal as
+    // its object, posted (SetAmount sends it at once) on SL::spMS2
+    void ReportDealStatus(bool post, sc4::cSC4NeighborDeal* deal) override {
+        cIGZUnknown* object = nullptr;
+        if (deal && !deal->QueryInterface(1, reinterpret_cast<void**>(&object))) return;
+        if (SL::spMS2) {
+            auto* message = new cRZMessage2Standard();
+            message->AddRef();
+            message->SetType(0xea418d8fu);
+            message->SetData1(0);
+            message->SetIGZUnknown(object);
+            if (post) SL::spMS2->MessagePost(message, false);
+            else SL::spMS2->MessageSend(message);
+            message->Release();
+        }
+        if (object) object->Release();
+    }
     double CurrentRegionalCityBudget() override {
         cISC4RegionalCity* city = NativeCurrentRegionalCity();
         return city ? Concrete(city)->GetBudget() : 0.0;
