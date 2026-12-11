@@ -8,9 +8,9 @@ using namespace lua5;
 static int g_fail = 0;
 #define CHECK(c) do { if (!(c)) { std::printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); ++g_fail; } } while (0)
 
-static int g_alerts = 0;
+[[maybe_unused]] static int g_alerts = 0;
 static int fnAlert(lua_State*) { ++g_alerts; return 0; }
-static int g_reports = 0, g_reportStatus = 0;
+[[maybe_unused]] static int g_reports = 0, g_reportStatus = 0;
 static void reporter(cGZLua5Thread*, int status, const char*) { ++g_reports; g_reportStatus = status; }
 
 struct Factory : IThreadFactory {

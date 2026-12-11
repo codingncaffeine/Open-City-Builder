@@ -20,7 +20,7 @@ constexpr std::uint32_t kLeafClass = 0xaaaa0002;
 constexpr std::uint32_t kEarlyClass = 0xaaaa0000;   // sorts first: its record is written and closed before kNodeClass's
 
 // A serializable with a value and an optional child reference written through the class-object layer.
-class Node : public cIGZSerializable {
+class Node final : public cIGZSerializable {
 public:
     explicit Node(std::uint32_t classId) : classId_(classId) {}
     bool QueryInterface(std::uint32_t iid, void** out) override {

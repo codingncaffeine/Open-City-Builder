@@ -295,13 +295,14 @@ public:
         out = byte != 0;
         return true;
     }
-    // Windows cSTETerrainView3D::ReadPlumbingTuningData (0x00755c50): a color property is four bytes R, G, B, A, kept as the
-    // ARGB word A << 24 | R << 16 | G << 8 | B.
+    // Windows cSTETerrainView3D::ReadPlumbingTuningData (0x00755c50): a color property is four bytes R, G, B, A, which Windows keeps
+    // as the ARGB word A << 24 | R << 16 | G << 8 | B. The port's vertex takes the color as R, G, B, A bytes (memcpy of the word,
+    // like the defaults in DrawPlumbingInfo), so the word here holds the bytes in that memory order.
     bool ReadPlumbingColor(std::uint32_t id, std::uint32_t& out) override {
         cIGZVariant* value = Property(id);
         const std::uint8_t* p = value && value->GetCount() >= 4 ? value->RefUint8() : nullptr;
         if (!p) return false;
-        out = std::uint32_t(p[3]) << 24 | std::uint32_t(p[0]) << 16 | std::uint32_t(p[1]) << 8 | p[2];
+        std::memcpy(&out, p, 4);
         return true;
     }
     // Windows cSTETerrainView3D::SetDisplayGridFlag (0x00755e80): the terrain (+0x14) vslot 0x110 RedisplayTerrain(false, false,

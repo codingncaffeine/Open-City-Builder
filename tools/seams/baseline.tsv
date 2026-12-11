@@ -19,14 +19,8 @@ default	IFlameEffect::Reserved
 default	IFontSysHost::LogLiveFontAtShutdown
 default	IFoundationModelHost::TouchRenderer
 default	IGlyphTextureHost::StringTextureCacheKB
-default	ILandfillEffect::IsRunning
-default	ILandfillOccupantRef::TextureKind
 default	IPipeBurstHost::RegisterShutdownCallback
 default	IProtectionStation::Object
-default	IPylonOccupant::GetDispatchState
-default	IPylonOccupant::GetUIState
-default	IQueryDebugReadouts::GrowthLockDay
-default	IQueryDebugReadouts::GrowthLockdownDays
 default	IResidentialOccupant::LotCenter
 default	IResidentialOccupant::Object
 default	ISituationOccupant::DisplayName
@@ -60,7 +54,6 @@ default	IWinFont::FormatForEllipsis
 default	IWinFont::GlyphHeight
 default	IWinFont::MeasureTextWidth
 default	IWinFont::WordsToFitInWidth
-default	IWinMapViewMarkedCells::SetMarkedCells
 default	IZoneToolHost::CreateTileOutlineEffect
 hook	apply
 hook	bufferOf

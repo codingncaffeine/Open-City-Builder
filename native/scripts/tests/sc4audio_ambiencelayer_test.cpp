@@ -253,7 +253,7 @@ struct FakeHost final : IAmbienceLayerHost {
 // ---------------------------------------------------------------- helpers
 constexpr std::uint32_t kLayerId = 0x1234;
 
-static FakeHost* g_host;
+[[maybe_unused]] static FakeHost* g_host;
 static FakeServer* g_server;
 static FakeGame* g_game;
 

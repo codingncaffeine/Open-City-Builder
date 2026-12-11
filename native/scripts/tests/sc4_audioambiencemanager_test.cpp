@@ -1041,9 +1041,9 @@ void TestOccupantMessages() {
     CHECK_EQ(f.host.sound.posted[0][3], 1u);
     CHECK_EQ(f.host.sound.posted[1][0], 0xca45190fu);
     CHECK_EQ(f.host.sound.posted[1][1], instance);
-    CHECK_EQ(f.host.sound.posted[1][2], 100);
-    CHECK_EQ(f.host.sound.posted[1][3], 10);
-    CHECK_EQ(f.host.sound.posted[1][4], 200);
+    CHECK_EQ(f.host.sound.posted[1][2], 100u);
+    CHECK_EQ(f.host.sound.posted[1][3], 10u);
+    CHECK_EQ(f.host.sound.posted[1][4], 200u);
     CHECK_EQ(f.host.sound.posted[2][0], 0xea451903u);
     CHECK_EQ(f.host.sound.posted[2][1], 0x5002u);
     CHECK_EQ(f.host.sound.posted[2][3], 0u);      // the second sound is posted with flag false
@@ -1151,9 +1151,9 @@ void TestAlarms() {
     CHECK_EQ(f.host.sound.posted[0][3], 1u);
     CHECK_EQ(f.host.sound.posted[1][0], 0xca45190fu);
     CHECK_EQ(f.host.sound.posted[1][1], 1000u);
-    CHECK_EQ(f.host.sound.posted[1][2], 64);
-    CHECK_EQ(f.host.sound.posted[1][3], 0);
-    CHECK_EQ(f.host.sound.posted[1][4], 128);
+    CHECK_EQ(f.host.sound.posted[1][2], 64u);
+    CHECK_EQ(f.host.sound.posted[1][3], 0u);
+    CHECK_EQ(f.host.sound.posted[1][4], 128u);
     // It does not fire again in the same minute (the last clock reading was updated).
     f.host.sound.posted.clear();
     CHECK(manager->OnTick(16));
@@ -1358,8 +1358,8 @@ void TestAutomatonAndRailway() {
     CHECK(f.host.sound.posted.size() == 1);
     CHECK_EQ(f.host.sound.posted[0][0], 0xca45190fu);
     CHECK_EQ(f.host.sound.posted[0][1], static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(&occupant)) + 0x8001u);
-    CHECK_EQ(f.host.sound.posted[0][2], 48);
-    CHECK_EQ(f.host.sound.posted[0][4], 96);
+    CHECK_EQ(f.host.sound.posted[0][2], 48u);
+    CHECK_EQ(f.host.sound.posted[0][4], 96u);
 
     // An unknown kind does nothing but answers true.
     automatonMessage.SetData2(7);
@@ -1389,8 +1389,8 @@ void TestAutomatonAndRailway() {
     CHECK_EQ(f.host.sound.posted[0][2], static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(&automaton)));
     CHECK_EQ(f.host.sound.posted[0][3], 1u);
     CHECK_EQ(f.host.sound.posted[1][0], 0xca45190fu);
-    CHECK_EQ(f.host.sound.posted[1][2], 48);
-    CHECK_EQ(f.host.sound.posted[1][4], 96);
+    CHECK_EQ(f.host.sound.posted[1][2], 48u);
+    CHECK_EQ(f.host.sound.posted[1][4], 96u);
     // the wrong type answers false when it reaches the railway-crossing handler; the manager's own
     // dispatch answers true for the types it has no handler for (0x12345678 is not registered).
     FakeMessage crossingWithoutAutomaton;
@@ -1426,9 +1426,9 @@ void TestDoEvent() {
     player.refs = 1;
     CHECK(manager->DoEvent(&event));
     CHECK(player.count("InitializeFromResourceKey") == 1);
-    CHECK_EQ(player.lastKey.type, 0x2026960b);
-    CHECK_EQ(player.lastKey.group, 0x11);
-    CHECK_EQ(player.lastKey.instance, 0x22);
+    CHECK_EQ(player.lastKey.type, 0x2026960bu);
+    CHECK_EQ(player.lastKey.group, 0x11u);
+    CHECK_EQ(player.lastKey.instance, 0x22u);
     CHECK(player.refs == 1);      // released
 
     // A failed load is reported to the host log.

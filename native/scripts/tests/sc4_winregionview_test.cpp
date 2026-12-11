@@ -98,7 +98,7 @@ struct FakeCanvas final : ITiledScrollingCanvas {
 };
 
 struct FakeEffect final : IRegionViewEffect {
-    static int created;
+    [[maybe_unused]] static int created;
     static int stopped;
     int refs = 0;                     // CreateEffect hands out one counted reference
     int starts = 0;

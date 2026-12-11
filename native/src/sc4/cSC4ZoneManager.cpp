@@ -171,7 +171,11 @@ bool cSC4ZoneManager::PlaceZone(SC4CellRegion<int>& region, int zoneType, bool c
             if (checkTerrain && type != 0 && type != 15) {
                 const float limit = developmentCost_[type];
                 const float value = host.CellDevelopmentCost(x, z);
-                if (limit <= value && value != limit) { clearCell(x, z); continue; }
+                if (limit <= value && value != limit) {
+                    if (std::getenv("SC4_ZONEDEBUG")) std::fprintf(stderr, "zone: cell %d,%d left out: slope %.3f over the limit %.3f\n", x, z, value, limit);
+                    clearCell(x, z);
+                    continue;
+                }
             }
             cSC4Lot* lot = host.LotAt(x, z);
             if (!lot) {
@@ -191,7 +195,11 @@ bool cSC4ZoneManager::PlaceZone(SC4CellRegion<int>& region, int zoneType, bool c
                 const int kind = host.LotKind(lot);
                 if (kind > 15 || ((0x9800u >> kind) & 1u) == 0) {
                     if (type == 0 || !host.LotCompatibleWithZone(lot, type)) {
-                        if (host.LotIsProtected(lot) && checkTerrain) { clearCell(x, z); continue; }
+                        if (host.LotIsProtected(lot) && checkTerrain) {
+                            if (std::getenv("SC4_ZONEDEBUG")) std::fprintf(stderr, "zone: cell %d,%d left out: protected lot\n", x, z);
+                            clearCell(x, z);
+                            continue;
+                        }
                         if (std::find(demolish.begin(), demolish.end(), lot) == demolish.end()) demolish.push_back(lot);
                     }
                 } else {

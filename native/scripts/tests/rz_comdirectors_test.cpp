@@ -14,7 +14,7 @@ struct Product final : cIGZUnknown {
     std::uint32_t Release() override { if (--refs == 0) { delete this; return 0; } return refs; }
 };
 struct Service final : cIGZUnknown {
-    static int released;
+    [[maybe_unused]] static int released;
     bool QueryInterface(std::uint32_t, void**) override { return false; }
     std::uint32_t AddRef() override { return 1; }
     std::uint32_t Release() override { ++released; return 0; }

@@ -56,7 +56,7 @@ int main() {
     CHECK(b && b->x == 1.0f && b->z == 2.0f && b->value == 0x1234 && b->id == 77 &&
           b->extra.size() == 2 && b->extra[0] == 5);
     CHECK(cfg.HasObjectsOfType(3) && cfg.GetPrimaryFoundationConfigurationObject()->value == 0x55);
-    cGZPersistResourceKey k2;
+    [[maybe_unused]] cGZPersistResourceKey k2;
     cRZString out;
     cfg.GetName(out);
     CHECK(std::string(out.ToChar()) == "Test lot");

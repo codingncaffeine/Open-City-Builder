@@ -582,7 +582,7 @@ struct FakeHost final : IConstructionOccupantHost {
     }
 };
 
-FakeHost* g_host = nullptr;
+[[maybe_unused]] FakeHost* g_host = nullptr;
 
 cSC4ConstructionOccupant* MakeOccupant() {
     auto* occupant = new cSC4ConstructionOccupant();

@@ -398,7 +398,7 @@ void TestTokens() {
     CHECK(system.lua.code.empty());
 
     // The Lua path: "_dasd_=(TOKEN)", the prefix stripped; s@ = "%i", m@ = money, p@ = number + "%".
-    system.lua.result = {FakeLua::Number, 42.9};
+    system.lua.result = {FakeLua::Number, 42.9, {}, nullptr, 0};
     CHECK_EQ(Run(system, "s@g_residents", &ok), std::string("42"));
     CHECK(ok);
     CHECK(!system.lua.code.empty() && system.lua.code.back() == "_dasd_=(g_residents)");
@@ -429,7 +429,7 @@ void TestTokens() {
     CHECK_EQ(Run(system, "m@missing", &ok), std::string("%UNKNOWN TOKEN --missing--%"));
     CHECK(!ok);
     system.lua.status = 1;
-    system.lua.result = {FakeLua::Number, 1};
+    system.lua.result = {FakeLua::Number, 1, {}, nullptr, 0};
     CHECK_EQ(Run(system, "broken(", &ok), std::string("%UNKNOWN TOKEN --broken(--%"));
     CHECK(!ok);
 

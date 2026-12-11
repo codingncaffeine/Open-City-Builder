@@ -55,7 +55,7 @@ int main() {
         if (v.GetTileCount() != 2 || v.GetTile(1).subTiles[0].x != 256) { std::printf("FAIL 512x256\n"); ++failures; }
         cRZTileSetup z;
         z.Init({1, 1}, 16, 256, 1);
-        if (z.GetTileCount() != 1 || z.GetTile(0).size.width != 32 && z.GetTile(0).size.width != 16) { std::printf("FAIL 1x1\n"); ++failures; }
+        if (z.GetTileCount() != 1 || (z.GetTile(0).size.width != 32 && z.GetTile(0).size.width != 16)) { std::printf("FAIL 1x1\n"); ++failures; }
     }
     for (int w : {1, 2, 3, 15, 16, 17, 31, 33, 64, 100, 127, 128, 129, 255, 256, 257, 300, 511, 512, 513, 640, 800, 1000})
         for (int h : {1, 5, 16, 17, 31, 64, 100, 128, 255, 256, 257, 300, 480, 513, 768})

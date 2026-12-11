@@ -165,6 +165,8 @@ public:
     bool Init() override { return p_.Init(); }
     bool Shutdown() override { return p_.Shutdown(); }
     void SetUIState(std::uint32_t state) override { p_.SetUIState(static_cast<std::int32_t>(state)); }
+    std::uint32_t GetUIState() const override { return static_cast<std::uint32_t>(p_.GetUIState()); }   // pylon [7]
+    tDispatchState GetDispatchState() const override { return static_cast<tDispatchState>(p_.GetDispatchState()); }   // pylon [12]
     void SetDispatchType(tDispatchType type) override { p_.SetDispatchType(static_cast<std::int32_t>(type)); }
     tDispatchType GetDispatchType() const override { return static_cast<tDispatchType>(p_.GetDispatchType()); }
     void SetDispatchState(tDispatchState state) override { p_.SetDispatchState(static_cast<std::int32_t>(state)); }

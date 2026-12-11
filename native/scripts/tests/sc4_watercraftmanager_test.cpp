@@ -889,7 +889,7 @@ int main() {
                 if (host.waterCells.count({x, z})) continue;
                 host.waterCells[{x, z}] = true;
                 found = true;
-                const int recordedX = x, recordedZ = z;
+                [[maybe_unused]] const int recordedX = x, recordedZ = z;
                 if (manager.GetRandomCreationPoint(0x4413, farCenter, 0.0f, 0.0f, farPosition, 0, nullptr))
                     CHECK(host.lastPointInCity.x >= 0.0f && host.lastPointInCity.x < static_cast<float>(kCitySize) &&
                           std::fabs(host.lastPointInCity.x - static_cast<float>(recordedX)) < 0.001f);

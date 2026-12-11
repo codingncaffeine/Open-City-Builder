@@ -134,7 +134,7 @@ public:
     virtual std::uint16_t GetCallNumber() const = 0;                      // [14] 0x70
     virtual void SetSourceOccupant(cISC4Occupant* occupant) = 0;          // [17] 0x88
     virtual cISC4Occupant* GetSourceOccupant() const = 0;                 // [18] 0x90
-    // The two slots only the dispatch tool reads (defaults for the manager's tests).
+    // The two slots only the dispatch tool reads (the pylon view forwards them; defaults for the manager's tests).
     virtual std::uint32_t GetUIState() const { return 1; }                // [7] 0x38
     virtual tDispatchState GetDispatchState() const { return kDispatchStateIdle; }   // [12] 0x60
 };

@@ -102,7 +102,7 @@ struct ToolRecord {
 class NmFakeTool final : public INetworkManagerTool {
 public:
     NmFakeTool(std::shared_ptr<ToolRecord> record, int type) : record_(std::move(record)) { record_->type = type; }
-    bool QueryInterface(std::uint32_t iid, void** out)  {
+    bool QueryInterface(std::uint32_t iid, void** out) override {
         if (iid != 1) return false;
         *out = this;
         AddRef();

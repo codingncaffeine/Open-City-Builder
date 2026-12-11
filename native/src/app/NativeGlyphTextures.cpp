@@ -9,6 +9,7 @@
 
 #include "app/NativeGraphics.h"
 #include "app/NativeModelMaker.h"
+#include "app/NativeRenderProperties.h"
 #include "gz/WinFont.h"
 #include "sc4/GlyphTextureManager.h"
 #include "sc4/ServiceLocator.h"
@@ -33,6 +34,8 @@ struct Host final : sc4::IGlyphTextureHost {
         return fonts && fonts->Available() ? fonts->Font(id) : nullptr;
     }
     bool HasFont(std::uint32_t id) override { return FontFor(id) != nullptr; }
+    // render property int 23 kStringTextureCacheSize (KB; 1024 unless the graphics rules set it)
+    std::uint32_t StringTextureCacheKB() override { return static_cast<std::uint32_t>(RenderInt(kRenderIntStringTextureCacheSize)); }
     void MeasureText(std::uint32_t id, const char* text, std::uint32_t length, int& width, int& height) override {
         width = height = 0;
         gz::IWinFont* font = FontFor(id);

@@ -538,11 +538,11 @@ struct FakeHost final : IAutomataManagerHost {
 };
 
 // ---- property helpers ------------------------------------------------------------------------------------------------------
-void AddUint(cSCPropertyHolder& holder, std::uint32_t id, std::uint32_t value) {
+[[maybe_unused]] void AddUint(cSCPropertyHolder& holder, std::uint32_t id, std::uint32_t value) {
     cRZVariant variant(value);
     holder.AddProperty(id, &variant, false);
 }
-void AddFloat(cSCPropertyHolder& holder, std::uint32_t id, float value) {
+[[maybe_unused]] void AddFloat(cSCPropertyHolder& holder, std::uint32_t id, float value) {
     cRZVariant variant;
     variant.SetValFloat32(value);
     holder.AddProperty(id, &variant, false);
@@ -557,21 +557,21 @@ void AddByte(cSCPropertyHolder& holder, std::uint32_t id, std::uint8_t value) {
     variant.SetValUint8(value);
     holder.AddProperty(id, &variant, false);
 }
-void AddString(cSCPropertyHolder& holder, std::uint32_t id, const char* value) {
+[[maybe_unused]] void AddString(cSCPropertyHolder& holder, std::uint32_t id, const char* value) {
     cRZString text(value);
     holder.AddProperty(id, text, false);
 }
-void AddFloatArray(cSCPropertyHolder& holder, std::uint32_t id, std::initializer_list<float> values) {
+[[maybe_unused]] void AddFloatArray(cSCPropertyHolder& holder, std::uint32_t id, std::initializer_list<float> values) {
     cRZVariant variant;
     variant.RefFloat32(values.begin(), static_cast<std::uint32_t>(values.size()));
     holder.AddProperty(id, &variant, false);
 }
-void AddUintArray(cSCPropertyHolder& holder, std::uint32_t id, std::initializer_list<std::uint32_t> values) {
+[[maybe_unused]] void AddUintArray(cSCPropertyHolder& holder, std::uint32_t id, std::initializer_list<std::uint32_t> values) {
     cRZVariant variant;
     variant.RefUint32(values.begin(), static_cast<std::uint32_t>(values.size()));
     holder.AddProperty(id, &variant, false);
 }
-void AddByteArray(cSCPropertyHolder& holder, std::uint32_t id, std::initializer_list<std::uint8_t> values) {
+[[maybe_unused]] void AddByteArray(cSCPropertyHolder& holder, std::uint32_t id, std::initializer_list<std::uint8_t> values) {
     cRZVariant variant;
     variant.RefUint8(values.begin(), static_cast<std::uint32_t>(values.size()));
     holder.AddProperty(id, &variant, false);

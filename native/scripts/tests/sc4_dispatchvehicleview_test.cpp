@@ -36,7 +36,7 @@ struct DrawCall {
     cS3DTransform transform;
 };
 std::vector<DrawCall> g_calls;
-void Record(DrawCall::Kind kind) { g_calls.push_back(DrawCall{kind}); }
+void Record(DrawCall::Kind kind) { DrawCall call{}; call.kind = kind; g_calls.push_back(call); }
 int Count(DrawCall::Kind kind) {
     int n = 0;
     for (const DrawCall& call : g_calls) n += call.kind == kind;

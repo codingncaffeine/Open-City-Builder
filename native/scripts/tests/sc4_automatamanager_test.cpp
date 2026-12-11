@@ -545,7 +545,7 @@ void AddBool(cSCPropertyHolder& holder, std::uint32_t id, bool value) {
     variant.SetValBool(value);
     holder.AddProperty(id, &variant, false);
 }
-void AddByte(cSCPropertyHolder& holder, std::uint32_t id, std::uint8_t value) {
+[[maybe_unused]] void AddByte(cSCPropertyHolder& holder, std::uint32_t id, std::uint8_t value) {
     cRZVariant variant;
     variant.SetValUint8(value);
     holder.AddProperty(id, &variant, false);

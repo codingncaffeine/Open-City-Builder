@@ -185,7 +185,7 @@ tControllerTemplate* NewTemplate(const char* name, std::uint32_t type = kControl
     t->radius = 20.0f;
     return t;
 }
-std::string S(const cIGZString& s) { return std::string(s.ToChar(), s.Strlen()); }
+[[maybe_unused]] std::string S(const cIGZString& s) { return std::string(s.ToChar(), s.Strlen()); }
 
 cRZMessage2Standard* Msg(std::uint32_t type) {
     auto* m = new cRZMessage2Standard();

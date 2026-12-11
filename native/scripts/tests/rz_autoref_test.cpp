@@ -31,7 +31,8 @@ int main() {
         CHECK(a.refs == 1 && b.refs == 1);
         copy = p;                                       // operator=(const cRZAutoRefCount&)
         CHECK(a.refs == 2 && b.refs == 0);
-        copy = copy;                                    // self assignment is safe
+        auto& same = copy;
+    copy = same;                                    // self assignment is safe
         CHECK(a.refs == 2);
         // AsPPVoidParam releases and returns the emptied slot (used before an out-parameter call)
         cRZAutoRefCount<Obj>* slot = copy.AsPPVoidParam();

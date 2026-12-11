@@ -46,7 +46,7 @@ struct City final : cISC4City {
     void SetCitySaveFilePath(const cIGZString& p) override { path = p.ToChar(); }
     void SetCityNameChanged(bool) override {}
     bool IsSaveDisabled() const override { return saveDisabled; }
-    static inline bool destroyed = false;
+    [[maybe_unused]] static inline bool destroyed = false;
 };
 
 struct Regional final : cISC4RegionalCity {

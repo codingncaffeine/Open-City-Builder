@@ -36,7 +36,7 @@ struct Recorder final : cGZWin {
     std::vector<cGZMessage> got;
     bool DoMessage(cGZMessage& m) override { got.push_back(m); return true; }
 };
-struct Variant final : cIGZVariant {
+struct Variant : cIGZVariant {
     // only the three members the customizer uses
 };
 

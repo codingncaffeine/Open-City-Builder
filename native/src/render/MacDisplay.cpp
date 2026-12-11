@@ -28,7 +28,7 @@ void* sMainWindow = nullptr;
 std::int32_t sCurrentWidth = 0, sCurrentHeight = 0, sCurrentDepth = 0;
 float sXScale = 0, sYScale = 0;
 std::int32_t sSwapCount = 0;
-OpaqueContextRef* sContextRef = nullptr;
+[[maybe_unused]] OpaqueContextRef* sContextRef = nullptr;
 std::vector<MacResItem> sResolutions, sNativeResolutions;
 std::int32_t sMaxWindowWidth = 0, sMaxWindowHeight = 0;
 std::int32_t sSystemLock = 0;

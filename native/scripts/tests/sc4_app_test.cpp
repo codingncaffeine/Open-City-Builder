@@ -361,7 +361,7 @@ int main() {
         a->StartupHooks().messageBox = [&](const std::string& text, const std::string&) { alerts.push_back(text); };
         a->StartupHooks().initializeManager = [&](const char* name, cIGZUnknown*) { initialized.push_back(name); };
         for (const char* name : {"cSC4GlyphTextureManager", "cSCStringDetokenizer", "cSLWinLocationSaver", "cSC4FeatureManager", "cSC4ToolTipManager", "cSC4MissingPluginDataReporter", "cSC4Nation"}) {
-            a->SetServiceFactory(name, [] () -> cIGZUnknown* { static int dummy; return reinterpret_cast<cIGZUnknown*>(new Object()); });
+            a->SetServiceFactory(name, [] () -> cIGZUnknown* { return reinterpret_cast<cIGZUnknown*>(new Object()); });
         }
         graphics.ready = false;
         CHECK(!a->Init());

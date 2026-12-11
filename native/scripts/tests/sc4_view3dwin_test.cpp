@@ -2666,7 +2666,7 @@ int main() {
         host.compassWindows = host.compassAttaches = host.toolbarButtons = host.mapViewInits = 0;
         host.advisorWindow = FakeAdvisorWindow();
 
-        FakeBuffer skin, background, icon, costBuffer, alertImage;
+        [[maybe_unused]] FakeBuffer skin, background, icon, costBuffer, alertImage;
         host.images.clear();
         host.images[kToolbarButtonSkinInstance] = &skin;
         host.images[kCursorTextBoxImageInstance] = &background;
