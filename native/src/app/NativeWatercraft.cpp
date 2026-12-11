@@ -457,6 +457,17 @@ public:
     IAutomatonModel* CreateModel(const cGZPersistResourceKey& key) override { return A()->CreateModel(key); }
     IAutomatonModel* CreateAnimatedModel(const cGZPersistResourceKey& key) override { return A()->CreateAnimatedModel(key); }
     void DestroyModel(IAutomatonModel* model) override { A()->DestroyModel(model); }
+    bool LightingAvailable() override { return A()->LightingAvailable(); }
+    void ViewZoomAndRotation(int& zoom, int& rotation) override { A()->ViewZoomAndRotation(zoom, rotation); }
+    bool PlayerDriveCell(std::int32_t& cellX, std::int32_t& cellZ) override { return A()->PlayerDriveCell(cellX, cellZ); }
+    bool ViewDirection(cS3DVector3& out) override { return A()->ViewDirection(out); }
+    IAutomataStateAttachment* StartCollideEffect(const char* name, const cS3DTransform& source, const cS3DVector3& velocity,
+                                                 IAutomatonModel* model) override {
+        return A()->StartCollideEffect(name, source, velocity, model);
+    }
+    void AttachToCollideEffect(IAutomataStateAttachment* collide, IRegEffect* effect, const cS3DTransform& transform) override {
+        A()->AttachToCollideEffect(collide, effect, transform);
+    }
     IAutomatonEffects* CreateEffects() override { return A()->CreateEffects(); }
     void DestroyEffects(IAutomatonEffects* effects) override { A()->DestroyEffects(effects); }
     bool AddModelToRenderer(IAutomatonModel* model) override { return A()->AddModelToRenderer(model); }
