@@ -22,6 +22,7 @@
 #include "sc4/CommonIIDs.h"
 #include "sc4/DBSegment.h"
 #include "sc4/Exemplar.h"
+#include "sc4/FloraOccupant.h"
 #include "sc4/FloraSimulator.h"
 #include "sc4/LotConfiguration.h"
 #include "sc4/LotConfigurationManager.h"
@@ -147,7 +148,16 @@ public:
     // spFloraSimulator IsFloraTypeValid (i386 vslot 0x2c), IsFloraFamilyTypeValid (0x30), GetFloraTypesByFamily (0x38)
     bool IsFloraType(std::uint32_t id) override { cSC4FloraSimulator* f = CityFloraSimulator(); return f && f->IsFloraTypeValid(id); }
     bool FloraTypeExists(std::uint32_t id) override { cSC4FloraSimulator* f = CityFloraSimulator(); return f && f->IsFloraFamilyTypeValid(id); }
-    bool FloraFootprint(std::uint32_t, SC4Footprint&) override { return false; }
+    // Windows GetMaxFootprintForFloraFamilies 0x0048b860: spFloraSimulator vslot 0x1c GetStaticFloraData, both sides twice its
+    // half extent.
+    bool FloraFootprint(std::uint32_t id, SC4Footprint& out) override {
+        cSC4FloraSimulator* f = CityFloraSimulator();
+        const cSC4StaticFloraData* data = f ? f->GetStaticFloraData(id) : nullptr;
+        if (!data) return false;
+        out.x = data->HalfExtent() + data->HalfExtent();
+        out.z = out.x;
+        return true;
+    }
     bool FloraInFamily(std::uint32_t family, std::unordered_set<std::uint32_t>& out) override {
         cSC4FloraSimulator* f = CityFloraSimulator();
         return f && f->GetFloraTypesByFamily(out, family) > 0;

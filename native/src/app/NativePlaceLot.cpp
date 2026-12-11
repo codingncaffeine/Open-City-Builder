@@ -16,6 +16,7 @@
 #include "app/NativeCitySystems.h"
 #include "gz/Buffer.h"
 #include "sc4/BuildingOccupant.h"
+#include "sc4/LocalGridHelper.h"
 #include "sc4/CitySituationManager.h"
 #include "sc4/CatalogItem.h"
 #include "sc4/CivicBuildingSimulator.h"
@@ -714,7 +715,18 @@ public:
     IPlaceLotDemolition* Demolition() override { return &g_demolition; }
     IPlaceLotPropManager* PropManager() override { return &g_propManager; }
     IPlaceLotEffects* Effects() override { return &g_effects; }
-    IPlaceLotLocalGrid* CreateLocalGrid() override { return nullptr; }   // cSC4LocalGridHelper is not recovered
+    // The cSC4LocalGridHelper the original embeds at +0x108 ("local_grid", as the zone and intersection tools have it).
+    IPlaceLotLocalGrid* CreateLocalGrid() override {
+        struct Grid final : IPlaceLotLocalGrid {
+            sc4::cSC4LocalGridHelper helper;
+            void Init() override { helper.Init(); }
+            void Shutdown() override { helper.Shutdown(); }
+            void SetPosition(const cS3DVector3& position) override { helper.SetPosition(position); }
+            void ShowEffect(bool show) override { helper.ShowEffect(show); }
+            void Release() override { delete this; }
+        };
+        return new Grid();
+    }
     void* CreateFootprintTexture(int size, int marginX, int marginZ) override { return native::CreateFootprintTexture(size, marginX, marginZ); }
     void ReleaseFootprintTexture(void* texture) override { static_cast<sc4::IOverlayTexture*>(texture)->Release(); }
     cSC4LotConfiguration* GetLotConfiguration(std::uint32_t id) override {

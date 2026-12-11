@@ -347,7 +347,15 @@ public:
         sink_.map->Release();   // borrowed for the caller's few calls; the window keeps its own reference
         return &sink_;
     }
-    bool OccupantLotPosition(sc4::cISC4Occupant*, float[3]) override { return false; }
+    // AddNewHighlight: spLotManager vslot 0x70 GetOccupantLot, then the lot's GetCenter (Windows cSC4Lot slot 0x3c, 0x006bf560).
+    bool OccupantLotPosition(sc4::cISC4Occupant* occupant, float position[3]) override {
+        cSC4City* city = HostCity();
+        auto* lots = city ? dynamic_cast<cSC4ZoneDeveloper*>(city->GetComponent(CityComponent::ZoneDeveloper)) : nullptr;
+        cSC4Lot* lot = lots && occupant ? lots->GetOccupantLot(occupant) : nullptr;
+        if (!lot) return false;
+        lot->GetCenter(position);
+        return true;
+    }
     bool IsTransportationCell(int x, int z) override {
         return x >= 0 && z >= 0 && x < CitySizeXInCells() && z < CitySizeZInCells() && NativeNetworkTypesAt(x, z) != 0;
     }

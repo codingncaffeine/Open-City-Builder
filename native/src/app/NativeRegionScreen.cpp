@@ -1043,7 +1043,9 @@ public:
         cSC4Region::sBaseTerrainTypeHeight[0] = base;
         cSC4Region::sBaseTerrainTypeHeight[1] = other;
     }
-    void ActivatePanelButton(cIGZWin*, cIGZWin*) override {}
+    // Windows ShowPanel 0x007abdf0: the shown panel's button goes in front of the screen's root child (cIGZWin slot 0x78
+    // MoveRelativeTo(rootChild, true)).
+    void ActivatePanelButton(cIGZWin* button, cIGZWin* rootChild) override { if (button) button->MoveRelativeTo(rootChild, true); }
     void RunGameOptionsDialog() override {
         native::RunGameOptionsDialog([] { return BootApplication() ? BootApplication()->GetPreferences() : nullptr; });
     }

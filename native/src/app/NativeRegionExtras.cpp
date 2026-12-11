@@ -5,6 +5,8 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include <SDL3/SDL.h>
+
 #include "app/NativeModelMaker.h"
 #include "app/NativeUi.h"
 #include "render/gd/IGZGDriver.h"
@@ -99,7 +101,9 @@ public:
         std::uint8_t* preferences = g_preferences ? g_preferences() : nullptr;
         return preferences && preferences[0xf09] != 0;
     }
-    bool CursorInGameWindow() override { return true; }
+    // The graphic system's vslot 0x60: the pointer is inside the game window (SDL's mouse focus), so edge scrolling stops
+    // while it is outside.
+    bool CursorInGameWindow() override { return SDL_GetMouseFocus() != nullptr; }
     // cSLBuffer(0x856ddbac, 0x46a006b0, 0x094ac89a, 1, 0): the origin marker picture, one reference for the caller.
     IWinBuffer* LoadScrollOriginImage() override {
         cSLBuffer picture(0x856ddbac, 0x46a006b0, 0x094ac89a, 1, false);

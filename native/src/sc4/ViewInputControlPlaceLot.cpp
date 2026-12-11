@@ -76,6 +76,7 @@ cSC4ViewInputControlPlaceLot::cSC4ViewInputControlPlaceLot(int toolKind, std::ui
 
 // @ 0x1003bb94a (plus the deleting destructor at 0x1003bbb8c and the alias at 0x1003bbb82)
 cSC4ViewInputControlPlaceLot::~cSC4ViewInputControlPlaceLot() {
+    if (localGrid_) localGrid_->Release();
     for (PreviewProp& preview : previewProps_) {
         if (preview.prop) preview.prop->Release();
     }

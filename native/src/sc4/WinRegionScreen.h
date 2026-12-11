@@ -473,7 +473,7 @@ public:
     // cSC4Region::sBaseTerrainTypeHeight and DAT_100b248e8.
     virtual void SetRegionHeightGlobals(std::uint32_t baseTerrainTypeHeight, std::uint32_t other) = 0;
 
-    // --- the panel buttons' vslot 0xf0 (child window, true)
+    // --- the panel buttons' cIGZWin [30] MoveRelativeTo(child window, true) (Windows slot 0x78)
     virtual void ActivatePanelButton(cIGZWin* button, cIGZWin* rootChild) = 0;
     // The options menu's game options button (0x0a5510a9): the modal "Game Options" dialog (cSC4GamePreferencesWinProc).
     virtual void RunGameOptionsDialog() {}

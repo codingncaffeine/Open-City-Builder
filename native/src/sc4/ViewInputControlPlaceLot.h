@@ -143,6 +143,7 @@ public:
     virtual void Shutdown() = 0;
     virtual void SetPosition(const cS3DVector3& position) = 0;
     virtual void ShowEffect(bool show) = 0;
+    virtual void Release() = 0;   // the tool is gone (the original's helper is a member and dies with it)
 };
 
 // The 3D view (cSC4View3DWin) as this tool uses it. EndInput (0xd0) and TopControl (0xc0) come from

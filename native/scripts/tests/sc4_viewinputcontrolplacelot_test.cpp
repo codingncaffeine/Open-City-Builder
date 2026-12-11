@@ -163,6 +163,7 @@ struct FakeLocalGrid final : IPlaceLotLocalGrid {
     void Shutdown() override { ++shutdowns; }
     void SetPosition(const cS3DVector3& position) override { ++positions; lastPosition = position; }
     void ShowEffect(bool show) override { ++showCalls; shown = show; }
+    void Release() override {}
 };
 
 struct FakeTerrainQuery final : IPlaceLotTerrainQuery {

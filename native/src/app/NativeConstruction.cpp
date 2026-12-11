@@ -6,6 +6,7 @@
 // PARTIAL: the render detail level (always high). The construction crew automata come from the pedestrian manager
 // (CreateAutomaton); a crew loaded from a city file is driven through app/NativeConstructionCrew.cpp.
 #include <cstdio>
+#include "app/NativeCitySystems.h"
 #include "platform/Unwired.h"
 #include <cstdlib>
 
@@ -337,7 +338,13 @@ public:
         cSC4Simulator* simulator = Component<cSC4Simulator>(CityComponent::Simulator, kGZCLSID_cSC4Simulator);
         return simulator ? simulator->GetSimDateNumber() : 0;
     }
-    sc4::cISC4OccupantFilter* ViewFilter() override { return nullptr; }   // every occupant is in view (the model maker's filter)
+    // SL::spView3D slot 0x48 GetCurrentViewFilterInfo (Windows 0x007e57c0): the data view's filter (the pipe view's keeps
+    // only the pipes), borrowed: the view keeps its own reference. Null in the normal view, where every occupant is drawn.
+    sc4::cISC4OccupantFilter* ViewFilter() override {
+        cIGZUnknown* filter = native::CityViewFilter();   // one reference
+        if (filter) filter->Release();
+        return static_cast<sc4::cISC4OccupantFilter*>(filter);
+    }
     void ProjectToViewCoordinates(float point[3]) override {
         cSC43DRender* render = CityRenderer();
         if (const SC4ViewUtilities* view = render ? render->GetViewUtilities() : nullptr) view->ProjectPointToViewCoordinates(point);
