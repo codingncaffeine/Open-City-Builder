@@ -111,7 +111,7 @@
 #include "dbpf/DBPFReader.h"
 #include "gz/GZCOMDirector.h"
 
-namespace native { void GoToNextDisaster(); bool NativeDisasterOngoing(); }   // NativeDisasters.cpp, NativeRiot.cpp
+namespace native { void GoToNextDisaster(); bool NativeDisasterOngoing(); bool NativeCurrentInputControlIsPlayerDrive(); }   // NativeDisasters.cpp, NativeRiot.cpp
 #include "app/NativeDisasterTools.h"
 namespace native {
 extern sc4::cSTETerrainView3D* g_terrainView;   // NativeTerrainView.cpp
@@ -1150,7 +1150,7 @@ public:
         return true;
     }
     bool TutorialRunning() override { return native::NativeTutorialRunning(); }   // any tutorial suppresses the popups
-    bool VehicleManagerPaused() override { return false; }
+    bool VehicleManagerPaused() override { return native::NativeCurrentInputControlIsPlayerDrive(); }   // SL::spVehicleManager IsDrivingMode
     bool SimulatorPaused() override {
         auto* simulator = CityComponentAs<cSC4Simulator>(CityComponent::Simulator, kGZCLSID_cSC4Simulator);
         return simulator && simulator->IsPaused();

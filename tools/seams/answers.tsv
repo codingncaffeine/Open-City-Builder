@@ -56,3 +56,23 @@ stub	ManagerHost::CurrentThreadId	original	the manager stores the id (+0x10f0) a
 stub	ManagerHost::VertexBufferExtension	original	the renderer device answers 0x09cd86f9 only with the vertex buffer extension; the Linux driver (cGLGDriver) answers no interface, so particles take the Windows path for such a driver
 stub	ParticleEffectPresent::Start	original	HasVisualEffect answers presence only (ParticlesEffect.cpp compares with null); nothing is started on it
 stub	ParticleEffectPresent::SetSourceTransform	original	HasVisualEffect answers presence only (ParticlesEffect.cpp compares with null); nothing is started on it
+stub	Graphics::PreInitSetDesiredGameResolution	port-only	the native window replaces the GZ graphic system: the display mode, size and logical resolution come from the port display subsystem (game_main_linux.cpp, Graphic Options > Display, phase 15)
+stub	Graphics::PreInitSetWindowedMode	port-only	the native window replaces the GZ graphic system: the display mode, size and logical resolution come from the port display subsystem (game_main_linux.cpp, Graphic Options > Display, phase 15)
+stub	Graphics::DisableScreenBuffer	port-only	the native window replaces the GZ graphic system: the display mode, size and logical resolution come from the port display subsystem (game_main_linux.cpp, Graphic Options > Display, phase 15)
+stub	Graphics::EnableCursorEmulation	port-only	the native window replaces the GZ graphic system: the display mode, size and logical resolution come from the port display subsystem (game_main_linux.cpp, Graphic Options > Display, phase 15)
+stub	Graphics::EnablePageFlipping	port-only	the native window replaces the GZ graphic system: the display mode, size and logical resolution come from the port display subsystem (game_main_linux.cpp, Graphic Options > Display, phase 15)
+stub	Graphics::IsPageFlippingEnabled	port-only	the native window replaces the GZ graphic system: the display mode, size and logical resolution come from the port display subsystem (game_main_linux.cpp, Graphic Options > Display, phase 15)
+stub	Graphics::SetDefaultDriverClassID	port-only	the native window replaces the GZ graphic system: the display mode, size and logical resolution come from the port display subsystem (game_main_linux.cpp, Graphic Options > Display, phase 15)
+stub	Graphics::SetGDriver	port-only	the native window replaces the GZ graphic system: the display mode, size and logical resolution come from the port display subsystem (game_main_linux.cpp, Graphic Options > Display, phase 15)
+stub	Graphics::CanvasReady	port-only	the SDL window and its GL context exist before the app starts, so the canvas is always ready
+stub	Graphics::CreateBuffer	port-only	asked only by cGZScreenBuffer, which DisableScreenBuffer turns off at startup; the native window presents its own frame
+stub	Graphics::SetForceNoTranslucency	port-only	a Graphics Rules switch for cards without translucency in the DirectX driver; the GL driver always draws it, and no rule for current hardware sets it
+stub	final::FindCDROM	original	the digital edition has no disc: the search finds no volume, as the GOG build does without one
+stub	final::AppObjectName	original	the constant is the application name the original returns (its ini section)
+stub	StubView3DWin::OnView3DCreate	port-only	the view registers with the service locator through NativeCitySystems (SL::OnView3DCreate(&systems))
+stub	StubView3DWin::ShutdownMySimWinProc	port-only	the native window wrapper runs the proc's Shutdown in its destructor when the view releases it (NativeCityUi.cpp / NativeBudgetUi.cpp)
+stub	StubView3DWin::ShutdownBudgetUIWinProc	port-only	the native window wrapper runs the proc's Shutdown in its destructor when the view releases it (NativeCityUi.cpp / NativeBudgetUi.cpp)
+stub	StubView3DWin::ShutdownGraphsViewWinProc	port-only	the native window wrapper runs the proc's Shutdown in its destructor when the view releases it (NativeCityUi.cpp / NativeBudgetUi.cpp)
+stub	StubView3DWin::ShutdownValidationWindow	port-only	the port never creates this subobject (the field stays null), so there is nothing to shut down
+stub	StubView3DWin::ShutdownSimulationClock	port-only	the port never creates this subobject (the field stays null), so there is nothing to shut down
+stub	StubView3DWin::InvokeCatalogItemCommand	port-only	the view ports InvokeCatalogItemCommand whole; the host slot is never called
