@@ -9,10 +9,13 @@
 #include "platform/Unwired.h"
 #include <cstdlib>
 #include <list>
+#include <map>
+#include <memory>
 #include <vector>
 
 #include "app/NativeCheats.h"
 #include "sc4/LandfillDeveloper.h"
+#include "sc4/NetworkOccupant.h"
 #include "app/NativeAnimationTicks.h"
 #include <algorithm>
 #include <cmath>
@@ -62,6 +65,9 @@ namespace native { int NativeViewZoom(); }
 namespace native {   // NativeAutomataControllerHost.cpp
 bool NativeAddControllersFromOccupantGroup(const char* group, sc4::cISC4Occupant* occupant, const float* position);
 void NativeRemoveOccupantControllers(sc4::cISC4Occupant* occupant);
+}
+namespace native {
+sc4::ITrafficAutomatonOccupant* NativeTrafficPiece(sc4::cISC4Occupant* occupant);   // NativeTrafficNetworkMap.cpp (one reference)
 }
 namespace native {
 sc4::IAutomataPlayerDriveControl* NativeCreatePlayerDriveControl();   // app/NativePlayerDrive.cpp
@@ -243,6 +249,16 @@ struct PedestrianOptions : IPedestrianManagerHost {
         message->Release();
     }
     IAutomataAutomaton* CreatePedestrianAutomaton() override { return AutomatonView(new cSC4Pedestrian(g_loadPedestrianHost)); }
+};
+
+// A network piece as the automata manager's IAutomataNetworkOccupant (see Host::NetworkOccupantView).
+class NetworkPieceToken final : public IAutomataNetworkOccupant {
+public:
+    explicit NetworkPieceToken(cSC4NetworkOccupant* p) : piece(p) {}
+    bool QueryInterface(std::uint32_t, void**) override { return false; }
+    std::uint32_t AddRef() override { return 1; }
+    std::uint32_t Release() override { return 1; }
+    cSC4NetworkOccupant* piece;
 };
 
 class Host final : public VehicleOptions, public PedestrianOptions {
@@ -505,7 +521,22 @@ public:
     }
     void RemoveOccupantControllers(cISC4Occupant* occupant) override { native::NativeRemoveOccupantControllers(occupant); }
     IAutomataOccupant* AsAutomataOccupant(cISC4Occupant* occupant) override { return CityOccupantView(occupant); }   // a response's road and building
-    ITrafficNetworkOccupant* AsTrafficNetworkOccupant(IAutomataNetworkOccupant*) override { return nullptr; }
+    // The removed occupant's network piece (Windows cSC4NetworkOccupant QueryInterface 0x006192c0 answers 0xa821ef94 with
+    // itself). The port's pieces keep cSC4Occupant's QI, so the city occupant behind the view stands for the interface: one
+    // token per piece, and its traffic view is the one the automata hold (NativeTrafficNetworkMap's per-piece view).
+    IAutomataNetworkOccupant* NetworkOccupantView(IAutomataOccupant* occupant) override {
+        auto* piece = dynamic_cast<cSC4NetworkOccupant*>(CityOccupantOf(occupant));
+        if (!piece) return nullptr;
+        auto& slot = networkPieces_[piece];
+        if (!slot) slot = std::make_unique<NetworkPieceToken>(piece);
+        return slot.get();
+    }
+    ITrafficNetworkMapOccupant* AsTrafficNetworkOccupant(IAutomataNetworkOccupant* occupant) override {
+        auto* token = dynamic_cast<NetworkPieceToken*>(occupant);
+        ITrafficAutomatonOccupant* view = token ? native::NativeTrafficPiece(token->piece) : nullptr;
+        if (view) view->Release();   // borrowed: the traffic network map keeps its view of the piece
+        return view;
+    }
     // GetRandomCreationPoint's network path: the lot at a cell and the traffic network map's surrounding roads.
     bool LotCellRectAt(int cellX, int cellZ, SC4RectInt32& rect) override {
         ITrafficNetworkMapLot* lot = NativeTrafficLotAt(cellX, cellZ);
@@ -576,6 +607,9 @@ public:
             school->Release();
         }
     }
+
+private:
+    std::map<cSC4NetworkOccupant*, std::unique_ptr<NetworkPieceToken>> networkPieces_;
 };
 Host g_host;
 

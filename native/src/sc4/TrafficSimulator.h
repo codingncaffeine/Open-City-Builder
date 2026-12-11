@@ -194,7 +194,7 @@ public:
     virtual void SetMassTransitBudgetExpense(int line, int amount) = 0;
     virtual float MassTransitFundingFraction() = 0;                        // department +0x50
     virtual float CityCellSize() = 0;                                      // metres per cell
-    virtual bool IsRightHandTraffic() = 0;                                 // first lot-manager flag, true when absent
+    virtual bool IsRightHandTraffic() = 0;                                 // the language driving side == 1, true when absent
     virtual short DemandGridValue(std::uint32_t gridId, int x, int z) = 0; // building-development grids
     // property value (SC4Percentage as 0..1 per entry) of every active ordinance's travel-strategy adjustments
     virtual void ActiveOrdinanceStrategyAdjustments(std::vector<std::vector<std::int32_t>>& out) = 0;

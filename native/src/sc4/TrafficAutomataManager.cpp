@@ -124,13 +124,14 @@ bool cSC4TrafficAutomataManager::HandleRemoveNetworkOccupant(IAutomataNetworkOcc
     // 0x100111ee2
     const bool result = cSC4AutomataManager::HandleRemoveNetworkOccupant(rawOccupant);
     ITrafficAutomataManagerHost* host = TrafficHostOrGlobal();
-    ITrafficNetworkOccupant* occupant = rawOccupant && host ? host->AsTrafficNetworkOccupant(rawOccupant) : nullptr;
+    ITrafficNetworkMapOccupant* occupant = rawOccupant && host ? host->AsTrafficNetworkOccupant(rawOccupant) : nullptr;
+    if (!occupant) return result;   // the original's occupant is the network piece itself, never null
     SC4CellRect rect{};
-    if (occupant) occupant->AsOccupant()->GetBoundingCityCells(rect);
+    occupant->AsOccupant()->GetBoundingCityCells(rect);
     for (IAutomataAutomaton* automaton : Automata()) {
         ITrafficAutomataAutomaton* traffic = host ? host->AsTrafficAutomaton(automaton) : nullptr;
         if (!traffic) continue;
-        if (traffic->GetNetworkOccupant() == static_cast<ITrafficNetworkMapOccupant*>(occupant)) {
+        if (traffic->GetNetworkOccupant() == occupant) {
             traffic->SetPathToOccupant(nullptr, 0, nullptr, false);
             traffic->HandleNetworkOccupantRemoved();
             continue;

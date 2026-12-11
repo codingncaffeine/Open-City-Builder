@@ -227,8 +227,9 @@ public:
     // The two views of an occupant the response list and the dispatch locations swap between.
     virtual cISC4Occupant* AsCityOccupant(IAutomataOccupant* occupant) = 0;
     virtual IAutomataOccupant* AsAutomataOccupant(cISC4Occupant* occupant) = 0;
-    // The traffic network occupant view of a base network occupant (the same object, wider interface).
-    virtual ITrafficNetworkOccupant* AsTrafficNetworkOccupant(IAutomataNetworkOccupant* occupant) = 0;
+    // The traffic network occupant view of a base network occupant (the same object, wider interface): the very view the
+    // automata hold as their network occupant (GetNetworkOccupant), borrowed.
+    virtual ITrafficNetworkMapOccupant* AsTrafficNetworkOccupant(IAutomataNetworkOccupant* occupant) = 0;
     // GetRandomCreationPoint's network path: SL::spLotManager vslot 0x14 (the lot at a cell) -> vslot 0x38 (its cell rect); false
     // without a lot.
     virtual bool LotCellRectAt(int cellX, int cellZ, SC4RectInt32& rect) { (void)cellX; (void)cellZ; (void)rect; return false; }

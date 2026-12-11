@@ -1063,8 +1063,15 @@ public:
     int CityCellsX() override { cSC4City* c = HostCity(); return c ? c->CellCountX() : 0; }
     int CityCellsZ() override { cSC4City* c = HostCity(); return c ? c->CellCountZ() : 0; }
     bool AnyTravelConnection(int cellX, int cellZ) override { return AnyTravelConnectionTo(cellX, cellZ); }
-    // updateNeighborLocation (i386 0x0047ddc8) walks a connection list it never fills, so it never finds a connection.
-    bool NeighborConnection(int, int, int&, int&) override { return false; }
+    // validateCommuteLocation (Windows 0x00432f50): the path's end cell holds no building -> spNeighborsSim vslot 0x30
+    // FindCityOnOtherSideOfConnection(x, z); a city there gives the location its region position (city vslot 0x14).
+    bool NeighborConnection(int cellX, int cellZ, int& outCellX, int& outCellZ) override {
+        cISC4NeighborsSimulator* neighbors = Neighbors();
+        cISC4RegionalCity* city = neighbors ? neighbors->FindCityOnOtherSideOfConnection(cellX, cellZ) : nullptr;
+        if (!city) return false;
+        static_cast<cSC4RegionalCity*>(city)->GetPosition(outCellX, outCellZ);
+        return true;
+    }
     cISC4Occupant* BuildingAtCell(int cellX, int cellZ) override {   // spLotManager GetLot(x, z, 0) -> its building -> AsOccupant
         cSC4ZoneDeveloper* lots = LotManager();
         cSC4Lot* lot = lots ? lots->GetLot(cellX, cellZ, false) : nullptr;

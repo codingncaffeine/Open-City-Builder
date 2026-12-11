@@ -160,9 +160,12 @@ bool cSC4ZoneManager::PlaceZone(SC4CellRegion<int>& region, int zoneType, bool c
             if (!region.Test(x, z)) continue;
             int old = zoneGrid_->GetTractValue(x, z);
             if (static_cast<unsigned>(old) > 0xf) old = 0;
-            const bool network = host.NetworkAt(x, z);
-            if (network && type != 14) {
+            std::int64_t streetCost = 0;
+            const int piece = host.NetworkAt(x, z, streetCost);
+            const bool network = piece != 0;
+            if (piece == 2 && type != 14) {
                 if (type != 0) { clearCell(x, z); continue; }   // a road cell cannot be zoned; it is left out
+                cost += streetCost;                               // dezoning a street cell removes the street: its demolition cost
             }
             if (host.IsWater(x, z) && type != 0 && type != 12) {
                 if (type == 14) { fail(2); aborted = true; break; }

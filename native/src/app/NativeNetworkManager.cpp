@@ -23,6 +23,8 @@
 #include "sc4/NetworkTool.h"
 #include "sc4/OccupantManager.h"
 #include "sc4/PathInfoFactory.h"
+#include "sc4/PathInfo.h"
+#include "rz/cRZRandom.h"
 #include "sc4/PipeConnectionOccupant.h"
 #include "sc4/PipeTool.h"
 #include "sc4/PowerLineTool.h"
@@ -180,10 +182,28 @@ public:
     }
 } g_pathHost;
 
+// The path info's city and language services: SL::spCity vslot 0x308 CellCenterToPosition (VerifyPathEdges' 16x16 cell
+// rectangle) and the language driving side CreateTransformedCopy keys a stop point by; the random draws are the fresh
+// cRZRandom(0xffffffff) the original constructs at each call.
+struct PathInfoServices final : sc4::IPathInfoServices {
+    void CellCenterToPosition(int cellX, int cellZ, float& worldX, float& worldZ) override {
+        if (sc4::cSC4City* city = HostCity()) city->CellCenterToPosition(cellX, cellZ, worldX, worldZ);
+    }
+    bool IsRightHandTraffic() override {
+        cIGZLanguageManager* lm = RZ::LM();
+        cIGZLanguageUtility* utility = lm ? lm->GetLanguageUtility(0) : nullptr;
+        return !utility || utility->GetLanguageRoadDrivingSide() != 0;
+    }
+    std::uint32_t RandomRaw() override { cRZRandom random(0xffffffffu); return random.RandomUint32Uniform(); }
+    double RandomDoubleRange(double lo, double hi) override { cRZRandom random(0xffffffffu); return random.RandomDoubleRangeUniform(lo, hi); }
+};
+
 void RegisterPathInfoFactory() {
     static bool registered = false;
     if (registered || !SL::spRM) return;
     registered = true;
+    static PathInfoServices services;
+    sc4::cSC4PathInfo::SetServices(&services);
     // the paths' driving side: RZ::LM() [37] GetLanguageUtility(0) -> [25] GetLanguageRoadDrivingSide (left for the UK and Japan)
     static sc4::cSC4PathInfoFactory factory([] {
         cIGZLanguageManager* lm = RZ::LM();

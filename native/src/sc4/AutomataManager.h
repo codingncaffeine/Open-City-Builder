@@ -385,7 +385,6 @@ public:
     virtual void EnterChoosingMode() = 0;                                       // 0x1006fad1a
     virtual void EnterDrivingMode(IAutomataAutomaton* automaton, bool arg) = 0; // 0x1006fa2ee
     virtual void AddCallbackTarget(cIGZMessageTarget2* target) = 0;             // 0x1006fad6a
-    virtual bool HandlesGroup(std::uint32_t group) = 0;                         // vslot 0x18
     virtual bool HasDrivenAutomaton() = 0;                                      // +0x50 != 0
     virtual std::uint32_t DrivenGroup() = 0;                                    // the object at +0x50, vslot 0x218 -> +0x20
 };
@@ -566,6 +565,14 @@ public:
     virtual IAutomataOccupant* OccupantView(void* cityOccupant) { return static_cast<IAutomataOccupant*>(cityOccupant); }   // cISC4Occupant*
     virtual IAutomataBuildingOccupant* BuildingView(void* building) { return static_cast<IAutomataBuildingOccupant*>(building); }   // QI 0x87dda3a9 answer
     virtual IAutomataAutomaton* AutomatonView(void* automaton) { return static_cast<IAutomataAutomaton*>(automaton); }   // QI 0xa9b40f05 answer
+    // HandleRemoveOccupant's QI 0xa821ef94 (cISC4NetworkOccupant, answered by Windows cSC4NetworkOccupant 0x006192c0): the
+    // occupant as a network piece, borrowed, or null. The default asks the object itself (the tests' fakes answer it).
+    virtual IAutomataNetworkOccupant* NetworkOccupantView(IAutomataOccupant* occupant) {
+        void* raw = nullptr;
+        if (!occupant || !occupant->QueryInterface(kGZIID_cISC4NetworkOccupant, &raw) || !raw) return nullptr;
+        ReleaseObject(static_cast<cIGZUnknown*>(raw));
+        return static_cast<IAutomataNetworkOccupant*>(raw);
+    }
 };
 IAutomataManagerHost* AutomataManagerHost();
 void SetAutomataManagerHost(IAutomataManagerHost* host);

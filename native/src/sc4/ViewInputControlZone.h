@@ -69,7 +69,9 @@ public:
     virtual void Start(int transition) = 0;          // vslot 0x18
     virtual void Stop(int transition) = 0;           // vslot 0x20
     virtual bool IsStarted() = 0;                    // vslot 0x28
-    virtual void SetCell(float cellX, float cellZ) = 0;   // vslot 0x40
+    // vslot 0x40 (Windows 0x20) with an identity rotation: Windows OnMouseMove 0x004dbe40 places the outline on the hovered
+    // cell's center (floor(pick / cell) * cell + cell * 0.5), at the picked height, scaled by the cell size.
+    virtual void SetTransform(const float translation[3], float scale) = 0;
 };
 
 class IZoneToolHost {

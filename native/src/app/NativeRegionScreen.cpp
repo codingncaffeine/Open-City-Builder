@@ -57,6 +57,7 @@ extern char** environ;
 #include "sc4/WinRegion3DView.h"
 
 namespace native {
+sc4::cISCPropertyHolder* RenderHighlightProperties();   // NativeRender3DHost.cpp
 
 using namespace sc4;
 
@@ -135,7 +136,7 @@ public:
 struct RegionRender3DHost final : IRender3DHost {
     void RegisterStaticShutdown(bool (*)(void*), void*) override {}
     cIGZMessageServer2* MessageServer() override { return SL::spMS2; }
-    sc4::cISCPropertyHolder* RenderPropertyHolder() override { return nullptr; }
+    sc4::cISCPropertyHolder* RenderPropertyHolder() override { return RenderHighlightProperties(); }
     IS4LightingManager* CreateLightingManager() override {
         auto* manager = new sc4::cSC4LightingManager(nullptr);
         manager->AddRef();
@@ -144,8 +145,6 @@ struct RegionRender3DHost final : IRender3DHost {
         manager->Release();
         return view;
     }
-    cIGZUnknown* TerrainView() override { return nullptr; }
-    cIGZUnknown* City() override { return nullptr; }
     IRender3DSettings* Settings() override { return nullptr; }
     sc4::cSC4RenderProperties* RenderProperties() override { return dynamic_cast<sc4::cSC4RenderProperties*>(SL::spRenderProperties); }
     // The region renderer's lighting manager as SL::spLightingManager (alive while its renderer is: the renderer's view of it holds

@@ -1332,11 +1332,8 @@ bool cSC4AutomataManager::HandleInsertOccupant(IAutomataOccupant* occupant) {
 bool cSC4AutomataManager::HandleRemoveOccupant(IAutomataOccupant* occupant) {
     if (!occupant) return true;
     if (occupant->GetType() == kNetworkOccupantType) {
-        void* raw = nullptr;
-        if (occupant->QueryInterface(kGZIID_cISC4NetworkOccupant, &raw) && raw) {
-            HandleRemoveNetworkOccupant(static_cast<IAutomataNetworkOccupant*>(raw));
-            if (g_host) g_host->ReleaseObject(static_cast<cIGZUnknown*>(raw));
-        }
+        IAutomataNetworkOccupant* network = g_host ? g_host->NetworkOccupantView(occupant) : nullptr;   // QI 0xa821ef94
+        if (network) HandleRemoveNetworkOccupant(network);
     }
     for (auto& entry : trackedBuildings_)
         if (entry.second != 0 && occupant->IsOccupantGroup(entry.first)) --entry.second;

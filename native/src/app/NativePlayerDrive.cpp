@@ -23,6 +23,7 @@
 #include "app/NativeUi.h"
 #include "sc4/AutomataDriveParams.h"
 #include "gz/Buffer.h"
+#include "gz/CommandServer.h"
 #include "sc4/BudgetSimulator.h"
 #include "sc4/Exemplar.h"
 #include "sc4/AutomataManager.h"
@@ -168,7 +169,19 @@ public:
         if (add) SL::spMS2->AddNotification(target, type);
         else SL::spMS2->RemoveNotification(target, type);
     }
-    void SetCommandTable(bool) override {}   // the three panel commands only post through the dashboard's buttons
+    // Init / Shutdown (Windows 0x00565a10): cIGZCommandServer vslot 0x1c / 0x28 over _commandTable (0x00b0a110, 3 entries,
+    // no help text), so the panel commands have names for the key accelerator and the console.
+    void SetCommandTable(bool add) override {
+        static const cGZCommandInfoEntry kTable[3] = {
+            {kPlayerDriveCommandTable[0], "MinimizeDrivingPanel", nullptr},
+            {kPlayerDriveCommandTable[1], "MaximizeDrivingPanel", nullptr},
+            {kPlayerDriveCommandTable[2], "ToggleDrivingPanel", nullptr},
+        };
+        cIGZCommandServer* server = native::GameCommandServer();
+        if (!server) return;
+        if (add) server->RegisterCommands(kTable, 3);
+        else server->UnregisterCommands(kTable, 3);
+    }
     void PostCommand(std::uint32_t command) override { ExecuteGameCommand(command); }
     float TerrainScale() override { return 16.0f; }   // cSTETerrain vslot 0x18: the meters per cell
     void MinimizeUI(bool minimize) override { NativeDriveViewMinimizeUI(minimize); }
@@ -398,7 +411,6 @@ public:
     void EnterChoosingMode() override { tool_->EnterChoosingMode(); }
     void EnterDrivingMode(IAutomataAutomaton* automaton, bool flag) override { tool_->EnterDrivingMode(AutomatonOf(automaton), flag); }
     void AddCallbackTarget(cIGZMessageTarget2* target) override { tool_->AddCallbackTarget(target); }
-    bool HandlesGroup(std::uint32_t) override { return true; }
     bool HasDrivenAutomaton() override { return tool_->DrivenAutomaton() != nullptr; }
     std::uint32_t DrivenGroup() override {
         const cSC4OccupantGroupTemplate* group = TemplateOf(tool_->DrivenAutomaton());

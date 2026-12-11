@@ -38,6 +38,7 @@
 #include "sc4/OccupantManager.h"
 #include "sc4/PropManager.h"
 #include "sc4/ServiceLocator.h"
+#include "sc4/ViewUtilities.h"
 #include "sc4/VisualEffect.h"
 #include "sc4/ZoneDeveloper.h"
 #include "sc4/cSC4City.h"
@@ -533,8 +534,18 @@ public:
         effect_->SetSourceTransform(source);
         return true;
     }
-    void SetViewpoint(int, int) override {}
-    void SetGrayTint() override {}
+    // DoDemolishOccupantEffect (Windows 0x004673b0): the click's ViewportPositionToRay (0x007f9080) as vector parameter 9
+    // (origin, direction) through effect vslot 0x2c; a lot of a zone other than none / plopped gets float parameter 4 =
+    // kColorGray50 (white * 0.5, initialized at 0x00a71c30) through vslot 0x30.
+    void SetViewpoint(int x, int y) override {
+        cS3DVector3 ray[2];
+        if (SL::spViewUtilities) SL::spViewUtilities->ViewportPositionToRay(x, y, &ray[0].x, &ray[1].x);
+        effect_->SetVectorParams(9, ray, 2);
+    }
+    void SetGrayTint() override {
+        static const float kColorGray50[3] = {0.5f, 0.5f, 0.5f};
+        effect_->SetFloatParams(4, kColorGray50, 3);
+    }
     void Play() override { effect_->Start(0); }
 private:
     cSC4VisualEffect* effect_;

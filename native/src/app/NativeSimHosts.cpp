@@ -503,7 +503,11 @@ public:
         cSC4DepartmentBudget* department = budget ? budget->GetDepartmentBudget(0x28f55a9f) : nullptr;
         return department ? department->GetFundingPercentage() : 1.0f;
     }
-    void* DepartmentBudget() override { return nullptr; }
+    // GetDepartmentBudget: the fire department (0x28f55a9f) Init found or created in the budget simulator.
+    void* DepartmentBudget() override {
+        auto* budget = Component<cSC4BudgetSimulator>(CityComponent::BudgetSimulator, kGZCLSID_cSC4BudgetSimulator);
+        return budget ? budget->GetDepartmentBudget(0x28f55a9f) : nullptr;
+    }
     void EnsureDepartment(std::uint32_t id, std::uint32_t name, float maxFunding) override { EnsureProtectionDepartment(id, name, maxFunding); }
     void SetStrikerGroup(IFireOccupant* station, bool add) override {   // i386 0x002373f8
         if (auto* adapter = dynamic_cast<class FireOccupant*>(station)) SetOccupantControllerGroup("striking_fire", adapter->Occupant(), add);

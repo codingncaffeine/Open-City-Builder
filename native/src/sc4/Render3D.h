@@ -199,9 +199,6 @@ public:
     // new cSC4LightingManager (0x240 bytes) for Init / +0x178 (0x1007602f6). The renderer takes ownership:
     // Shutdown deletes it (the original Releases it and its own Shutdown runs first).
     virtual IS4LightingManager* CreateLightingManager() = 0;
-    // SL::spTerrain (+0x290) and SL::spCity (city size in +0x168 / +0x16c), only used by DoMessage.
-    virtual cIGZUnknown* TerrainView() = 0;
-    virtual cIGZUnknown* City() = 0;
     // The render-property thresholds / capabilities (see IRender3DSettings).
     virtual IRender3DSettings* Settings() = 0;
     // SL::spRenderProperties (+0x88 of the renderer): the tunable set Init copies in (0x1007601e2).

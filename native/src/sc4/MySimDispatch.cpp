@@ -567,8 +567,12 @@ bool cSC4MySimDispatch::validateCommuteLocation(cLocation& location) {
     int cellX = 0, cellZ = 0;
     pathFinder_->GetEndCell(cellX, cellZ);      // 0xd8
 
-    cISC4Occupant* building = host->BuildingAtCell(cellX, cellZ);
-    if (building) {
+    // Windows 0x00432f50: spCity vslot 0x18c CellIsInBounds picks the branch: a cell inside the city needs a building, a
+    // cell outside asks the neighbours simulator for the city across the connection.
+    const bool inCity = cellX >= 0 && cellZ >= 0 && cellX < host->CityCellsX() && cellZ < host->CityCellsZ();
+    cISC4Occupant* building = inCity ? host->BuildingAtCell(cellX, cellZ) : nullptr;
+    if (inCity) {
+        if (!building) return false;
         const bool commute = location.commuteLocation;
         location.SetByOccupant(building);
         location.commuteLocation = commute;

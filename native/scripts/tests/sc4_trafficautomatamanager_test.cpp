@@ -354,7 +354,6 @@ struct FakePlayerDrive final : IAutomataPlayerDriveControl {
     void EnterChoosingMode() override { choosing = true; }
     void EnterDrivingMode(IAutomataAutomaton*, bool) override { driving = true; }
     void AddCallbackTarget(cIGZMessageTarget2* target) override { callback = target; }
-    bool HandlesGroup(std::uint32_t group) override { return group == handled; }
     bool HasDrivenAutomaton() override { return hasDriven; }
     std::uint32_t DrivenGroup() override { return drivenGroup; }
 };

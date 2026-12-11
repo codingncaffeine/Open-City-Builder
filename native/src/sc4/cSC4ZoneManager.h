@@ -73,7 +73,10 @@ public:
     virtual ~IZonePlacementHost() = default;
     virtual std::int64_t Funds() = 0;                                    // budget vslot 0x30
     virtual bool SpendFunds(std::int64_t cost) = 0;                      // budget vslot 0x40
-    virtual bool NetworkAt(int x, int z) = 0;                            // occupant manager vslot 0x50(x, z, 0x1f4f, 1) -> a network occupant
+    // Windows PlaceZone 0x004dd780: the traffic network map's FindNetworkOccupant(x, z, flags 0x1f4f, unusable too): 0 no piece,
+    // 1 a piece whose occupant (vslot 0xc0) lacks flag 1 (vslot 0x80), 2 one that has it; for a street piece (vslot 0x58
+    // IsOfType(3)) `streetCost` is its GetCostOfDemolition (vslot 0xfc), else 0.
+    virtual int NetworkAt(int x, int z, std::int64_t& streetCost) = 0;
     virtual bool IsWater(int x, int z) = 0;                              // terrain vslot 0x110
     // Windows PlaceZone 0x004dd780: SL::spBuildingDevelopmentSim vslot 0x90 (its lot developer) vslot 0x74 GetAreaSlope({x, z, x, z},
     // true), compared with the zone type's slope limit.

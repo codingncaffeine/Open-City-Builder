@@ -6,7 +6,9 @@
 #include <vector>
 
 #include "app/NativeAudio.h"
+#include "app/NativeCity.h"
 #include "app/NativeDemolition.h"
+#include "app/NativeEffects.h"
 #include "app/NativeTutorial.h"
 #include "app/NativeZoneOverlay.h"
 #include "app/NativeZoneDeveloperHost.h"
@@ -17,9 +19,12 @@
 #include "sc4/LandfillZone.h"
 #include "sc4/LandfillDeveloper.h"
 #include "sc4/LotDeveloper.h"
+#include "sc4/NetworkOccupant.h"
+#include "sc4/TrafficNetworkMap.h"
 #include "sc4/ServiceLocator.h"
 #include "sc4/SLString.h"
 #include "sc4/View3DWin.h"
+#include "sc4/VisualEffect.h"
 #include "sc4/ViewInputControlZone.h"
 #include "sc4/ZoneDeveloper.h"
 #include "sc4/cSC4City.h"
@@ -108,8 +113,44 @@ TerrainViewAdapter g_terrainView;
 struct Tick { cIGZMessageTarget2* target; std::uint32_t interval; };
 std::vector<Tick> g_ticks;
 
+// The zone tool's hover outline: the effects manager's "local_tile_outline" (Windows Init 0x004da6c0, effects manager
+// vslot 0x1c by name), placed by its source transform.
+class TileOutline final : public sc4::IZoneToolEffect {
+public:
+    explicit TileOutline(sc4::cSC4VisualEffect* effect) : effect_(effect) {}
+    ~TileOutline() { effect_->Release(); }
+    bool QueryInterface(std::uint32_t, void**) override { return false; }
+    std::uint32_t AddRef() override { return ++refs_; }
+    std::uint32_t Release() override {
+        if (--refs_ > 0) return refs_;
+        delete this;
+        return 0;
+    }
+    void Start(int transition) override { effect_->Start(transition); }
+    void Stop(int transition) override { effect_->Stop(transition); }
+    bool IsStarted() override { return effect_->IsStarted(); }
+    void SetTransform(const float translation[3], float scale) override {
+        cS3DTransform transform;   // identity rotation
+        transform.translation[0] = translation[0];
+        transform.translation[1] = translation[1];
+        transform.translation[2] = translation[2];
+        transform.scale = scale;
+        transform.flags |= 1;
+        transform.changeCounter = static_cast<std::uint8_t>(++changes_);
+        effect_->SetSourceTransform(transform);
+    }
+private:
+    sc4::cSC4VisualEffect* effect_;
+    std::uint32_t refs_ = 1;
+    std::uint8_t changes_ = 0;
+};
+
 class ZoneToolHost final : public sc4::IZoneToolHost {
 public:
+    sc4::IZoneToolEffect* CreateTileOutlineEffect() override {
+        sc4::cSC4VisualEffect* effect = CreateNamedEffect("local_tile_outline");
+        return effect ? new TileOutline(effect) : nullptr;
+    }
     sc4::cISC4View3DWin* View() override { return g_view; }
     float CellSize() override { return 16.0f; }
     sc4::IZoneToolTerrainView* TerrainView() override { return &g_terrainView; }
@@ -156,7 +197,19 @@ class PlacementHost final : public sc4::IZonePlacementHost {
 public:
     std::int64_t Funds() override { sc4::cSC4BudgetSimulator* b = Budget(); return b ? b->GetTotalFunds() : 0; }
     bool SpendFunds(std::int64_t cost) override { sc4::cSC4BudgetSimulator* b = Budget(); return b && b->WithdrawFunds(cost); }
-    bool NetworkAt(int x, int z) override { return ZoneToolHost::CellHasNetwork(x, z); }
+    int NetworkAt(int x, int z, std::int64_t& streetCost) override {
+        streetCost = 0;
+        sc4::cSC4City* city = HostCity();
+        cIGZUnknown* object = city ? city->GetComponent(sc4::CityComponent::TrafficNetwork) : nullptr;
+        auto* map = object ? dynamic_cast<sc4::cSC4TrafficNetworkMap*>(object) : nullptr;
+        sc4::ITrafficNetworkMapOccupant* piece = map ? map->FindNetworkOccupant(x, z, 0x1f4fu, true) : nullptr;
+        if (!piece) return 0;
+        sc4::cISC4Occupant* occupant = piece->AsOccupant();
+        if (!occupant || !occupant->IsFlagSet(1)) return 1;
+        if (piece->IsOfType(3))
+            if (auto* network = dynamic_cast<sc4::cSC4NetworkOccupant*>(occupant)) streetCost = network->GetCostOfDemolition();
+        return 2;
+    }
     float CellDevelopmentCost(int x, int z) override {
         sc4::cSC4LotDeveloper* developer = Component<sc4::cSC4LotDeveloper>(sc4::CityComponent::LotDeveloper, sc4::kGZCLSID_cSC4LotDeveloper);
         return developer ? developer->GetAreaSlope(sc4::LotCellRect{x, z, x, z}, true) : 0.0f;

@@ -342,7 +342,9 @@ bool cSC4ViewInputControlZone::OnMouseMove(int x, int y, std::uint32_t modifiers
     const bool gridShown = terrainView_ && terrainView_->DisplayGridShown();
     localGrid_.ShowEffect(gridShown ? false : !dragging_);
     if (outline_) {
-        outline_->SetCell(std::floor(position[0] / cellSize_), std::floor(position[2] / cellSize_));
+        const float center[3] = {cellSize_ * 0.5f + std::floor(position[0] / cellSize_) * cellSize_, position[1],
+                                 cellSize_ * 0.5f + std::floor(position[2] / cellSize_) * cellSize_};
+        outline_->SetTransform(center, cellSize_);
         const bool started = outline_->IsStarted();
         if (!dragging_) { if (!started) outline_->Start(0); }
         else if (started) outline_->Stop(0);

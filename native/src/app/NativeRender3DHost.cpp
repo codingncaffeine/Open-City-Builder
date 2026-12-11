@@ -6,6 +6,7 @@
 #include <vector>
 #include "app/NativeCity.h"
 #include "app/NativeLighting.h"
+#include "sc4/Exemplar.h"
 #include "sc4/Render3D.h"
 #include "sc4/RenderProperties.h"
 #include "sc4/ServiceLocator.h"
@@ -14,16 +15,27 @@
 #include "sc4/cSTETerrainView3D.h"
 
 namespace native {
+// ReadProperties (Windows 0x007c5f40), for the city and the region renderer alike: SL::spRM GetResource({0x6534284a,
+// 0x690f693f, 0x4a639ef2}, 0xa52160f5), the exemplar's property holder with the highlight colors 0xea639fb1.. (kept for
+// the process, as the resource cache keeps it).
+sc4::cISCPropertyHolder* RenderHighlightProperties() {
+    static sc4::cISCResExemplar* exemplar = nullptr;
+    if (!exemplar) {
+        void* raw = nullptr;
+        const cGZPersistResourceKey key{0x6534284a, 0x690f693f, 0x4a639ef2};
+        if (!SL::spRM || !SL::spRM->GetResource(key, 0xa52160f5, &raw, 0, nullptr) || !raw) return nullptr;
+        exemplar = static_cast<sc4::cISCResExemplar*>(raw);
+    }
+    return exemplar->AsISCPropertyHolder();
+}
 extern sc4::cSTETerrainView3D* g_terrainView;   // NativeTerrainView.cpp
 namespace {
 using namespace sc4;
 struct StubRender3D final : IRender3DHost {
     void RegisterStaticShutdown(bool (*function)(void*), void* context) override {}
     cIGZMessageServer2* MessageServer() override { return SL::spMS2; }
-    sc4::cISCPropertyHolder* RenderPropertyHolder() override { return {}; }
+    sc4::cISCPropertyHolder* RenderPropertyHolder() override { return RenderHighlightProperties(); }
     IS4LightingManager* CreateLightingManager() override { return CreateNativeLightingManager(); }
-    cIGZUnknown* TerrainView() override { return {}; }
-    cIGZUnknown* City() override { return {}; }
     IRender3DSettings* Settings() override { return {}; }
     // SL::spRenderProperties: the application's render property set; Init takes its own reference
     sc4::cSC4RenderProperties* RenderProperties() override { return dynamic_cast<sc4::cSC4RenderProperties*>(SL::spRenderProperties); }

@@ -407,7 +407,17 @@ public:
     cIGZFont* AsFont() override { return font; }
     std::uint32_t DefaultTextColor() override { return font->GetFontColor(); }
     std::uint32_t DefaultShadowColor() override { return font->GetFontBackgroundColor(); }
-    std::int16_t LineHeight(int, int) override { return std::int16_t(font->GetLineHeight()); }
+    // cIGZFont [37] 0x94 CharHeight(0, 0), the glyph height (Windows cGZWinBtn::update_text_size 0x009b09b7); [35] 0x8c
+    // GetLineHeight (with the line spacing) is GlyphHeight.
+    std::int16_t LineHeight(int, int) override { return std::int16_t(font->CharHeight(nullptr, 0)); }
+    int GlyphHeight() override { return font->GetLineHeight(); }
+    std::uint32_t FitLength(const char* t, std::uint32_t n, int width, int) override {   // [42] CalculateCharsToFitInWidth
+        return font->CalculateCharsToFitInWidth(t, n, std::uint32_t(width), nullptr);
+    }
+    std::uint32_t MeasureTextWidth(const char* t, std::uint32_t n, std::uint32_t* visible) override {   // [49] GetStringVisibleWidth
+        std::uint32_t unused = 0;
+        return std::uint32_t(font->GetStringVisibleWidth(t, n, visible ? *visible : unused));
+    }
     int CountLines(const char* t, std::uint32_t n, int width) override { return int(font->CalculateNumberOfLines(t, n, std::uint32_t(width))); }
     int WrappedWidth(const char* t, std::uint32_t n, int width) override { return int(font->CalculateWidthOfLines(t, n, std::uint32_t(width))); }
     void MeasureText(const char* t, std::uint32_t n, cRZRect& out) override { font->TextArea(t, n, out); }

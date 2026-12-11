@@ -25,6 +25,8 @@
 #include "gz/SimHostRegistry.h"
 #include "gz/cGZPersistResourceManager.h"
 #include "rz/cRZMessage2Standard.h"
+#include "gz/RZServices.h"
+#include "rz/LanguageManager.h"
 #include "sc4/CellKey.h"
 #include "sc4/Budget.h"
 #include "sc4/BudgetSimulator.h"
@@ -273,7 +275,13 @@ public:
         if (cSC4LineItem* item = department ? department->GetLineItem(std::uint32_t(line)) : nullptr) item->SetIncome(amount);
     }
     float CityCellSize() override { return 16.0f; }
-    bool IsRightHandTraffic() override { return true; }
+    // FindHighwayReturnTile (Windows 0x0070dd30): RZ::LM() vslot 0x98 GetLanguageUtility(0) -> vslot 0x64
+    // GetLanguageRoadDrivingSide; right-hand when it answers 1 or when there is no utility.
+    bool IsRightHandTraffic() override {
+        cIGZLanguageManager* languages = RZ::LM();
+        cIGZLanguageUtility* utility = languages ? languages->GetLanguageUtility(0) : nullptr;
+        return utility == nullptr || static_cast<std::uint8_t>(utility->GetLanguageRoadDrivingSide()) == 1;
+    }
     short DemandGridValue(std::uint32_t gridId, int x, int z) override {
         cSC4SimGrid<std::int16_t>* grid = GrowthDeveloperPopulationMap(gridId);
         if (!grid) return 0;

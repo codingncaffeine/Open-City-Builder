@@ -190,8 +190,6 @@ struct FakeHost final : IRender3DHost {
         lighting->deleted = &lightingDeleted;
         return lighting;
     }
-    cIGZUnknown* TerrainView() override { return nullptr; }
-    cIGZUnknown* City() override { return nullptr; }
     IRender3DSettings* Settings() override { return &settings; }
     cSC4RenderProperties* RenderProperties() override { return nullptr; }
 };

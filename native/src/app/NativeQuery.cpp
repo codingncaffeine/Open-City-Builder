@@ -485,7 +485,7 @@ struct QuerySimulator final : IQuerySimulator {
 } g_simulator;
 
 struct QueryResidential final : IQueryResidentialSim {
-    void SetQueryCell(int, int) override {}   // PARTIAL: ToggleTractTracking (i386 res vslot 0xec), a debug trace
+    void SetQueryCell(int, int) override {}   // residential simulator vslot 0xec: an empty body in the Windows build (0x006f7dc0)
     static cSC4ResidentialSimulator* Sim() { return CityAs<cSC4ResidentialSimulator>(CityComponent::ResidentialSimulator); }
     static bool Query(sc4::cISC4Occupant* occupant, bool school, QueryEducationRecord& out) {
         cSC4ResidentialSimulator* r = Sim();
