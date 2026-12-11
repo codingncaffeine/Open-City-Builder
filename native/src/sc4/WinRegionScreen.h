@@ -99,7 +99,7 @@ constexpr std::uint32_t kRegionScreenScrollStart = 0x8a4bac53;     // cSC4WinReg
 constexpr std::uint32_t kRegionScreenScrollStop = 0x8a4bac5b;
 constexpr std::uint32_t kRegionScreenScrollDelta = 0xaaa1cdf2;
 constexpr std::uint32_t kMsgRegionCityViewChanged = 0x2b96b3ea;
-constexpr std::uint32_t kRegionScreenCameraGridMessage = 0xab96b05f;
+constexpr std::uint32_t kMsgEffectsActive = 0xab96b05f;   // "effects active": the effects manager starts updating (also posted by NewCity / LoadCity)
 constexpr std::uint32_t kMsgRegionCloudsPreference = 0x231bbf91;
 constexpr std::uint32_t kRegionScreenCommandMessage = 0x4b99446a;
 

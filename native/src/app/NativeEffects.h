@@ -4,7 +4,7 @@
 #include <cstdint>
 
 namespace sc4 {
-class cSC4EffectMaps; class cSC43DRender; class cSC4City; class ITerrainEffect; class cSC4VisualEffect; }
+class cSC4EffectMaps; class cSC43DRender; class cSC4City; class ITerrainEffect; class cSC4VisualEffect; class cSC4EffectsManager; }
 
 namespace native {
 
@@ -21,6 +21,9 @@ int StartNamedEffect(const char* name, float x, float y, float z);
 bool HasNamedEffect(const char* name);
 // A visual effect by name with one reference, not started (the caller places, starts and releases it), or null.
 sc4::cSC4VisualEffect* CreateNamedEffect(const char* name);
+// The region screen's effects manager: made on the region renderer, its pass there; null when a city's manager is up.
+sc4::cSC4EffectsManager* StartRegionEffects(sc4::cSC43DRender* render);
+void StopRegionEffects(sc4::cSC4EffectsManager* manager);
 // The effect bound to a (group, type) key (cSC4EffectsManager::CreateVisualEffect(uint, uint)); one reference, null when unbound.
 sc4::cSC4VisualEffect* CreateKeyedEffect(std::uint32_t group, std::uint32_t type);
 // Kit verb "pollutionfx" (NativeSimHosts.cpp): the pollution simulator's per-block effect slots (count, started, first N with

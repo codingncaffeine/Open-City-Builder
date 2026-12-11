@@ -554,11 +554,8 @@ stub	Canvas::Begin	gap:online	local-notes/seams/GAPS.md
 stub	Canvas::End	gap:online	local-notes/seams/GAPS.md
 stub	Host::NotifyKindManagersTuningChanged	original	the "automata tuning changed" token 0xa9918d0b appears nowhere in the Windows executable (no sender, no compare), so this branch of the vehicle manager message 0xc53d10aa never runs there
 stub	BufferHost::LowQualityTextures	gap:texture-factory	local-notes/seams/GAPS.md
-stub	EffectsManager::Init	gap:region-effects	local-notes/seams/GAPS.md
-stub	EffectsManager::Shutdown	gap:region-effects	local-notes/seams/GAPS.md
-stub	ViewHost::CreateRegionEffect	gap:region-effects	local-notes/seams/GAPS.md
 stub	ScreenHost::GraphicSystemObject	superseded	the region screen only holds SL::spGS (the reference is kept; neither cSC4WinRegionScreen nor the splash screen calls through it); the port draws through its GL driver and has no cIGZGraphicSystem object
-stub	ScreenHost::ClearEffectsManagerGlobal	gap:region-effects	local-notes/seams/GAPS.md
+stub	ScreenHost::ClearEffectsManagerGlobal	superseded	native::StopRegionEffects (run by the screen's effects manager Shutdown right after) clears SL::spEffectsManager together with the manager it set
 stub	BitmapBuffer::GetDrawContext	original	a CPU bitmap has no draw context: cGZWin asks its buffer for the draw-target interface 0xab300b2b and a plain cGZBuffer does not answer it (only cGZDrawContextAsBuffer does), so the window gets null as here
 stub	RegionCameraHost::PickTerrain	original	the region screen has no terrain view (cSTETerrainView3D belongs to a city), so the camera's terrain pick finds nothing and ScrollByViewportAngle falls back to IntersectWithGroundPlane
 stub	RegionRender3DHost::Settings	original	the null settings select cSC43DRender DefaultSettings, which reads SL::spRenderProperties (kNoPartialBackingStoreCopies, kUseUpdateRectClipping, kBackingStoreMaxZoom*, ...) at each use as the Windows readers do (SetGDriver 0x007c3be0, SetClipRect 0x007c3c60, ModelShouldGoIntoBackingStore 0x007c5540)

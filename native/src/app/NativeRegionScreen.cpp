@@ -2,6 +2,8 @@
 #include "gz/Buffer.h"
 #include "app/NativeWinMgr.h"
 #include "app/NativeCity.h"
+#include "app/NativeEffects.h"
+#include "sc4/VisualEffect.h"
 #include "app/NativeHeightField.h"
 #include "app/NativeSnapshot.h"
 #include "app/NativeAudio.h"
@@ -258,10 +260,40 @@ public:
     void Shutdown() override { StopAnimationTicks(); }
     void EndFrame() override { TickAnimation(); }
 };
+// The screen's cSC4EffectsManager (+0x258): native::StartRegionEffects on the region renderer (SL::spRenderer by now).
 class EffectsManager final : public IEffectsManager {
 public:
-    bool Init() override { return true; }
-    void Shutdown() override {}
+    bool Init() override {
+        if (!manager_) manager_ = native::StartRegionEffects(g_renderer.Render());
+        return true;
+    }
+    void Shutdown() override {
+        native::StopRegionEffects(manager_);
+        manager_ = nullptr;
+    }
+private:
+    sc4::cSC4EffectsManager* manager_ = nullptr;
+};
+
+// A region view effect (region_airport at a city's airports): the effects manager's visual effect by name, placed by its
+// source transform (the view's vslot 0x38) and started / stopped.
+class RegionViewEffect final : public sc4::IRegionViewEffect {
+public:
+    explicit RegionViewEffect(sc4::cSC4VisualEffect* effect) : effect_(effect) {}   // takes the creator's reference
+    ~RegionViewEffect() { effect_->Release(); }
+    bool QueryInterface(std::uint32_t, void**) override { return false; }
+    std::uint32_t AddRef() override { return ++refs_; }
+    std::uint32_t Release() override {
+        if (--refs_ > 0) return refs_;
+        delete this;
+        return 0;
+    }
+    void Start(int type) override { effect_->Start(type); }
+    void Stop(int type) override { effect_->Stop(type); }
+    void SetEffectTransform(const cS3DTransform& transform) override { effect_->SetSourceTransform(transform); }
+private:
+    sc4::cSC4VisualEffect* effect_;
+    std::uint32_t refs_ = 1;
 };
 
 // ---- a city, as the screen and the view see it ---------------------------------------------------------------------------------
@@ -390,7 +422,15 @@ public:
     cIGZWin* CreateWindowFromScript(const cGZPersistResourceKey& key, cIGZWin* parent, std::uint32_t id) override {
         return g_services.createWindowFromScript ? g_services.createWindowFromScript(key, parent, id) : nullptr;
     }
-    bool CreateRegionEffect(const char*, sc4::IRegionViewEffect**) override { return false; }
+    // The screen's effects manager vslot 0x18 CreateEffect(name, &effect): one reference for the caller.
+    bool CreateRegionEffect(const char* name, sc4::IRegionViewEffect** out) override {
+        *out = nullptr;
+        sc4::cSC4VisualEffect* effect = native::CreateNamedEffect(name);
+        if (std::getenv("SC4_FXDEBUG")) std::fprintf(stderr, "region effect %s -> %s\n", name ? name : "", effect ? "made" : "none");
+        if (!effect) return false;
+        *out = new RegionViewEffect(effect);
+        return true;
+    }
     // RZ::WCM()'s system font; a host without the control manager service (the Mac viewer) has the font seam.
     cIGZFont* LabelFont(std::uint32_t id) override {
         if (gz::cIGZWinCtrlMgr* controls = RZ::WCM()) {
@@ -523,7 +563,7 @@ public:
         if (render->GetLightingManager()) SL::spLightingManager = g_regionRenderHost.Lighting();
         sc4::SetWinRegion3DRendererService(&g_renderer);
     }
-    void ClearEffectsManagerGlobal() override {}
+    void ClearEffectsManagerGlobal() override {}   // StopRegionEffects clears SL::spEffectsManager with the manager
     void ClearViewGlobals() override {
         sc4::cSC43DRender* render = g_renderer.Render();
         if (render && SL::spRenderer == static_cast<cIGZUnknown*>(static_cast<cISC43DRender*>(render))) SL::spRenderer = nullptr;

@@ -468,7 +468,7 @@ int main() {
     CHECK(host.messages.posted[1].hasData1);
     CHECK(host.messages.posted[1].data1 == 1);   // Data1 1 selects "krgn"; mayor mode posts 0 ("kmay")
     CHECK(host.messages.posted[2].type == kMsgRegionCityViewChanged);
-    CHECK(host.messages.posted[3].type == kRegionScreenCameraGridMessage);
+    CHECK(host.messages.posted[3].type == kMsgEffectsActive);
     CHECK(host.messages.posted[4].type == kRegionScreenMsgEnteredApp);
     CHECK(host.commands.registered.size() == 14);
     CHECK(host.commands.registered[0] == kCmdRegionQuitGame);

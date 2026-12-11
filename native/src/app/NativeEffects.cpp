@@ -80,6 +80,7 @@ constexpr std::uint32_t kSnowlineTexture = 0x07f94207;   // the snowline height 
 
 sc4::cSC4EffectsManager* g_manager = nullptr;
 sc4::cSC43DRender* g_render = nullptr;   // the renderer the effects pass is in (the manager's AttachRenderable)
+sc4::cSC43DRender* g_regionRender = nullptr;   // the region screen's renderer while its own effects manager runs
 bool g_debug = false;
 
 sc4::cSTETerrain* CityTerrain() {
@@ -432,7 +433,7 @@ public:
 ManagerHost g_host;
 
 void ManagerHost::AttachRenderable(cIGZUnknown*) {
-    g_render = CityRenderer();
+    g_render = g_regionRender ? g_regionRender : CityRenderer();
     if (g_render) g_render->AddViewObject(&g_pass, 5, 0x76c);
 }
 void ManagerHost::DetachRenderable(cIGZUnknown*) {
@@ -885,6 +886,31 @@ sc4::ITerrainEffect* CreateTerrainEffect(std::uint32_t group, std::uint32_t type
 }
 
 bool HasNamedEffect(const char* name) { return g_manager && g_manager->HasVisualEffect(name); }
+
+// The region screen's own effects manager (Windows cSC4WinRegionScreen +0x258, GZCOM 0x49822f75, made and Init'ed by
+// InitApplicationServices 0x007acc90 after the region renderer is SL::spRenderer): the same host as a city's, its pass in the
+// region renderer. A city and the region screen never run at once; with a city's manager up nothing is made.
+sc4::cSC4EffectsManager* StartRegionEffects(sc4::cSC43DRender* render) {
+    if (g_manager || !render) return nullptr;
+    g_debug = std::getenv("SC4_DEBUG") != nullptr;
+    InstallEffectsManagerHost();   // a first region screen comes before any city installs it (the manager keeps the host it is made with)
+    auto* manager = new sc4::cSC4EffectsManager();
+    manager->AddRef();
+    g_regionRender = render;
+    g_manager = manager;
+    manager->Init();
+    SL::spEffectsManager = manager;
+    if (g_debug) std::fprintf(stderr, "effects: region manager up, %zu effects\n", manager->Collection().Effects().size());
+    return manager;
+}
+void StopRegionEffects(sc4::cSC4EffectsManager* manager) {
+    if (!manager) return;
+    manager->Shutdown();
+    if (SL::spEffectsManager == manager) SL::spEffectsManager = nullptr;
+    if (g_manager == manager) g_manager = nullptr;
+    g_regionRender = nullptr;
+    manager->Release();
+}
 
 sc4::cSC4VisualEffect* CreateNamedEffect(const char* name) {
     if (!name || !g_manager) return nullptr;

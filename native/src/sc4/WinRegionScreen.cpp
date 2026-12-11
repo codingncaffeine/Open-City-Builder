@@ -609,7 +609,7 @@ void cSC4WinRegionScreen::InitApplicationServices() {   // @ 0x100238972 (GOG Wi
         effects_ = host->CreateEffectsManager();
         if (effects_) effects_->Init();
         host->PostEngineMessage(kMsgRegionCityViewChanged);
-        host->PostEngineMessage(kRegionScreenCameraGridMessage);
+        host->PostEngineMessage(kMsgEffectsActive);
     }
     // The original makes the camera and its control through GZCOM (0xe9c6262a / 0xc9c628ec) and constructs them itself when
     // no factory answers, as the port always does; the renderer, the frame service and the effects manager come from the host.
