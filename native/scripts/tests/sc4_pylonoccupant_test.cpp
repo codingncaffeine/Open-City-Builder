@@ -228,7 +228,7 @@ struct FakeBufferSource final : ISLBufferHost {
         return false;
     }
     bool HasResource(const cGZPersistResourceKey&) override { return true; }
-    bool LowQualityTextures() override { return false; }
+    bool PreferOpaque() override { return false; }
     bool LoadBufferFromFile(const std::string&, std::int32_t, cIGZBuffer** out) override {
         cGZBuffer* bitmap = Make(6, 6);
         if (!bitmap) return false;

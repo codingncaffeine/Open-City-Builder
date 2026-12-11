@@ -23,7 +23,7 @@ public:
     // Loads the bitmap resource `key` as a buffer (a counted reference). `uncached` skips the resource cache.
     virtual bool GetBufferResource(const cGZPersistResourceKey& key, std::int32_t colorType, bool uncached, cIGZBuffer** out) = 0;
     virtual bool HasResource(const cGZPersistResourceKey& key) = 0;      // resource manager slot 0x70
-    virtual bool LowQualityTextures() = 0;                               // render properties +0x878
+    virtual bool PreferOpaque() = 0;                                     // render property kPreferOpaque (Windows +0x43c of the bools)
     virtual bool LoadBufferFromFile(const std::string& path, std::int32_t colorType, cIGZBuffer** out) = 0;   // SL::spGF slot 0x20
     virtual cIGZBuffer* CreateBuffer() = 0;                              // a new, uninitialised cGZBuffer (counted)
 };

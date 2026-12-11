@@ -144,7 +144,7 @@ struct FakeBufferHost final : ISLBufferHost {
     }
     bool GetBufferResource(const cGZPersistResourceKey&, std::int32_t, bool, cIGZBuffer**) override { return false; }
     bool HasResource(const cGZPersistResourceKey&) override { return false; }
-    bool LowQualityTextures() override { return false; }
+    bool PreferOpaque() override { return false; }
     cIGZBuffer* CreateBuffer() override { return nullptr; }
 };
 

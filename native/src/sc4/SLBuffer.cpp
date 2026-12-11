@@ -43,7 +43,8 @@ bool cSLBuffer::Load() {
 
     cGZPersistResourceKey key = key_;
     if (key.type == 0) key.type = kSLBitmapResourceType;
-    if (host->LowQualityTextures()) {
+    // Windows cSLBuffer::Load 0x006027c0: kPreferOpaque loads the group-1 bitmap when there is one
+    if (host->PreferOpaque()) {
         key.group = 1;
         if (!host->HasResource(key)) key.group = key_.group;
     }

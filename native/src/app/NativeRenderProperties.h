@@ -31,6 +31,7 @@ constexpr std::uint32_t kRenderUseOverlayCulling = 27;
 constexpr std::uint32_t kRenderIntStringTextureCacheSize = 23;   // KB (the glyph texture manager's string cache)
 constexpr std::uint32_t kRenderTerrain = 15;    // the terrain draws (cSTETerrainView3D::Update)
 constexpr std::uint32_t kRenderSnapshot = 28;   // set by the region view thumbnail for its frames
+constexpr std::uint32_t kRenderPreferOpaque = 33;   // cSLBuffer loads the group-1 (opaque) bitmap
 // int indices
 constexpr std::uint32_t kRenderShadowDebug = 4, kRenderShadowQuality = 12, kRenderModelLODOffset = 22;
 // float indices

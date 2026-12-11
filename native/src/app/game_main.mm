@@ -300,7 +300,7 @@ public:
         if (buffer) buffer->Release();
         return buffer != nullptr;
     }
-    bool LowQualityTextures() override { return false; }
+    bool PreferOpaque() override { return false; }
     bool LoadBufferFromFile(const std::string& path, std::int32_t, cIGZBuffer** out) override {
         NSData* data = [NSData dataWithContentsOfFile:[NSString stringWithUTF8String:path.c_str()]];
         if (!data) return false;

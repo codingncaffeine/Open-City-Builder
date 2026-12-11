@@ -23,7 +23,7 @@ struct Host final : ISLBufferHost {
         return true;
     }
     bool HasResource(const cGZPersistResourceKey&) override { return hasLowGroup; }
-    bool LowQualityTextures() override { return lowQuality; }
+    bool PreferOpaque() override { return lowQuality; }
     bool LoadBufferFromFile(const std::string& path, std::int32_t type, cIGZBuffer** out) override {
         ++fileCalls; lastPath = path; lastType = type;
         auto* b = new cGZBuffer(); b->AddRef(); b->Init(2, 2, {kBufferColorRGB565, 16}); *out = b; return true;
