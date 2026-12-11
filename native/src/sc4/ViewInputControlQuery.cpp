@@ -1,3 +1,4 @@
+#include "sc4/PathInfo.h"
 #include "sc4/DllMods.h"
 #include "sc4/CellKey.h"
 #include "sc4/ViewInputControlQuery.h"
@@ -4009,8 +4010,6 @@ std::uint32_t RouteColor(std::uint32_t rgb, float alphaBase, std::uint32_t trips
     const double alpha = (1.0 - std::pow(static_cast<double>(1.0f - alphaBase), static_cast<double>(static_cast<float>(trips) + 1.0f))) * 255.0;
     return (rgb & 0xffffffu) | (static_cast<std::uint32_t>(static_cast<int>(alpha)) << 24);
 }
-// the four cell edges by side (0 x-1, 1 z-1, 2 x+1, 3 z+1): their midpoints, in cells
-constexpr float kEdgeMid[4][2] = {{0.0f, 0.5f}, {0.5f, 0.0f}, {1.0f, 0.5f}, {0.5f, 1.0f}};
 }  // namespace
 
 // i386 0x0020f5be: the old path view leaves the renderer; a building shows the routes over its lot, a network piece over its cell.
@@ -4099,28 +4098,20 @@ std::uint32_t cSC4ViewInputControlQuery::GetRouteTravelTypes(const cSC4TripData&
 // with the opacity of the trip count, raised by the type's height, the arrowhead at the trip's destination end; a ferry or
 // off-map crossing between two cells is its own path along the ferry route just over the sea. The route starts at the source's
 // centre.
-//   DIVERGENCE (documented): inside a cell the original runs the path between the entry and exit points of the traffic network
-//   map's lane path for that cell (and a corner point between them on a turn); this port uses the cell's edge midpoints and the
-//   same corner rule, so routes follow the right cells and turns, on the road's middle.
+//   Inside a cell the path runs between the entry and exit points of the lane path the cell's piece has for the travel type
+//   (GetBestPath(type, entry, exit, the last point); a side of 0xff takes the path's midpoint), with a corner point on a turn
+//   (half the midpoint, a quarter each end). A cell without such a piece gets its centre.
 void cSC4ViewInputControlQuery::MakeRoutePath(const cSC4TripData& trip, const float* position, bool reverse, std::uint32_t mask) {
     IQueryRoutes* routes = QueryHost() ? QueryHost()->Routes() : nullptr;
     IQueryCity* city = QueryHost() ? QueryHost()->City() : nullptr;
     if (!routes || !city || !pathView_) return;
-    SC4_UNWIRED("cSC4ViewInputControlQuery::MakeRoutePath: the traffic network map's lane points inside a cell are not used (cell edge midpoints stand in)");
     const int cellsX = city->CellCountX(), cellsZ = city->CellCountZ();
     const bool backward = (trip.flags & 1) == 0 && reverse;
     const std::uint32_t flags = backward ? 1u : 2u;
     cSC4CompressedRouteReader reader;
     reader.SetData(backward ? &trip.routeReversed : &trip.route);
-    const auto worldOf = [&](float cellX, float cellZ, float& x, float& z) {
-        float x0 = 0.0f, z0 = 0.0f, x1 = 0.0f, z1 = 0.0f;
-        routes->CellCenter(0, 0, x0, z0);
-        routes->CellCenter(1, 1, x1, z1);
-        const float size = x1 - x0;   // the cell size (the centres of two neighbouring cells)
-        x = x0 - size * 0.5f + cellX * size;
-        z = z0 - size * 0.5f + cellZ * size;
-    };
     float start[3] = {position[0], routes->Altitude(position[0], position[2]), position[2]};
+    cS3DVector3 near{start[0], start[1], start[2]};   // GetBestPath's reference point: the last point drawn
     int previousType = 9;              // none yet
     bool drawing = false;
     int previousX = trip.sourceX, previousZ = trip.sourceZ;
@@ -4160,7 +4151,13 @@ void cSC4ViewInputControlQuery::MakeRoutePath(const cSC4TripData& trip, const fl
             previousType = type;
             continue;
         }
-        if (type != previousType || !drawing) {
+        // the cell's lane path for this travel type (entry -> exit, read backward on a reversed trip)
+        const cISC4PathInfo* lanes = routes->CellLanes(cell.x, cell.z, info.networks);
+        const std::uint8_t entry = backward ? cell.exitSide : cell.entrySide;
+        const std::uint8_t exit = backward ? cell.entrySide : cell.exitSide;
+        const tPath* lane = lanes ? lanes->GetBestPath(info.index, entry, exit, near, nullptr, nullptr) : nullptr;
+        const bool starting = type != previousType || !drawing;
+        if (starting) {
             pathView_->NewPath(RouteColor(info.color, info.alphaBase, trip.count), info.height, flags);
             if (previousType == 9) {   // the first stretch leaves the source's centre
                 const float from[3] = {start[0], start[1] + info.height, start[2]};
@@ -4168,15 +4165,27 @@ void cSC4ViewInputControlQuery::MakeRoutePath(const cSC4TripData& trip, const fl
             }
             drawing = true;
         }
-        // entry side -> exit side: a corner point between the two edge midpoints and the centre on a turn
-        if (cell.entrySide < 4 && cell.exitSide < 4 && cell.exitSide != ((cell.entrySide + 2) & 3)) {
-            float in[3], out[3];
-            worldOf(cell.x + kEdgeMid[cell.entrySide][0], cell.z + kEdgeMid[cell.entrySide][1], in[0], in[2]);
-            worldOf(cell.x + kEdgeMid[cell.exitSide][0], cell.z + kEdgeMid[cell.exitSide][1], out[0], out[2]);
-            const float corner[3] = {center[0] * 0.5f + (in[0] + out[0]) * 0.25f, center[1], center[2] * 0.5f + (in[2] + out[2]) * 0.25f};
-            pathView_->AddPathVertex(corner);
+        if (lane && !lane->points.empty()) {
+            cS3DVector3 in, out;
+            if (cell.entrySide == 0xff) lanes->GetPathMidpoint(&lane->points, in);
+            else in = backward ? lane->points.back() : lane->points.front();
+            if (cell.exitSide == 0xff) lanes->GetPathMidpoint(&lane->points, out);
+            else out = backward ? lane->points.front() : lane->points.back();
+            in.y += info.height;
+            out.y += info.height;
+            if (starting) pathView_->AddPathVertex(&in.x);
+            if (cell.entrySide != 0xff && cell.exitSide != 0xff && cell.exitSide != ((cell.entrySide + 2) & 3)) {
+                cS3DVector3 mid;
+                lanes->GetPathMidpoint(&lane->points, mid);
+                const float corner[3] = {mid.x * 0.5f + (in.x + out.x) * 0.25f, (mid.y + info.height) * 0.5f + (in.y + out.y) * 0.25f,
+                                         mid.z * 0.5f + (in.z + out.z) * 0.25f};
+                pathView_->AddPathVertex(corner);
+            }
+            pathView_->AddPathVertex(&out.x);
+            near = out;
         } else {
             pathView_->AddPathVertex(center);
+            near = cS3DVector3{center[0], center[1], center[2]};
         }
         previousType = type;
     }

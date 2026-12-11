@@ -74,6 +74,8 @@
 #include "sc4/View3DWin.h"
 #include "sc4/ViewInputControlQuery.h"
 #include "sc4/NetworkOccupant.h"
+#include "sc4/PathInfo.h"
+#include "sc4/TrafficNetworkMap.h"
 #include "sc4/cSC4City.h"
 #include "sc4/cSC4ZoneManager.h"
 #include "app/NativeBoot.h"
@@ -820,6 +822,19 @@ public:
     const std::vector<std::uint8_t>* FerryRoute(int x1, int z1, int x2, int z2) override {
         cSC4TrafficSimulator* traffic = Serializable<cSC4TrafficSimulator>(CityComponent::TrafficSimulator, kGZCLSID_cSC4TrafficSimulator);
         return traffic ? traffic->GetFerryRouteBetweenTiles(x1, z1, x2, z2) : nullptr;
+    }
+    // MakeRoutePath's lanes (Windows 0x004c5e20): the city's traffic network map, the cell's tiles, the first piece with any of the
+    // flags, its path info.
+    const sc4::cISC4PathInfo* CellLanes(int x, int z, std::uint32_t networks) override {
+        cSC4City* city = HostCity();
+        cIGZUnknown* object = city ? city->GetComponent(CityComponent::TrafficNetwork) : nullptr;
+        auto* map = object ? dynamic_cast<sc4::cSC4TrafficNetworkMap*>(object) : nullptr;
+        for (sc4::TrafficTileInfo* tile = map ? map->SafeGetTileInfoAtCell(x, z) : nullptr; tile; tile = tile->next) {
+            if (!tile->occupant || !tile->occupant->HasAnyNetworkFlag(networks)) continue;
+            auto* piece = dynamic_cast<sc4::cSC4NetworkOccupant*>(tile->occupant->AsOccupant());
+            return piece ? piece->GetPathInfo() : nullptr;
+        }
+        return nullptr;
     }
     // cISC4Occupant vslot 0x1c GetType: a building (its lot's rect: lot manager vslot 0x38 GetOccupantLot) or a network piece (its
     // cell and each type's edges).

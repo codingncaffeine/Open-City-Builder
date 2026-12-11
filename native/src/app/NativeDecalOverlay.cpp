@@ -71,7 +71,8 @@ private:
 
 class Host final : public IOverlayHost {
 public:
-    cIGZMessageServer2* Messages() override { return nullptr; }   // the render-properties message only re-reads quality
+    // the render-properties message 0xc9f775bb: the managers re-read the decal quality and the second texture stage
+    cIGZMessageServer2* Messages() override { return SL::spMS2; }
     IOverlayTextureFactory* TextureFactory() override { return &g_factory; }
     IOverlayShadowService* ShadowService() override { return nullptr; }
     // cSTEOverlayManager::DoMessage i386 0x004d701e: render ints 12 (kShadowQuality) and 4 (kShadowDebug). Bool 27

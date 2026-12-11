@@ -48,6 +48,7 @@ struct TractGrowthAttemptRecord;   // sc4/TractDeveloper.h
 struct TractGrowthRecord;
 class cISC4BuildingOccupant;   // sc4/BuildingOccupant.h
 class cISC4MySim;              // sc4/MySim.h
+class cISC4PathInfo;           // sc4/PathInfo.h
 
 constexpr std::uint32_t kGZIID_cSC4ViewInputControlQuery = 0x452294aa;   // cIGZMessageTarget2 sub-object
 
@@ -513,6 +514,9 @@ public:
     // traffic simulator vslot 0x74 GetFerryRouteBetweenTiles (borrowed, or null)
     virtual const std::vector<std::uint8_t>* FerryRoute(int x1, int z1, int x2, int z2) = 0;
     virtual bool Describe(cISC4Occupant* occupant, QueryRouteOccupant& out) = 0;
+    // MakeRoutePath's lanes: traffic network map vslot 0x38 (the cell's tiles), the first piece that HasAnyNetworkFlag(networks)
+    // (vslot 0x24), its path info (vslot 0xc4); null when the cell has none.
+    virtual const cISC4PathInfo* CellLanes(int x, int z, std::uint32_t networks) = 0;
     // traffic simulator vslot 0x30 GetTrafficEdgeDensity(x, z, travel type, reverse): the record's density (+0x20).
     virtual std::uint16_t EdgeDensity(int x, int z, int travelType, bool reverse) { (void)x; (void)z; (void)travelType; (void)reverse; return 0; }
 };
