@@ -1,3 +1,8 @@
+#include <fstream>
+#include <cstdlib>
+#include <string>
+#include "gz/GimexFactory.h"
+#include "gz/Buffer.h"
 #include "app/NativeCityUi.h"
 
 #include "app/NativeCitySystems.h"
@@ -208,6 +213,84 @@ public:
     cIGZMessageServer2* MessageServer() override { return SL::spMS2; }
     void MySimDirectory(cIGZString& out) override {
         if (cSC4App* app = BootApplication()) app->GetMySimDirectory(out);
+    }
+    // Windows reads HKLM\SOFTWARE\Maxis\The Sims (RegQueryValue, 0x005fab10). On Linux The Sims runs under Wine, whose
+    // registry is the prefix's system.reg ($WINEPREFIX, else ~/.wine); a 64-bit prefix keeps 32-bit programs' keys under
+    // Wow6432Node. The value is a Windows path on a Wine drive (dosdevices/<letter>:).
+    bool TheSimsRegistryPath(const char* value, std::string& out) override {
+        const char* prefixEnv = std::getenv("WINEPREFIX");
+        const char* home = std::getenv("HOME");
+        const std::string prefix = prefixEnv && *prefixEnv ? prefixEnv : (home ? std::string(home) + "/.wine" : std::string());
+        if (prefix.empty()) return false;
+        std::ifstream reg(prefix + "/system.reg");
+        if (!reg) return false;
+        const std::string wanted = std::string("\"") + value + "\"=";
+        std::string line;
+        bool inKey = false;
+        while (std::getline(reg, line)) {
+            if (!line.empty() && line[0] == '[') {
+                std::string key = line.substr(1, line.find(']') == std::string::npos ? std::string::npos : line.find(']') - 1);
+                for (char& c : key) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                inKey = key == "software\\\\maxis\\\\the sims" || key == "software\\\\wow6432node\\\\maxis\\\\the sims";
+                continue;
+            }
+            if (!inKey || line.compare(0, wanted.size(), wanted) != 0) continue;
+            std::string data = line.substr(wanted.size());
+            if (data.size() < 2 || data.front() != '"') continue;
+            data = data.substr(1, data.rfind('"') - 1);
+            std::string windows;
+            for (std::size_t i = 0; i < data.size(); ++i) {   // registry escapes: \\ is one backslash
+                if (data[i] == '\\' && i + 1 < data.size()) ++i;
+                windows.push_back(data[i]);
+            }
+            if (windows.size() < 2 || windows[1] != ':') return false;
+            std::string path = prefix + "/dosdevices/" + static_cast<char>(std::tolower(static_cast<unsigned char>(windows[0]))) + ":";
+            for (std::size_t i = 2; i < windows.size(); ++i) path.push_back(windows[i] == '\\' ? '/' : windows[i]);
+            out = path;
+            return true;
+        }
+        return false;
+    }
+    bool MakeImportFace(const std::string& jpg, const std::string& bmp) override {
+        auto* factory = new cGZGimexFactory();
+        factory->AddRef();
+        cIGZBuffer* image = nullptr;
+        bool ok = factory->LoadFromFile(cRZString(jpg.c_str()), &image, 9) && image;
+        cGZBuffer* face = nullptr;
+        if (ok) {   // a face of one colour (within 10 in each channel of the top-left pixel) is no face
+            std::uint8_t r0 = 0, g0 = 0, b0 = 0;
+            image->ConvertNativeValueToRGB(image->GetPixel(0, 0), r0, g0, b0);
+            bool uniform = true;
+            for (std::uint32_t x = 0; x < image->Width() && uniform; ++x) {
+                for (std::uint32_t y = 0; y < image->Height(); ++y) {
+                    std::uint8_t r = 0, g = 0, b = 0;
+                    image->ConvertNativeValueToRGB(image->GetPixel(x, y), r, g, b);
+                    if (std::abs(int(r) - int(r0)) > 10 || std::abs(int(g) - int(g0)) > 10 || std::abs(int(b) - int(b0)) > 10) {
+                        uniform = false;
+                        break;
+                    }
+                }
+            }
+            ok = !uniform;
+        }
+        if (ok) {
+            face = new cGZBuffer();
+            face->AddRef();
+            ok = face->Init(36, 41, image->GetColorType());
+        }
+        if (ok) {
+            const cRZRect source{5, 2, 41, 43}, area{0, 0, 36, 41};
+            face->Blt(image, source, area, nullptr);
+            const std::uint32_t magenta = face->ConvertRGBValueToNative(0xff, 0, 0xff);
+            static constexpr int kCorners[12][2] = {{0, 0}, {1, 0}, {0, 1}, {34, 0}, {35, 0}, {35, 1},
+                                                    {0, 39}, {0, 40}, {1, 40}, {35, 39}, {35, 40}, {34, 40}};
+            for (const auto& c : kCorners) face->SetPixel(std::uint32_t(c[0]), std::uint32_t(c[1]), magenta);
+            ok = factory->SaveToFile(cRZString(bmp.c_str()), face, area, 100);
+        }
+        if (face) face->Release();
+        if (image) image->Release();
+        factory->Release();
+        return ok;
     }
     void RestoreWindowLocation(cIGZWin* window) override {
         if (auto* saver = static_cast<cSLWinLocationSaver*>(SL::spWinLocationSaver)) saver->RestoreWindowLocation(window, true);

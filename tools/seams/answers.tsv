@@ -421,7 +421,6 @@ unwired	cGDriver::Flush	port-only	the DirectX-era software driver path; the Linu
 unwired	cSC4App::SaveCity	guard	the connectedCities / writeRegionalCityFile hooks are set by NativeCity.cpp (GetAdjacentCities + SC4WriteRegionalCity per neighbor); the site fires only without them
 unwired	IView3DWinHost::ClockChanged	original	an interface default; the live host (StubView3DWin, NativeView3DWinHost.cpp) overrides it
 unwired	IView3DWinHost::AmbientLightChanged	original	an interface default; the live host (StubView3DWin, NativeView3DWinHost.cpp) overrides it
-unwired	cSC4MySimPool::Import	gap:sims-import	local-notes/seams/GAPS.md
 unwired	cSC4AudioAEMSEventSystem::Init	gap:sndsys-aems	local-notes/seams/GAPS.md
 unwired	sndsys	gap:sndsys-aems	local-notes/seams/GAPS.md
 unwired	cRZCookieManager::ParseCookieText	gap:online	local-notes/seams/GAPS.md (the cookies only serve the online services)
@@ -452,7 +451,7 @@ hook	setSimulatorTickInterval	original	Init runs it only when a city already exi
 hook	installedLanguage	port-only	without the hook the app asks SC4GetInstalledLanguageAndCountryIDs, the port's own answer
 hook	registerScriptResourceFactory	port-only	the port loads Lua scripts through its own script loader, not as resources of the script service
 hook	configureWWWSystem	gap:online	local-notes/seams/GAPS.md
-hook	spawnWait	gap:online	local-notes/seams/GAPS.md
+hook	spawnWait	retail-unreachable	Windows cSC4App shutdown (0x0044e9d2..0x0044eaaf) starts "Exception Report Uploader.exe" only when the file exists in the data, plug-in or application folder; neither the GOG nor the Steam install ships it (checked 2026-12-11), so the launch never happens
 hook	rightHandTraffic	assigned	by the factory's constructor argument in app/NativeNetworkManager.cpp (RZ::LM GetLanguageUtility(0) GetLanguageRoadDrivingSide)
 host	SetDrawSystemHost	port-only	the GZ draw / graphic system and the DirectX 7 driver, replaced by the native window and the GL driver
 host	SetGraphicSystemHost	port-only	the GZ draw / graphic system and the DirectX 7 driver, replaced by the native window and the GL driver

@@ -3,10 +3,13 @@
 // earlier, listed in "<MySim directory>MySims.dat". Import (0x0054e72a) and FindTheSimsInstallation (0x00550242) bring sims over
 // from an installation of The Sims; the Mac build finds it with LaunchServices (creator 'TSms'), the PC build in the registry.
 #pragma once
+#include <string>
 #include <cstdint>
 #include <vector>
 
 #include "rz/cRZString.h"
+
+class cRZFile;
 
 namespace sc4 {
 
@@ -28,6 +31,13 @@ public:
     virtual void MySimDirectory(cIGZString& out) = 0;   // SL::spSC4 vslot 0xec GetMySimDirectory
     // SC4LoadExemplarString(out, group, instance, property): the localized string the exemplar's property points at
     virtual bool LoadExemplarString(cIGZString& out, cISCPropertyHolder* exemplar, std::uint32_t property) = 0;
+    // The Sims' registry values HKLM\SOFTWARE\Maxis\The Sims SIMS_DATA, else InstallPath (Windows RegQueryValue at
+    // 0x005fab10), as a native folder path; false when there is none.
+    virtual bool TheSimsRegistryPath(const char* value, std::string& out) { (void)value; (void)out; return false; }
+    // Import's face: the gimex factory loads `jpg` (color type 9); a face whose every pixel is within 10 of the top-left one in
+    // each channel is refused; else (5,2)-(41,43) is copied into a 36x41 buffer of its color type, three pixels in each corner are
+    // set to magenta (255,0,255) and the buffer is saved to `bmp` (quality 100).
+    virtual bool MakeImportFace(const std::string& jpg, const std::string& bmp) { (void)jpg; (void)bmp; return false; }
 };
 IMySimPoolHost* MySimPoolHost();
 void SetMySimPoolHost(IMySimPoolHost* host);
@@ -38,9 +48,10 @@ public:
     virtual ~cSC4MySimPool() = default;                           // 0x0054e108
     // vslot 0x1c: the game's templates and the imported sims (read once), copied into `out`
     virtual void GetMySimTemplates(std::vector<tMySimTemplate>& out);   // 0x0054e6a6
-    // vslot 0x20: imports the sims of The Sims; `count` = how many. NOT PORTED (no installation is found natively).
+    // vslot 0x20 (Windows 0x0043bc40): imports the exported families of The Sims; `count` = how many sims.
     virtual bool Import(std::uint32_t& count);
-    // vslot 0x24: whether an installation of The Sims was found. Linux has none: false.
+    // vslot 0x24 (Windows 0x0043b200): The Sims' data folder from the registry (SIMS_DATA, else InstallPath), with a trailing
+    // separator, when that folder exists.
     virtual bool FindTheSimsInstallation();
 
     // the MySims.dat reader (0x0054e220): magic 0x4a32e4aa, then per sim: name (byte length + bytes), male byte, zodiac byte,
@@ -49,6 +60,8 @@ public:
 
 private:
     void LoadImports();                                           // 0x0054e220
+    void ImportFamily(const cRZString& iniPath, const std::string& userData, const std::string& mySimDirectory,
+                      const cRZString& maleText, cRZFile& out, std::uint32_t& count);
     bool loaded_ = false;                                         // +0x08
     std::vector<tMySimTemplate> templates_;                       // +0x0c
     cRZString simsPath_;                                          // +0x18 the installation The Sims is in
