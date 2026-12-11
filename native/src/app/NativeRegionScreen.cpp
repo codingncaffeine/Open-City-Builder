@@ -10,6 +10,7 @@
 #include "rz/cRZFile.h"
 #include "app/NativeMods.h"
 #include "app/NativeRegionScreen.h"
+#include "sc4/cSTETerrain.h"
 #include "sc4/SLString.h"
 #include "app/NativeKeyboard.h"
 #include "gz/WinKeyAcceleratorRes.h"
@@ -509,7 +510,7 @@ public:
     cIGZCommandServer* CommandServer() override { return native::GameCommandServer(); }   // the region keys' commands
     std::uint8_t* Preferences() override { return g_services.app->GetPreferences(); }
     void SavePreferences() override { g_services.app->SavePreferences(); }
-    int DoubleClickTimeMs() override { return 500; }
+    int DoubleClickTimeMs() override { gz::cIGZWinCtrlMgr* wcm = RZ::WCM(); return wcm ? static_cast<int>(wcm->GetDoubleClickTimeMilliseconds()) : 500; }   // RZ::WCM() [40]
     void PlayUiSound(std::uint32_t soundId) override { PostSoundSystemEvent(1, soundId); }
     cIGZUnknown* GraphicSystemObject() override { return nullptr; }
     void SetTerrainMap(cSC4RegionalTerrainMap* map) override { sc4::SetRegionalTerrainMapService(map); }
@@ -532,7 +533,7 @@ public:
         if (sc4::WinRegion3DRendererService() == &g_renderer) sc4::SetWinRegion3DRendererService(nullptr);
     }
     void ClearTerrainMapGlobal() override { sc4::SetRegionalTerrainMapService(nullptr); }
-    void FlushResources() override {}
+    void FlushResources() override { if (SL::spRM) SL::spRM->ForceGarbageCollection(); }   // SL::spRM [43] ForceGarbageCollection
     IRegionRenderer* CreateRenderer() override {
         g_renderer.Create();
         return &g_renderer;
@@ -800,9 +801,11 @@ public:
         square->Release();
         return made;
     }
-    bool LaunchRegionCityByName(const cRZString&, RegionCityRef*) override { return false; }
+    // cISC4App [13] LoadCity(name, city): the port's app loads a regional city by its save path, as LaunchCityFromRegion does
+    bool LaunchRegionCityByName(const cRZString&, RegionCityRef* city) override { return LaunchCityFromRegion(city) != 0; }
     cIGZBuffer* heightBitmap_ = nullptr;   // MakeWholeRegion's picture while it runs
-    void ClearRegionViewSlot() override {}
+    // cISC4App [39] GetNewCitySpecification() +0x200 = 0: no height picture for the next new city
+    void ClearRegionViewSlot() override { if (cSC4App* app = BootApplication()) app->SetNewCityHeightImage(nullptr); }
     std::uint32_t LaunchCityFromRegion(RegionCityRef* ref) override {
         auto* adapter = ref ? dynamic_cast<CityAdapter*>(ref->get()) : nullptr;
         if (std::getenv("SC4_DEBUG")) std::fprintf(stderr, "launch city adapter=%p\n", (void*)adapter);
@@ -837,7 +840,7 @@ public:
         }
         return g_services.loadCity(path, region ? region->GetCity(x, z) : nullptr) ? 1 : 0;
     }
-    void QuitToRegionSelect(bool) override {}
+    void QuitToRegionSelect(bool ask) override { if (cSC4App* app = BootApplication()) app->RequestQuitFromRegion(ask); }   // cISC4App [11]
 
     IRegionView* CreateRegionView() override { return new ViewAdapter(); }
     IWinBuffer* LoadRegionScreenSnapshot(std::uint32_t instance) override {
@@ -1030,7 +1033,13 @@ public:
         out.worldPerUnit = view->WorldPerViewportUnit();
         return true;
     }
-    void SetWaterErosionTunables(std::uint32_t, std::uint32_t, std::uint32_t) override {}
+    // ReadTunableValues: cSC4WinRegionScreen's three erosion statics, which the terrain's image import reads (DoErosion)
+    void SetWaterErosionTunables(std::uint32_t clicks, std::uint32_t flowSteps, std::uint32_t smoothing) override {
+        sc4::TerrainStatics& statics = sc4::cSTETerrain::Statics();
+        statics.imageImportWaterErosionIterations = static_cast<std::int32_t>(clicks);
+        statics.imageImportFlowSteps = static_cast<std::int32_t>(flowSteps);
+        statics.imageImportSmoothingIterations = static_cast<std::int32_t>(smoothing);
+    }
     void SetRegionHeightGlobals(std::uint32_t base, std::uint32_t other) override {
         cSC4Region::sBaseTerrainTypeHeight[0] = base;
         cSC4Region::sBaseTerrainTypeHeight[1] = other;

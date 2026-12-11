@@ -362,7 +362,7 @@ public:
     virtual void ClearEffectsManagerGlobal() = 0;                           // SL::spEffectsManager = 0
     virtual void ClearViewGlobals() = 0;                                    // spLightingManager / spViewUtilities / spRenderer
     virtual void ClearTerrainMapGlobal() = 0;                               // SL::spTerrainMap = 0
-    virtual void FlushResources() = 0;                                      // SL::spRM vslot 0x158
+    virtual void FlushResources() = 0;                                      // SL::spRM [43] ForceGarbageCollection
     // Objects created by InitApplicationServices (their classes need GZCOM or are not recovered).
     // The three services below are borrowed: the screen Shutdowns them but does not destroy them (the original holds
     // COM references; the host keeps the lifetime in the port).
