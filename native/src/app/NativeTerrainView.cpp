@@ -348,6 +348,9 @@ public:
     int Zoom() const override { return vu_.Zoom(); }
     int Rotation() const override { return vu_.Rotation(); }
     int Pass() const override { return pass_; }
+    int DepthOffset() const override { return dc_.GetDepthOffset(); }
+    bool DrawEnabled() const override { return RenderBool(kRenderTerrain); }
+    void EnableVertexColors(bool on, bool second) override { if (gd::cIGZGDriver* driver = dc_.Driver()) driver->EnableVertexColors(on, second); }
     bool GridSuppressed() const override { return RenderBool(kRenderSnapshot); }   // Windows DrawGrid 0x00757650: no grid in a snapshot
     const sc4::TerrainFrustumPlanes& DrawFrustum() const override { return draw_; }
     const sc4::TerrainFrustumPlanes& ViewFrustum() const override { return view_; }

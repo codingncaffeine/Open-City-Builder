@@ -435,10 +435,10 @@ bool cSTETerrainView3D::DrawGrid(ITerrainDrawContext& dc, ITerrainVertBufExtn* v
         }
     }
     const TerrainRect all{0, 0, static_cast<std::int32_t>(s.vertexCountX), static_cast<std::int32_t>(s.vertexCountZ)};
-    dc.DriverSetState(0, 1);
+    dc.EnableVertexColors(false, true);
     if (!vb) DrawTerrainMeshSubsetInDrawFrustum(all, dc);
     else DrawTerrainMeshSubsetWithVertBufExtensionInDrawFrustum(dc, vb, all);
-    dc.DriverSetState(1, 1);
+    dc.EnableVertexColors(true, true);
     dc.ClearTexTransform(0);
     return true;
 }

@@ -135,9 +135,9 @@ public:
     virtual ~ITerrainDrawContext() = default;
     virtual int Zoom() const { return 5; }                                        // +0x14
     virtual int Rotation() const { return 0; }                                    // +0x18
-    virtual int DepthOffset() const { return 0; }                                 // +0x114
+    virtual int DepthOffset() const = 0;                                          // +0x114 (Windows +0xbc), restored after each pass
     virtual int Pass() const { return 0; }                                        // +0x80 (0 terrain, 1 water)
-    virtual bool DrawEnabled() const { return true; }                             // render properties +0x3f8
+    virtual bool DrawEnabled() const = 0;                                         // render property 15 kRenderTerrain (Windows Update 0x0075bfd0)
     virtual bool GridSuppressed() const { return false; }                         // render properties +0x738
     virtual const TerrainFrustumPlanes& DrawFrustum() const = 0;
     virtual const TerrainFrustumPlanes& ViewFrustum() const = 0;
@@ -164,7 +164,8 @@ public:
     virtual void SetIndexBuffer(int /*count*/, const std::uint16_t*) {}
     virtual void DrawPrimsIndexed(int, int /*firstIndex*/, int /*indexCount*/) {}
     virtual void DrawPrims(int /*mode*/, int /*format*/, int /*count*/, const void*) {}
-    virtual void DriverSetState(int /*which*/, int /*value*/) {}                  // driver vslot 0x110 (called (0,1) .. (1,1) around the grid)
+    // Windows DrawGrid 0x00757650: driver vslot 0x88 EnableVertexColors(false, true) before the grid mesh, (true, true) after
+    virtual void EnableVertexColors(bool on, bool second) = 0;
     virtual ITerrainVertBufExtn* GetVertexBufferExtension() { return nullptr; }   // cSTEVertBufExtn::GetVertexBufferExtension(driver)
     virtual void ReleaseVertexBufferExtension() {}
 };

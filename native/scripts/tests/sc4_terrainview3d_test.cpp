@@ -81,6 +81,8 @@ struct FakeDC : ITerrainDrawContext {
     int Zoom() const override { return zoom; }
     int Rotation() const override { return rotation; }
     int DepthOffset() const override { return depthOffset; }
+    bool DrawEnabled() const override { return true; }
+    void EnableVertexColors(bool, bool) override {}
     int Pass() const override { return pass; }
     const TerrainFrustumPlanes& DrawFrustum() const override { return draw; }
     const TerrainFrustumPlanes& ViewFrustum() const override { return view; }
