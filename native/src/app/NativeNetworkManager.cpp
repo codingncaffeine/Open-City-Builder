@@ -1,3 +1,4 @@
+#include "rz/LanguageManager.h"
 #include "app/NativeNetworkManager.h"
 
 #include <cstdint>
@@ -183,7 +184,12 @@ void RegisterPathInfoFactory() {
     static bool registered = false;
     if (registered || !SL::spRM) return;
     registered = true;
-    static sc4::cSC4PathInfoFactory factory;
+    // the paths' driving side: RZ::LM() [37] GetLanguageUtility(0) -> [25] GetLanguageRoadDrivingSide (left for the UK and Japan)
+    static sc4::cSC4PathInfoFactory factory([] {
+        cIGZLanguageManager* lm = RZ::LM();
+        cIGZLanguageUtility* utility = lm ? lm->GetLanguageUtility(0) : nullptr;
+        return !utility || utility->GetLanguageRoadDrivingSide() != 0;
+    });
     factory.AddRef();
     SL::spRM->RegisterObjectFactory(0x496678feu, sc4::kPathInfoResourceType, &factory);
     sc4::SetNetworkOccupantPathHost(&g_pathHost);

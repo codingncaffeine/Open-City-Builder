@@ -477,7 +477,7 @@ hook	createNetCommandGenerator	gap:online	local-notes/seams/GAPS.md
 hook	configureWWWSystem	gap:online	local-notes/seams/GAPS.md
 hook	spawnWait	gap:online	local-notes/seams/GAPS.md
 hook	regionCityClosed	gap:misc-small	local-notes/seams/GAPS.md (the region screen re-selecting the closed city)
-hook	rightHandTraffic	gap:left-hand-drive	local-notes/seams/GAPS.md
+hook	rightHandTraffic	assigned	by the factory's constructor argument in app/NativeNetworkManager.cpp (RZ::LM GetLanguageUtility(0) GetLanguageRoadDrivingSide)
 host	SetDrawSystemHost	port-only	the GZ draw / graphic system and the DirectX 7 driver, replaced by the native window and the GL driver
 host	SetGraphicSystemHost	port-only	the GZ draw / graphic system and the DirectX 7 driver, replaced by the native window and the GL driver
 host	SetDX7Host	port-only	the GZ draw / graphic system and the DirectX 7 driver, replaced by the native window and the GL driver
