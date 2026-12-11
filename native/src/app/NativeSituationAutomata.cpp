@@ -8,6 +8,7 @@
 // A translation unit of its own because the automata headers do not combine with the situation manager's.
 #include <cmath>
 #include "platform/Unwired.h"
+#include "sc4/BuildingOccupant.h"
 #include "sc4/NetworkOccupant.h"
 #include "sc4/AutomataStates.h"
 #include <cstdint>
@@ -68,6 +69,15 @@ public:
     void SetPosition(const float xyz[3]) override { o_.SetPosition(xyz); }              // 0x48
     bool IsInGroup(std::uint32_t group) override { return o_.IsOccupantGroup(group); }  // 0xb0
     void SetGroup(std::uint32_t group) override { o_.AddOccupantGroup(group); }         // 0xb8
+    // GetCurrentTargetName (0x1006d8a94): QueryInterface(cISC4BuildingOccupant 0x87dda3a9) -> [12] GetBuildingName
+    cIGZString* DisplayName() override {
+        void* raw = nullptr;
+        if (!o_.QueryInterface(kGZIID_cISC4BuildingOccupant, &raw) || !raw) return nullptr;
+        auto* building = static_cast<cISC4BuildingOccupant*>(raw);
+        name_ = building->GetBuildingName();
+        building->Release();
+        return &name_;
+    }
     ISituationAutomaton* AsAutomaton() override;                                        // QueryInterface(0xa9b40f05)
     // The network occupant queries (QI 0xa821ef94): a network piece, its flags (vslot 0x48 HasAnyNetworkFlag) and its cell.
     bool IsNetworkOccupant() override { return dynamic_cast<cSC4NetworkOccupant*>(&o_) != nullptr; }
@@ -81,6 +91,7 @@ public:
 private:
     cISC4Occupant& o_;
     PropertyView properties_;
+    cRZString name_;
 };
 
 // ---- the automaton --------------------------------------------------------------------------------------------------------

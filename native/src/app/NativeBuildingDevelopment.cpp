@@ -315,7 +315,20 @@ public:
         placed->inserted = occupants && occupants->InsertOccupant(placed->occupant->AsOccupant(), 0);
         return placed->inserted;
     }
-    bool RemoveOccupant(IPlacedOccupant*, bool, bool) override { return false; }
+    // occupant manager vslot 0xa8 [21] RemoveOccupant(occupant, shutdown, 0) (DemolishFoundationOccupant)
+    bool RemoveOccupant(IPlacedOccupant* occupant, bool shutdown, bool) override {
+        sc4::cISC4OccupantManager* occupants = Occupants();
+        if (!occupants || !occupant) return false;
+        if (auto* foundation = dynamic_cast<PlacedFoundation*>(occupant)) {
+            const bool removed = foundation->inserted && occupants->RemoveOccupant(foundation->occupant->AsOccupant(), shutdown, 0);
+            if (removed) foundation->inserted = false;
+            return removed;
+        }
+        auto* placed = static_cast<PlacedBuilding*>(occupant);
+        const bool removed = placed->inserted && occupants->RemoveOccupant(placed->occupant->AsOccupant(), shutdown, 0);
+        if (removed) placed->inserted = false;
+        return removed;
+    }
 } g_placement;
 
 class BuildingDevelopmentHost final : public IBuildingDevelopmentSimHost {
