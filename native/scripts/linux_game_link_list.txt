@@ -261,6 +261,7 @@ src/sc4/WinSC4App.cpp
 src/app/NativeBoot.cpp
 src/app/NativeConfigInfo.cpp
 src/app/NativeAppServices.cpp
+src/app/NativeNetCommandGenerator.cpp
 src/app/NativeGamePause.cpp
 src/app/NativeUi.cpp
 src/app/NativeUiMakers.cpp

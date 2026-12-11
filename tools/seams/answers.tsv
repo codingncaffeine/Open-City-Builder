@@ -451,7 +451,6 @@ hook	registerSegmentCategoryCallback	original	debug builds only (the comment); t
 hook	setSimulatorTickInterval	original	Init runs it only when a city already exists, which at application start it never does
 hook	installedLanguage	port-only	without the hook the app asks SC4GetInstalledLanguageAndCountryIDs, the port's own answer
 hook	registerScriptResourceFactory	port-only	the port loads Lua scripts through its own script loader, not as resources of the script service
-hook	createNetCommandGenerator	gap:online	local-notes/seams/GAPS.md
 hook	configureWWWSystem	gap:online	local-notes/seams/GAPS.md
 hook	spawnWait	gap:online	local-notes/seams/GAPS.md
 hook	rightHandTraffic	assigned	by the factory's constructor argument in app/NativeNetworkManager.cpp (RZ::LM GetLanguageUtility(0) GetLanguageRoadDrivingSide)

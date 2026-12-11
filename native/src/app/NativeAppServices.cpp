@@ -47,6 +47,10 @@ void AemsPcmSink(const std::int16_t* samples, std::size_t frames, std::uint32_t 
 #endif
 
 namespace native {
+cIGZUnknown* NativeCreateNetCommandGenerator();               // app/NativeNetCommandGenerator.cpp
+void NativeShutdownNetCommandGenerator(cIGZUnknown* object);
+}
+namespace native {
 namespace {
 
 // Where the AEMS engine's mixed PCM goes: the SDL playback device on Linux; elsewhere nothing yet (the queue still runs
@@ -168,9 +172,12 @@ void InstallAppServices(cSC4App& app) {
         }
     };
     // cSC4App::Shutdown (i386 0x0000b1e6): slot 4 (Shutdown) of each, then the app releases it.
+    // -NetCommandGenerator:on|enabled (cSC4App::PostFrameWorkInit, Windows 0x0045338d)
+    app.StartupHooks().createNetCommandGenerator = [] { return NativeCreateNetCommandGenerator(); };
     app.StartupHooks().shutdownManager = [](const char* name, cIGZUnknown* object) {
         if (!object) return;
         if (std::strcmp(name, "cSLWinLocationSaver") == 0) static_cast<cSLWinLocationSaver*>(object)->Shutdown();
+        else if (std::strcmp(name, "cRZNetCommandGenerator") == 0) NativeShutdownNetCommandGenerator(object);
         else if (std::strcmp(name, "cSC4MissingPluginDataReporter") == 0) static_cast<sc4::cSC4MissingPluginDataReporter*>(object)->Shutdown();
         else if (std::strcmp(name, "cSC4FeatureManager") == 0)
             static_cast<sc4::cSC4FeatureManager*>(static_cast<sc4::cISC4FeatureManager*>(object))->Shutdown();
