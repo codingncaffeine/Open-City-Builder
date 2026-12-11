@@ -478,6 +478,7 @@ host	SetResourceCatalogHost	retail-unreachable	cSCResourceCatalogView (class 0x1
 default	ITreeViewServices::RunNodeDrag	original	no retail window makes a tree view: none of the 330 retail UI scripts (type 0x00000000 in SimCity_1..5.dat and EP1.dat) names the control's class (0x3ae8bae1)
 orphan	IWinNumberFormatter::CompareStrings	original	the default body is the comparison itself (cIGZString::CompareToString with the flag), as the original formatter compares
 unwired	ISLStringHost::LoadText	superseded	implemented by the string host InitUiScripts installs (app/NativeUi.cpp, an unnamed struct the scan does not see)
+orphan	ISLStringHost::LoadText	superseded	implemented by the string host InitUiScripts installs (app/NativeUi.cpp, an unnamed struct the scan does not see)
 default	ICursorPlatform::HasGraphicsSystem	original	the default is what the original does (a placeholder slot, a base-class body, a constant the original also answers, or an error text the original formats and drops)
 default	cGZWinMgrBase::IncrementBusyCount	original	the default is what the original does (a placeholder slot, a base-class body, a constant the original also answers, or an error text the original formats and drops)
 default	cIGZWinProc::DoWinMsg	original	the default is what the original does (a placeholder slot, a base-class body, a constant the original also answers, or an error text the original formats and drops)
@@ -597,6 +598,7 @@ stub	CoverageTarget::PropertyHolder	original	the coverage target is a bare, neve
 stub	CoverageTarget::AsAutomaton	original	a prop occupant automata controller does not answer the automaton interface (0xa9b40f05)
 stub	CoverageTarget::IsNetworkOccupant	original	a prop controller is not a network occupant
 unwired	IWinCtrlFactory::Image	superseded	the installed factory is CtrlFactory (app/NativeUi.cpp), which answers the stock images; cGZWinCtrlMgr is not installed as the factory
+default	IWinCtrlFactory::Image	superseded	the installed factory is CtrlFactory (app/NativeUi.cpp), which answers the stock images; cGZWinCtrlMgr is not installed as the factory
 stub	HostScriptServices::UnscriptWindow	retail-unreachable	the comment strings (window parameter 0xbaca6879) are read only by the script writer (unscript_IGZWin 0x00962fc2 under 0x00966213), which nothing in the Windows build calls or references
 stub	BMPViewHost::DrawBuffer	superseded	with no draw buffer the picture view paints through its draw context, as every port window does (WinBMPView.cpp GZPaint)
 default	IWinBuffer::Init	superseded	the port's window buffer (app/NativeGraphics.h Buffer) is made at its size by DrawSystemCreateBuffer and draws through the GL driver: it needs no separate Init / Shutdown and no CPU lock, and is ready when made
@@ -606,3 +608,4 @@ default	IWinBuffer::Unlock	superseded	the port's window buffer (app/NativeGraphi
 default	IWinBuffer::IsReady	superseded	the port's window buffer (app/NativeGraphics.h Buffer) is made at its size by DrawSystemCreateBuffer and draws through the GL driver: it needs no separate Init / Shutdown and no CPU lock, and is ready when made
 default	IWinBuffer::QueryDrawTarget	original	the region's CPU bitmaps answer no draw target, as a plain Windows cGZBuffer does not answer 0xab300b2b
 unwired	IWinCtrlFactory::Font	superseded	the installed factory is CtrlFactory (app/NativeUi.cpp), which answers Font through RZ::WCM(); cGZWinCtrlMgr is not installed as the factory
+default	IWinCtrlFactory::Font	superseded	the installed factory is CtrlFactory (app/NativeUi.cpp), which answers Font through RZ::WCM(); cGZWinCtrlMgr is not installed as the factory
