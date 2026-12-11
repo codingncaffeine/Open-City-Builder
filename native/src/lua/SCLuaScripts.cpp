@@ -9,6 +9,12 @@
 #include <map>
 
 #include "rz/cRZCmdLine.h"
+#include <filesystem>
+#include <fstream>
+#include <algorithm>
+#include <cctype>
+#include <iterator>
+#include <tuple>
 #include "rz/nRZHash.h"
 
 namespace SCLuaHelp {
@@ -39,6 +45,52 @@ std::uint32_t PackageId(const std::vector<char>& text) {
 }  // namespace
 
 void SetScriptResources(IScriptResources* resources) { g_resources = resources; }
+
+namespace {
+// The replaced texts (the original keeps them in the cached binary resource objects the loader reads).
+using KeyTuple = std::tuple<std::uint32_t, std::uint32_t, std::uint32_t>;
+std::map<KeyTuple, std::vector<char>>& Overrides() {
+    static std::map<KeyTuple, std::vector<char>> overrides;
+    return overrides;
+}
+KeyTuple Tuple(const cGZPersistResourceKey& key) { return {key.type, key.group, key.instance}; }
+bool ReadScriptText(const cGZPersistResourceKey& key, std::vector<char>& text) {
+    auto it = Overrides().find(Tuple(key));
+    if (it != Overrides().end()) {
+        text = it->second;
+        return true;
+    }
+    return g_resources && g_resources->ReadScript(key, text);
+}
+}  // namespace
+
+int UpdateResourcesFromDirectory(std::uint32_t group, const char* directory) {
+    if (!directory) return 0;
+    std::vector<std::filesystem::path> files;
+    std::error_code error;
+    for (std::filesystem::directory_iterator it(directory, error), end; !error && it != end; it.increment(error)) {
+        std::string extension = it->path().extension().string();
+        for (char& c : extension) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        if (extension == ".lua" && it->is_regular_file(error)) files.push_back(it->path());
+    }
+    std::sort(files.begin(), files.end());
+    int used = 0;
+    for (const std::filesystem::path& file : files) {
+        const cGZPersistResourceKey key = ScriptKey(group, file.filename().string().c_str());
+        std::vector<char> existing;
+        if (!ReadScriptText(key, existing)) continue;   // no such script: the file is not used
+        std::ifstream in(file, std::ios::binary);
+        if (!in) continue;
+        std::vector<char> text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        if (text.empty()) {   // the original counts an empty file as used and leaves the resource alone
+            ++used;
+            continue;
+        }
+        Overrides()[Tuple(key)] = std::move(text);
+        ++used;
+    }
+    return static_cast<int>(files.size()) - used;
+}
 void SetScriptHostLookup(cISCLua* (*lookup)(lua_State*)) { g_lookup = lookup; }
 
 std::string ScriptBaseName(const char* path) {
@@ -60,7 +112,7 @@ cGZPersistResourceKey ScriptKey(std::uint32_t group, const char* name) {
 
 int LoadResourceScript(cISCLua* lua, const cGZPersistResourceKey& key, const char* chunkName) {
     std::vector<char> text;
-    if (!g_resources || !g_resources->ReadScript(key, text)) return 2;
+    if (!ReadScriptText(key, text)) return 2;
     if (text.empty()) return 0;
     return lua->DoBuffer(text.data(), static_cast<int>(text.size()), chunkName);
 }
@@ -105,7 +157,7 @@ int LoadPackageScripts(cISCLua* lua, std::uint32_t group, std::uint32_t firstPac
     for (std::size_t i = 0; i < keys.size(); ++i) {
         if (keys[i].group != group) continue;
         std::vector<char> text;
-        if (!g_resources->ReadScript(keys[i], text)) continue;
+        if (!ReadScriptText(keys[i], text)) continue;
         const std::uint32_t id = PackageId(text);
         if (id != 0) packages.emplace(static_cast<std::int32_t>(id), i);
     }

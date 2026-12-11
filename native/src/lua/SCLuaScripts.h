@@ -25,6 +25,10 @@ public:
     virtual bool ReadScript(const cGZPersistResourceKey& key, std::vector<char>& text) = 0;
 };
 void SetScriptResources(IScriptResources* resources);
+// SCLuaHelp::UpdateResourcesFromDirectory (Windows 0x005fc510): every "*.lua" file of `directory` whose name (no folder, no
+// extension) names a script resource that exists in `group` replaces that resource's text (the binary resource's SetData).
+// Files that name no existing script are skipped. Answers how many files were not used.
+int UpdateResourcesFromDirectory(std::uint32_t group, const char* directory);
 // How a Lua C function finds its host (the original reads the pointer stored before the state and asks it for 0xea10c4a2).
 void SetScriptHostLookup(cISCLua* (*lookup)(lua_State*));
 

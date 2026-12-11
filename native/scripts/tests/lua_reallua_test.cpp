@@ -1,6 +1,7 @@
 // Tests the scripting host on the real Lua 5.0 interpreter (lua5::CreateSCLua) and the package script loader
 // (SCLuaHelp::LoadPackageScripts / LoadResourceScript / _dofile_from_resource / print) against lua-host.md 3, 5, 7 and 8.4.
 #include <cstdio>
+#include <unistd.h>
 #include <cstring>
 #include <string>
 #include <utility>
@@ -262,6 +263,37 @@ void TestSandbox() {
     native::g_dllModsHook = nullptr;
 }
 
+// SCLuaHelp::UpdateResourcesFromDirectory (Windows 0x005fc510): a loose "*.lua" replaces the script its name keys, a file that names
+// no existing script is not used, other files are ignored. Runs last: the replaced texts stay for the process.
+void TestLooseScripts() {
+    Resources resources;
+    resources.Add(kGroup, "inc.lua", "included = 1");
+    SCLuaHelp::SetScriptResources(&resources);
+    char pattern[] = "/tmp/lua_loose_XXXXXX";
+    const char* dir = mkdtemp(pattern);
+    CHECK(dir != nullptr);
+    if (!dir) return;
+    const std::string base(dir);
+    auto write = [&](const char* name, const char* text) {
+        FILE* f = std::fopen((base + "/" + name).c_str(), "wb");
+        if (f) { std::fputs(text, f); std::fclose(f); }
+    };
+    write("inc.lua", "included = 2");
+    write("other.lua", "other = 1");
+    write("notes.txt", "included = 3");
+    CHECK(SCLuaHelp::UpdateResourcesFromDirectory(kGroup, dir) == 1);   // other.lua names no script
+    cISCLua* lua = NewOpenLua();
+    CHECK(SCLuaHelp::LoadResourceScript(lua, kGroup, "inc.lua") == 0);
+    CHECK(GlobalNumber(lua, "included") == 2.0);
+    CHECK(SCLuaHelp::LoadResourceScript(lua, kGroup, "other.lua") == 2);
+    CHECK(SCLuaHelp::LoadResourceScript(lua, kOtherGroup, "inc.lua") == 2);   // another group keeps its own scripts
+    lua->Close();
+    CHECK(lua->Release() == 0);
+    for (const char* name : {"inc.lua", "other.lua", "notes.txt"}) std::remove((base + "/" + name).c_str());
+    rmdir(dir);
+    SCLuaHelp::SetScriptResources(nullptr);
+}
+
 int main() {
     TestSandbox();
     SCLuaHelp::SetScriptHostLookup(lua5::SCLuaFromState);
@@ -269,6 +301,7 @@ int main() {
     TestHost();
     TestPackages();
     TestHost();   // a second host after the first is gone
+    TestLooseScripts();
     std::printf(g_fail ? "lua_reallua: %d FAILED\n" : "lua_reallua: ok\n", g_fail);
     return g_fail ? 1 : 0;
 }
