@@ -26,7 +26,9 @@
 #include "sc4/NeighborDeal.h"
 #include "sc4/BudgetSimulator.h"
 #include "app/NativeCity.h"
+#include "sc4/BusinessFeature.h"
 #include "sc4/NeighborsSimulator.h"
+#include "sc4/PowerPoleOccupant.h"
 #include "sc4/AirportDeveloper.h"
 #include "sc4/AuraSimulator.h"
 #include "sc4/DemandSimulator.h"
@@ -417,7 +419,10 @@ public:
     void RegionsDirectory(cIGZString& out) override { g_app->GetRegionsDirectory(out); }
     std::uint8_t* Preferences() override { return g_app->GetPreferences(); }
     bool IsRunFirstTimeAfterInstall() override { cSC4App* app = BootApplication(); return app && app->IsRunFirstTimeAfterInstall(); }   // SL::spSC4 [48]
-    int TutorialLanguageIndex() override { return 0; }
+    int CurrentExpansionPack() override {
+        cIGZUnknown* object = g_app ? g_app->GetFeatureManager() : nullptr;   // the app keeps the cISC4FeatureManager view
+        return object ? static_cast<sc4::cISC4FeatureManager*>(object)->GetCurrentExpansionPack() : 0;
+    }
     // cSC4TutorialRegistry::GetRegionDirNames (i386 0x004525c0): every region directory the registry lists.
     void TutorialRegionDirectoryNames(std::list<cRZString>& out) override {
         if (sc4::cSC4TutorialRegistry* registry = native::TutorialRegistry())
@@ -697,7 +702,10 @@ public:
         auto* piece = dynamic_cast<sc4::cSC4NetworkOccupant*>(occupant);
         return piece && piece->IsOfType(network);
     }
-    bool OccupantRetained(sc4::cISC4Occupant*) override { return true; }
+    bool OccupantIsPreview(sc4::cISC4Occupant* occupant) override {
+        auto* pole = dynamic_cast<sc4::cSC4PowerPoleOccupant*>(occupant);
+        return pole && pole->IsPreview();
+    }
     void CityPosition(const cISC4RegionalCity* city, int& x, int& z) override { Concrete(city)->GetPosition(x, z); }
     void CitySize(const cISC4RegionalCity* city, int& w, int& h) override { Concrete(city)->GetCitySize(w, h); }
     bool CityEstablished(const cISC4RegionalCity* city) override { return Concrete(city)->GetEstablished(); }

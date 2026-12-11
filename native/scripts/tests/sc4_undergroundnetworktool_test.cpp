@@ -309,8 +309,6 @@ struct FakeNetworkToolHost final : INetworkToolHost {
     ~FakeNetworkToolHost() override {
         if (terrain != nullptr) terrain->Release();
         if (occupants != nullptr) occupants->Release();
-        if (cityView != nullptr) cityView->Release();
-        if (orFilter != nullptr) orFilter->Release();
     }
     void RegisterShutdownCallback(bool (*fn)(void*), void* user) override {
         (void)fn;
@@ -330,11 +328,6 @@ struct FakeNetworkToolHost final : INetworkToolHost {
         occupants->AddRef();
         return occupants;
     }
-    cIGZUnknown* AcquireCityViewModel() override {
-        if (cityView == nullptr) cityView = new FakeCounted();
-        cityView->AddRef();
-        return cityView;
-    }
     void AddRenderLayer(INetworkPreview* layer, std::uint32_t layerId, std::int32_t priority) override {
         layerIdUsed = layerId;
         priorityUsed = priority;
@@ -345,11 +338,6 @@ struct FakeNetworkToolHost final : INetworkToolHost {
     std::uint32_t RendererZoom() override { return 77; }
     void RegisterMessage(cIGZMessageTarget2*, std::uint32_t type) override { registeredMessage = type; }
     void UnregisterMessage(cIGZMessageTarget2*, std::uint32_t type) override { unregisteredMessage = type; }
-    cIGZUnknown* CreateNetworkOrFilter(std::uint32_t) override {
-        if (orFilter == nullptr) orFilter = new FakeCounted();
-        orFilter->AddRef();
-        return orFilter;
-    }
     INetworkPreview* CreatePreview() override {
         preview = new FakePreview();
         return preview;
@@ -360,9 +348,6 @@ struct FakeNetworkToolHost final : INetworkToolHost {
     }
     INetworkConstraintSatisfier* CreateConstraintSatisfier() override { return satisfier; }
     const INetworkTypeInfo* NetworkTypeInfo(std::uint32_t) override { return &typeInfo; }
-    cSC4NetworkCellInfo* GetCellInfo(std::uint32_t key) override {
-        return worldCache != nullptr ? worldCache->GetCell(key) : nullptr;
-    }
     cIGZUnknown* GetTuningProperty(std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t) override {
         return nullptr;
     }
@@ -384,8 +369,6 @@ struct FakeNetworkToolHost final : INetworkToolHost {
     FakeWorldCache* worldCache = nullptr;
     FakeCounted* terrain = nullptr;
     FakeCounted* occupants = nullptr;
-    FakeCounted* cityView = nullptr;
-    FakeCounted* orFilter = nullptr;
     INetworkConstraintSatisfier* satisfier = nullptr;
     std::uint32_t layerIdUsed = 0;
     std::int32_t priorityUsed = 0;

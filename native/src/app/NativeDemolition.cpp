@@ -37,6 +37,7 @@
 #include "sc4/NetworkOccupant.h"
 #include "sc4/OccupantManager.h"
 #include "sc4/PropManager.h"
+#include "sc4/RenderProperties.h"
 #include "sc4/ServiceLocator.h"
 #include "sc4/ViewUtilities.h"
 #include "sc4/VisualEffect.h"
@@ -509,9 +510,17 @@ public:
         effect->Release();
     }
     void PlaySound(std::uint32_t soundId) override { PlayGameSound(soundId); }   // the occupant's own demolition sound (0x0a93036f)
-    float RenderMinimumSize() override { return 0.0f; }
+    // Windows 0x004672e0: an occupant whose extent times the viewport units per world unit (view utilities +0x15c) is under
+    // the render property kDemolishModelThreshold (float 8, default 12) gets no demolition effect.
+    float RenderMinimumSize() override {
+        auto* properties = dynamic_cast<sc4::cSC4RenderProperties*>(SL::spRenderProperties);
+        return properties && properties->NumFloatProperties() > 8 ? properties->FloatValue(8) : 12.0f;
+    }
     bool DemolitionEffectsOff() override { return BuiltinModOn("nodemolitionanim"); }
-    float ViewScale() override { return 1.0f; }
+    float ViewScale() override {
+        const float world = SL::spViewUtilities ? SL::spViewUtilities->ViewportUnitsToWorldUnits(1.0f) : 0.0f;
+        return world > 0.0f ? 1.0f / world : 1.0f;
+    }
 } g_host;
 
 // A demolition effect (effect set 0x6a3589a0, by index) placed on the occupant it is attached to.

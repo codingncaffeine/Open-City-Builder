@@ -540,7 +540,7 @@ public:
     void SetOccupantPosition(cISC4Occupant* occupant, const float xyz[3]) override { Seam("INeighborsHost::SetOccupantPosition");}
     std::uint32_t OccupantType(cISC4Occupant* occupant) override { Seam("INeighborsHost::OccupantType"); return {}; }
     bool OccupantHasNetworkType(cISC4Occupant* occupant, std::uint32_t networkType) override { Seam("INeighborsHost::OccupantHasNetworkType"); return false; }
-    bool OccupantRetained(cISC4Occupant* occupant) override { Seam("INeighborsHost::OccupantRetained"); return false; }
+    bool OccupantIsPreview(cISC4Occupant* occupant) override { Seam("INeighborsHost::OccupantIsPreview"); return false; }
     void CityPosition(const cISC4RegionalCity* city, int& x, int& z) override { Seam("INeighborsHost::CityPosition");}
     void CitySize(const cISC4RegionalCity* city, int& width, int& height) override { Seam("INeighborsHost::CitySize");}
     bool CityEstablished(const cISC4RegionalCity* city) override { Seam("INeighborsHost::CityEstablished"); return false; }

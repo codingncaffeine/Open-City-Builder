@@ -162,7 +162,7 @@ public:
     virtual std::uint32_t GetNetworkFlags() = 0;   // +0x60
     virtual void SetLit(bool lit) = 0;             // +0x1e8 (cSC4NetworkOccupantWithPreBuiltModel::SetLit)
     virtual bool SupportsLighting() = 0;           // +0x1f0
-    virtual void UpdateViewRotation() = 0;         // +0x170 (DoViewRotationChange)
+    virtual void MarkLightingUpdateNeeded() = 0;   // +0x170 (Windows 0x00619540; DoViewRotationChange)
     virtual cISC4Occupant* AsOccupant() { return nullptr; }   // slot 48 (not counted)
 };
 

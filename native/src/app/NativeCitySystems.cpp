@@ -122,7 +122,13 @@ public:
     cIGZUnknown* View3DWin() override { return view_ ? static_cast<cIGZUnknown*>(static_cast<sc4::cISC4View3DWin*>(view_)) : nullptr; }
     cIGZUnknown* Renderer() override { return render_ ? static_cast<cIGZUnknown*>(static_cast<::cISC43DRender*>(render_)) : nullptr; }
     cIGZUnknown* ModelMaker() override { return view_ ? view_->GetModelMaker() : nullptr; }   // the view's (+0x190)
-    cIGZUnknown* ViewManager() override { return nullptr; }
+    // SL::ViewManager(): the view's, borrowed (the view keeps it; one Release for GetViewManager's reference, as its other
+    // callers do).
+    cIGZUnknown* ViewManager() override {
+        cIGZUnknown* manager = view_ ? view_->GetViewManager() : nullptr;
+        if (manager) manager->Release();
+        return manager;
+    }
     SC4ViewUtilities* RendererViewUtilities() override { return render_ ? render_->GetViewUtilities() : nullptr; }
     cIGZUnknown* RendererLightingManager() override { return SL::spLightingManager; }
     sc4::cSC4View3DWin* view_ = nullptr;

@@ -226,9 +226,9 @@ public:
     virtual std::uint32_t OccupantType(cISC4Occupant* occupant) = 0;                     // occupant 0x38
     // cISC4NetworkOccupant (QI 0xa821ef94) vslot 0xb0: does the occupant carry this network type?
     virtual bool OccupantHasNetworkType(cISC4Occupant* occupant, std::uint32_t networkType) = 0;
-    // QI 0xa8c86142 then vslot 0x68: true while the occupant is still referenced (the original dereferences
-    // the interface without checking the QI result).
-    virtual bool OccupantRetained(cISC4Occupant* occupant) = 0;
+    // QI 0xa8c86142 (cISC4PowerPoleOccupant) then Windows vslot 0x34 IsPreview (0x00649240, the byte vslot 0x38 SetPreview
+    // writes): a preview pole going away keeps its connection. The original dereferences the QI result unchecked.
+    virtual bool OccupantIsPreview(cISC4Occupant* occupant) = 0;
 
     // --- a regional city (the cISC4RegionalCity virtuals the partial interface does not declare) ------
     virtual void CityPosition(const cISC4RegionalCity* city, int& x, int& z) = 0;                 // 0x28

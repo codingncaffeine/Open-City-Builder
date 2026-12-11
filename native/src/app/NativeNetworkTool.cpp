@@ -46,6 +46,7 @@
 #include "gz/RZServices.h"
 #include "sc4/NeighborsSimulator.h"
 #include "sc4/cSTETerrain.h"
+#include "sc4/cSTETerrainView3D.h"
 #include "sc4/LocalGridHelper.h"
 #include "sc4/SC4UI.h"
 #include "sc4/OccupantManager.h"
@@ -59,6 +60,7 @@
 #include "sc4/Lot.h"
 
 namespace native {
+extern sc4::cSTETerrainView3D* g_terrainView;   // app/NativeTerrainView.cpp
 int NativeViewZoom();   // NativeAutomataManagerHost.cpp
 int NativeZoneTypeAt(int x, int z);   // NativeDisasters.cpp: the zone manager's GetZoneType
 namespace {
@@ -66,7 +68,8 @@ namespace {
 // The current city: SL::spCity, as the original asks (a pointer kept from an earlier city outlives it).
 sc4::cSC4City* CurrentCity() { return dynamic_cast<sc4::cSC4City*>(SL::spCity); }
 sc4::cSC4View3DWin* g_view = nullptr;
-bool g_gridShown = false;
+// The terrain view's display-grid switch (Windows slot 0x50, 0x00752ae0), as the zone tool reads it.
+bool DisplayGridShown() { return g_terrainView && g_terrainView->GetDisplayGridFlag(); }
 
 sc4::cSTETerrain* Terrain() {
     cIGZUnknown* object = CurrentCity() ? CurrentCity()->GetComponent(sc4::CityComponent::Terrain) : nullptr;
@@ -378,7 +381,6 @@ public:
     // SL::spOccupantManager (the tool counts it). The pipe and subway tools insert their preview and placed pieces into it;
     // without it a pipe drag built its preview pieces but nothing drew them until the release.
     cIGZUnknown* AcquireOccupantManager() override { return Occupants(); }
-    cIGZUnknown* AcquireCityViewModel() override { return nullptr; }
     // SL::spRenderer vslot 0x100 / 0x108 (layer 5, priority 1000).
     void AddRenderLayer(sc4::INetworkPreview* layer, std::uint32_t list, std::int32_t priority) override {
         if (auto* view = dynamic_cast<sc4::cSC4NetworkPreview*>(layer); view && CityRenderer())
@@ -391,7 +393,6 @@ public:
     std::uint32_t RendererZoom() override { return static_cast<std::uint32_t>(NativeViewZoom()); }
     void RegisterMessage(cIGZMessageTarget2* target, std::uint32_t type) override { if (SL::spMS2) SL::spMS2->AddNotification(target, type); }
     void UnregisterMessage(cIGZMessageTarget2* target, std::uint32_t type) override { if (SL::spMS2) SL::spMS2->RemoveNotification(target, type); }
-    cIGZUnknown* CreateNetworkOrFilter(std::uint32_t) override { return nullptr; }
     sc4::INetworkPreview* CreatePreview() override { return new sc4::cSC4NetworkPreview(); }
     sc4::INetworkWorldCache* CreateWorldCache() override { return new sc4::cSC4NetworkWorldCache(); }
     sc4::INetworkConstraintSatisfier* CreateConstraintSatisfier() override { return new ConstraintSatisfier(); }
@@ -427,7 +428,6 @@ public:
         }();
         return type < infos->size() ? &(*infos)[type] : nullptr;
     }
-    sc4::cSC4NetworkCellInfo* GetCellInfo(std::uint32_t) override { return nullptr; }
     // SL::spRM GetResource({type, group, instance}, iid): the power line tool's pole exemplars. One reference, or null.
     cIGZUnknown* GetTuningProperty(std::uint32_t type, std::uint32_t group, std::uint32_t instance, std::uint32_t iid) override {
         void* raw = nullptr;
@@ -653,10 +653,13 @@ public:
     // SL::ViewManager() vslot 0x10 / 0x14: the map view's PushView / PopView (the pipe tool's view 0xf0 is the pipe view).
     void EnterToolView(std::uint32_t view) override { WithViewManager([view](sc4::cISC4ViewManager* m) { m->PushView(view); }); }
     void LeaveToolView(std::uint32_t view) override { WithViewManager([view](sc4::cISC4ViewManager* m) { m->PopView(view); }); }
-    bool SetGridShown(bool shown) override { const bool old = g_gridShown; g_gridShown = shown; return old; }
-    void ClearTerrainHighlight() override {}
-    void BeginNetworkDrag() override {}
-    void EndNetworkDrag() override {}
+    // Windows cSC4NetworkToolUI::AbortPlacement 0x00645570: SL::TerrainView() slot 0x28 SetAutomaticCellCursorUpdateStatus (the
+    // previous state back) and slot 0x24 ClearCurrentSelections; SL::spCity slots 0x1a8 / 0x1ac UIIncreaseLockCount /
+    // UIDecreaseLockCount around a drag.
+    bool SetCellCursorAutoUpdate(bool on) override { return g_terrainView && g_terrainView->SetAutomaticCellCursorUpdateStatus(on); }
+    void ClearTerrainHighlight() override { if (g_terrainView) g_terrainView->ClearCurrentSelections(); }
+    void BeginNetworkDrag() override { if (sc4::cSC4City* city = CurrentCity()) city->UIIncreaseLockCount(); }
+    void EndNetworkDrag() override { if (sc4::cSC4City* city = CurrentCity()) city->UIDecreaseLockCount(); }
     std::int64_t Funds() override { sc4::cSC4BudgetSimulator* b = Budget(); return b ? b->GetTotalFunds() : 0; }
     bool SpendFunds(std::uint32_t cost) override { sc4::cSC4BudgetSimulator* b = Budget(); return b && b->WithdrawFunds(static_cast<std::int64_t>(cost)); }
     float CellSize() override { return 16.0f; }
@@ -705,7 +708,7 @@ public:
     bool QueryInterface(std::uint32_t, void**) override { return false; }
     std::uint32_t AddRef() override { return 2; }
     std::uint32_t Release() override { return 1; }
-    bool GridShown() override { return g_gridShown; }
+    bool GridShown() override { return DisplayGridShown(); }
 };
 
 class InputHost final : public sc4::INetworkInputToolHost {
@@ -1182,7 +1185,7 @@ private:
         bool QueryInterface(std::uint32_t, void**) override { return false; }
         std::uint32_t AddRef() override { return 2; }
         std::uint32_t Release() override { return 1; }
-        bool GridShown() override { return g_gridShown; }
+        bool GridShown() override { return DisplayGridShown(); }
     } terrainView_;
 };
 

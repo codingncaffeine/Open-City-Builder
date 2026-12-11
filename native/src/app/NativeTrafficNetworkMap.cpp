@@ -163,7 +163,9 @@ public:
     bool ConnectsToNeighbor(int edge, std::uint32_t type) const override { return occupant_->ConnectsToNeighbor(edge, std::uint8_t(type)); }
     cISC4Occupant* AsOccupant() override { return occupant_; }
     ITrafficNetworkMapPathInfo* GetPathInfo() override { return occupant_->GetPathInfo() ? &path_ : nullptr; }
-    void ReleasePathInfo() override {}   // the piece keeps its path info (the map's release only frees memory)
+    // The map's path-info sweep of offscreen pieces (Windows cSC4NetworkOccupant::ReleasePathInfo 0x00619680): the piece
+    // drops it and builds it again on the next GetPathInfo (PathInfoView asks the piece each call).
+    void ReleasePathInfo() override { occupant_->ReleasePathInfo(); }
     bool PathConnectionExists(std::uint32_t pathType, std::uint8_t entry, std::uint8_t exit) const override {
         return occupant_->PathConnectionExists(pathType, entry, exit) != 0;
     }

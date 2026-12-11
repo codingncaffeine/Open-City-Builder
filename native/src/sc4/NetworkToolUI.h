@@ -75,7 +75,7 @@ public:
     virtual void StopTick(cIGZMessageTarget2* target) = 0;                // SL::ATM() vslot 0x18(target, 0xff)
     virtual void EnterToolView(std::uint32_t viewId) = 0;                 // SL::ViewManager() vslot 0x10
     virtual void LeaveToolView(std::uint32_t viewId) = 0;                 // SL::ViewManager() vslot 0x14
-    virtual bool SetGridShown(bool shown) = 0;                            // SL::TerrainView() vslot 0x28: the previous state
+    virtual bool SetCellCursorAutoUpdate(bool on) = 0;   // SL::TerrainView() vslot 0x28 SetAutomaticCellCursorUpdateStatus: the previous state
     virtual void ClearTerrainHighlight() = 0;                             // SL::TerrainView() vslot 0x24
     virtual void BeginNetworkDrag() = 0;                                  // SL::spCity vslot 0x1a8
     virtual void EndNetworkDrag() = 0;                                    // SL::spCity vslot 0x1ac
@@ -177,7 +177,7 @@ private:
     bool mouseDown_ = false;                    // +0x26
     bool previewDirty_ = false;                 // +0x27
     bool majorLandBridge_ = false;              // +0x28
-    bool gridWasShown_ = false;                 // +0x29
+    bool cellCursorWasAuto_ = false;                 // +0x29
     bool multiAnchor_ = false;                  // +0x2a
     bool allowDiagonals_ = false;               // +0x2b
     float startAltitude_ = 0.0f;                // +0x2c

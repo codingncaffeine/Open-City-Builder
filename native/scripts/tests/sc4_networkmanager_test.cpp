@@ -217,7 +217,7 @@ public:
         ++litCalls;
     }
     bool SupportsLighting() override { return lighting; }
-    void UpdateViewRotation() override { ++rotationUpdates; }
+    void MarkLightingUpdateNeeded() override { ++rotationUpdates; }
 };
 
 // ------------------------------------------------------------------------------------------------------------

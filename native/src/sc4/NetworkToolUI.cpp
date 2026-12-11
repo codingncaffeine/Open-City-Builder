@@ -132,7 +132,7 @@ void cSC4NetworkToolUI::AbortPlacement() {
     tool_->ClearCellPreviews();
     tool_->ClearOccupantHighlights();
     if (g_host) {
-        g_host->SetGridShown(gridWasShown_);
+        g_host->SetCellCursorAutoUpdate(cellCursorWasAuto_);
         g_host->ClearTerrainHighlight();
     }
     if (view_) {
@@ -168,7 +168,7 @@ void cSC4NetworkToolUI::DoPlacement() {
     }
     tool_->ClearOccupantHighlights();
     tool_->ClearCellPreviews();
-    if (g_host) g_host->SetGridShown(gridWasShown_);
+    if (g_host) g_host->SetCellCursorAutoUpdate(cellCursorWasAuto_);
     view_->ClearCursorText(kNetworkToolCursorText);
     if (paid) tool_->QueryUserForPotentialIntersections();
     tool_->Reset();
@@ -535,7 +535,7 @@ void cSC4NetworkToolUI::BeginDrag(const SC4PointU& cell) {
     Play(kNetworkDragSound, networkType_);
     cell_ = cell;
     startCell_ = cell;
-    gridWasShown_ = g_host && g_host->SetGridShown(false);
+    cellCursorWasAuto_ = g_host && g_host->SetCellCursorAutoUpdate(false);
     anchors_.clear();
     anchors_.push_back(cell);
     anchors_.push_back(cell);

@@ -52,7 +52,6 @@ cSC4NetworkTool::cSC4NetworkTool(std::uint32_t networkType) : networkType_(netwo
     worldCache_ = nullptr;
     terrain_ = nullptr;
     occupantManager_ = nullptr;
-    cityViewModel_ = nullptr;
     unknown98_ = false;
     unknown9a_ = true;
     forceReload_ = false;
@@ -99,21 +98,16 @@ cSC4NetworkTool::cSC4NetworkTool(std::uint32_t networkType) : networkType_(netwo
     hasBridgeTypes_ = false;
     typeInfo_ = nullptr;
     placementFlagMask_ = 0;
-    networkOrFilter_ = nullptr;
 }
 
 // 0x100186748 (complete object destructor; the deleting one at 0x100186c34 is `delete this`)
 cSC4NetworkTool::~cSC4NetworkTool() {
     Shutdown();
     // The original frees every member inline; here the vectors/sets do that themselves and only the counted
-    // preview and the OR filter are left (Shutdown normally cleared them already).
+    // preview is left (Shutdown normally cleared it already).
     if (preview_ != nullptr) {
         preview_->Release();
         preview_ = nullptr;
-    }
-    if (networkOrFilter_ != nullptr) {
-        networkOrFilter_->Release();
-        networkOrFilter_ = nullptr;
     }
 }
 
@@ -203,8 +197,6 @@ bool cSC4NetworkTool::Init() {
     if (((kNetworkFlagMask >> (networkType_ & 0x3f)) & 1) == 0) {
         placementFlagMask_ = kFlagForNetworkType[networkType_];
     }
-    networkOrFilter_ = host->CreateNetworkOrFilter(placementFlagMask_);  // cSC4NetworkORFilter ctor 0x1002eee0a
-    if (networkOrFilter_ != nullptr) networkOrFilter_->AddRef();
 
     // The placement block lives at network type info +0x80. The original copies five 8-byte words of scalars
     // unconditionally and the vectors only when source and destination differ (they never do in practice).
@@ -263,8 +255,6 @@ bool cSC4NetworkTool::Init() {
     }
     occupantManager_ = host->AcquireOccupantManager();  // SL::spOccupantManager, counted
     if (occupantManager_ != nullptr) occupantManager_->AddRef();
-    cityViewModel_ = host->AcquireCityViewModel();  // SL::spCity +0x108, counted
-    if (cityViewModel_ != nullptr) cityViewModel_->AddRef();
 
     slopeRise_ = std::tan(placement_.maxSlope) * cellSize_;
 
@@ -290,10 +280,6 @@ bool cSC4NetworkTool::Shutdown() {
     // 0x10018803e) here; both exist now (ClearOccupantHighlights is empty) but are not called from Shutdown.
     anchors_.clear();  // *(this+0x218) = *(this+0x210)
     cells_.clear();    // *(this+0xc0) = *(this+0xb8)
-    if (cityViewModel_ != nullptr) {
-        cityViewModel_->Release();
-        cityViewModel_ = nullptr;
-    }
     if (occupantManager_ != nullptr) {
         occupantManager_->Release();
         occupantManager_ = nullptr;
@@ -301,10 +287,6 @@ bool cSC4NetworkTool::Shutdown() {
     if (terrain_ != nullptr) {
         terrain_->Release();
         terrain_ = nullptr;
-    }
-    if (networkOrFilter_ != nullptr) {
-        networkOrFilter_->Release();
-        networkOrFilter_ = nullptr;
     }
     if (preview_ != nullptr) {
         if (INetworkToolHost* host = GetNetworkToolHost()) host->RemoveRenderLayer(preview_);  // spRenderer +0x108
@@ -643,10 +625,8 @@ void cSC4NetworkTool::GetPaddedRectAroundCell(std::uint32_t x, std::uint32_t z, 
 
 // 0x10018fe2e
 bool cSC4NetworkTool::OccupantExists(int x, int z, std::uint32_t typeMask, std::uint32_t& occupantId) {
-    INetworkToolHost* host = GetNetworkToolHost();
-    if (host == nullptr) return false;
     const std::uint32_t key = static_cast<std::uint32_t>(x) + (static_cast<std::uint32_t>(z) << 16);
-    const cSC4NetworkCellInfo* cell = host->GetCellInfo(key);  // GetCellInfo 0x1001b4bc0
+    const cSC4NetworkCellInfo* cell = GetCellInfo(key);  // GetCellInfo 0x1001b4bc0
     if (cell == nullptr || !cell->hasOccupant) return false;   // +0x59
     if ((cell->networkFlags & typeMask) == 0) return false;    // +0x08
     occupantId = cell->tileNeighborhoods[networkType_];        // +0x20 + type * 4

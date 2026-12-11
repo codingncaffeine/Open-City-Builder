@@ -15,18 +15,15 @@ struct StubNetworkTool final : INetworkToolHost {
     int CityWidth() override { SC4_UNWIRED("StubNetworkTool::CityWidth"); return {}; }
     int CityHeight() override { SC4_UNWIRED("StubNetworkTool::CityHeight"); return {}; }
     cIGZUnknown* AcquireOccupantManager() override { SC4_UNWIRED("StubNetworkTool::AcquireOccupantManager"); return {}; }
-    cIGZUnknown* AcquireCityViewModel() override { SC4_UNWIRED("StubNetworkTool::AcquireCityViewModel"); return {}; }
     void AddRenderLayer(INetworkPreview* layer, std::uint32_t layerId, std::int32_t priority) override { SC4_UNWIRED("StubNetworkTool::AddRenderLayer"); }
     void RemoveRenderLayer(INetworkPreview* layer) override { SC4_UNWIRED("StubNetworkTool::RemoveRenderLayer"); }
     std::uint32_t RendererZoom() override { SC4_UNWIRED("StubNetworkTool::RendererZoom"); return {}; }
     void RegisterMessage(cIGZMessageTarget2* target, std::uint32_t messageType) override { SC4_UNWIRED("StubNetworkTool::RegisterMessage"); }
     void UnregisterMessage(cIGZMessageTarget2* target, std::uint32_t messageType) override { SC4_UNWIRED("StubNetworkTool::UnregisterMessage"); }
-    cIGZUnknown* CreateNetworkOrFilter(std::uint32_t flags) override { SC4_UNWIRED("StubNetworkTool::CreateNetworkOrFilter"); return {}; }
     INetworkPreview* CreatePreview() override { SC4_UNWIRED("StubNetworkTool::CreatePreview"); return {}; }
     INetworkWorldCache* CreateWorldCache() override { SC4_UNWIRED("StubNetworkTool::CreateWorldCache"); return {}; }
     INetworkConstraintSatisfier* CreateConstraintSatisfier() override { SC4_UNWIRED("StubNetworkTool::CreateConstraintSatisfier"); return {}; }
     const INetworkTypeInfo* NetworkTypeInfo(std::uint32_t networkType) override { SC4_UNWIRED("StubNetworkTool::NetworkTypeInfo"); return {}; }
-    cSC4NetworkCellInfo* GetCellInfo(std::uint32_t cellKey) override { SC4_UNWIRED("StubNetworkTool::GetCellInfo"); return {}; }
     cIGZUnknown* GetTuningProperty(std::uint32_t type, std::uint32_t group, std::uint32_t instance, std::uint32_t propertyId) override { SC4_UNWIRED("StubNetworkTool::GetTuningProperty"); return {}; }
     bool LoadString(std::uint32_t group, std::uint32_t instance, cIGZString& out) override { SC4_UNWIRED("StubNetworkTool::LoadString"); return {}; }
 };

@@ -431,7 +431,8 @@ struct NetworkCell final : IPlaceLotNetworkCell {
     bool HasAnyFlag(std::uint32_t flags) override { return network->HasAnyNetworkFlag(flags); }
     std::uint32_t Flags() override { return network->GetNetworkFlag(); }
     std::uint32_t EdgeTypes(std::uint32_t type) override { return network->GetEdgeTypesFlag(static_cast<std::uint8_t>(type)); }
-    std::uint8_t EdgeFlags() override { return 0; }   // vslot 0x140 is only read by the toll-booth path
+    // vslot 0x140 GetActiveEdges (Windows 0x0061ae90): the toll-booth check floods along the piece's connected edges.
+    std::uint8_t EdgeFlags() override { return static_cast<std::uint8_t>(network->GetActiveEdges()); }
 } g_networkCell;
 struct NetworkMap final : IPlaceLotNetworkMap {
     IPlaceLotNetworkCell* GetCell(int x, int z, std::uint32_t mask, int) override {

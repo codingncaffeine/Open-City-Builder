@@ -202,8 +202,6 @@ struct FakeHost : INetworkToolHost {
     ~FakeHost() override {
         if (terrain != nullptr) terrain->Release();
         if (occupants != nullptr) occupants->Release();
-        if (cityView != nullptr) cityView->Release();
-        if (orFilter != nullptr) orFilter->Release();
     }
     void RegisterShutdownCallback(bool (*fn)(void*), void* user) override {
         shutdownFn = fn;
@@ -246,11 +244,6 @@ struct FakeHost : INetworkToolHost {
         occupants->AddRef();
         return occupants;
     }
-    cIGZUnknown* AcquireCityViewModel() override {
-        if (cityView == nullptr) cityView = new FakeCounted();
-        cityView->AddRef();
-        return cityView;
-    }
     void AddRenderLayer(INetworkPreview* layer, std::uint32_t layerId, std::int32_t priority) override {
         addedLayer = layer;
         layerIdUsed = layerId;
@@ -271,12 +264,6 @@ struct FakeHost : INetworkToolHost {
         unregisteredTarget = target;
         unregisteredMessage = messageType;
         ++unregisterMessageCalls;
-    }
-    cIGZUnknown* CreateNetworkOrFilter(std::uint32_t flags) override {
-        orFilterFlags = flags;
-        if (orFilter == nullptr) orFilter = new FakeCounted();
-        orFilter->AddRef();
-        return orFilter;
     }
     INetworkPreview* CreatePreview() override {
         preview = new FakePreview();
@@ -330,10 +317,6 @@ struct FakeHost : INetworkToolHost {
         lastNetworkType = type;
         return &typeInfo;
     }
-    cSC4NetworkCellInfo* GetCellInfo(std::uint32_t key) override {
-        cellKey = key;
-        return cell;
-    }
     cIGZUnknown* GetTuningProperty(std::uint32_t type, std::uint32_t group, std::uint32_t instance,
                                    std::uint32_t propertyId) override {
         tuningType = type;
@@ -356,8 +339,6 @@ struct FakeHost : INetworkToolHost {
     FakeWorldCache* worldCache = nullptr;
     FakeCounted* terrain = nullptr;
     FakeCounted* occupants = nullptr;
-    FakeCounted* cityView = nullptr;
-    FakeCounted* orFilter = nullptr;
     FakeConstraintSatisfier satisfier;
     cSC4NetworkCellInfo* cell = nullptr;
     int width = 40, height = 30;
@@ -376,7 +357,6 @@ struct FakeHost : INetworkToolHost {
     cIGZMessageTarget2* registeredTarget = nullptr;
     cIGZMessageTarget2* unregisteredTarget = nullptr;
     std::uint32_t registeredMessage = 0, unregisteredMessage = 0;
-    std::uint32_t orFilterFlags = 0;
     std::uint32_t lastNetworkType = 0xffffffffu, lastTerrainCell = 0xffffffffu, cellKey = 0xffffffffu;
     std::uint32_t tuningType = 0, tuningGroup = 0, tuningInstance = 0, tuningProperty = 0;
     std::uint32_t loadStringGroup = 0, loadStringInstance = 0;
@@ -582,11 +562,9 @@ int main() {
         CHECK(f.host.registerMessageCalls == 1 &&
               f.host.registeredTarget == static_cast<cIGZMessageTarget2*>(f.tool) &&
               f.host.registeredMessage == kNetworkToolMessageZoomRotation);
-        CHECK(f.host.orFilterFlags == kNetworkFlagMask);  // road keeps 0x1f4f
         CHECK(NetworkToolTestAccess::PlacementFlagMask(*f.tool) == kNetworkFlagMask);
         CHECK(f.host.terrain != nullptr && f.host.terrain->refs == 2);  // Acquire + AddRef
         CHECK(f.host.occupants != nullptr && f.host.occupants->refs == 2);
-        CHECK(f.host.cityView != nullptr && f.host.cityView->refs == 2);
         CHECK(NetworkToolTestAccess::CellSize(*f.tool) == 16.0f);
         // tan(0.25) * 16
         CHECK(NetworkToolTestAccess::SlopeRise(*f.tool) > 4.0f && NetworkToolTestAccess::SlopeRise(*f.tool) < 4.1f);
@@ -633,8 +611,6 @@ int main() {
         // the fake host holds the one reference its Acquire*/Create* call took
         CHECK(f.host.terrain->refs == 1 && f.host.terrain->destroyed == 0);
         CHECK(f.host.occupants->refs == 1 && f.host.occupants->destroyed == 0);
-        CHECK(f.host.cityView->refs == 1 && f.host.cityView->destroyed == 0);
-        CHECK(f.host.orFilter->refs == 1 && f.host.orFilter->destroyed == 0);
         CHECK(f.tool->Shutdown());  // idempotent
         CHECK(f.host.unregisterMessageCalls == 1);
     }
@@ -657,7 +633,6 @@ int main() {
             const std::uint32_t expected =
                 ((kNetworkFlagMask >> (type & 0x3f)) & 1) ? kNetworkFlagMask : kFlagForNetworkType[type];
             CHECK(NetworkToolTestAccess::PlacementFlagMask(*f.tool) == expected);
-            CHECK(f.host.orFilterFlags == expected);
             CHECK(f.host.lastNetworkType == type);
         }
     }
@@ -853,7 +828,6 @@ int main() {
         // no occupant
         std::uint32_t id = 0;
         CHECK(!f.tool->OccupantExists(3, 4, 0xffff, id));
-        CHECK(f.host.cellKey == (3u | (4u << 16)));
         cell.hasOccupant = true;
         cell.networkFlags = 0x0002;
         cell.tileNeighborhoods[kNetworkRail] = 0xbeef;

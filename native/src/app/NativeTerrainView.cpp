@@ -434,6 +434,18 @@ private:
     std::uint32_t refs_ = 1;
 };
 
+// The view's three overlay managers as the terrain caches them at DoPostCityInit (Windows view +0xa8 / +0xb0 / vslot 0xb0 with
+// 0). The port makes the managers with the city view (AttachDecalOverlays), which may come after that, so the terrain keeps a
+// stable handle per manager and its host resolves the manager itself at each call (AddOverlayDecal): the terrain-paint brush
+// (BrushFnPaint) refuses without one, as the original does without a view.
+class OverlayManagerHandle final : public cIGZUnknown {
+public:
+    bool QueryInterface(std::uint32_t, void**) override { return false; }
+    std::uint32_t AddRef() override { return 1; }
+    std::uint32_t Release() override { return 1; }
+};
+OverlayManagerHandle g_overlayHandles[3];
+
 // The view as the terrain holds it (cISTETerrainView at +0x110): RedisplayTerrain re-lights through it, and with it
 // set the terrain posts the "terrain changed" messages the view re-reads its heights from.
 class TerrainViewLink final : public sc4::ITerrainView {
@@ -448,7 +460,7 @@ public:
     void SetUpTexturesForCurrentTerrainTypeAndZoom(std::int32_t zoom) override { sc4::cSTETerrainView3D::SetUpTexturesForCurrentTerrainTypeAndZoom(zoom); }
     float MaxDisplayAltitude() const override { return view_.DisplayAltitudeHigh(); }
     float MinDisplayAltitude() const override { return view_.DisplayAltitudeLow(); }
-    cIGZUnknown* OverlayManager(std::uint32_t) override { return nullptr; }
+    cIGZUnknown* OverlayManager(std::uint32_t index) override { return index < 3 ? &g_overlayHandles[index] : nullptr; }
     // The view's terrain-facing table (Windows 0x00ab43e8): +0x38 MarkSelected(cells, highlight color, clear first) for the
     // cells an edge reconcile is about to touch, +0x4c ClearCurrentSelections.
     void HighlightCells(const std::vector<sc4::TerrainPointI>& points, bool color, bool clear) override {

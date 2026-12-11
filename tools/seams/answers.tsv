@@ -115,34 +115,28 @@ stub	ModelMakerHost::ViewUtilities	gap:zoom-filter	local-notes/seams/GAPS.md
 stub	StubRender3D::Settings	original	the null settings select cSC43DRender DefaultSettings, which reads SL::spRenderProperties (kNoPartialBackingStoreCopies, kUseUpdateRectClipping, kBackingStoreMaxZoom*, ...) at each use as the Windows readers do (SetGDriver 0x007c3be0, SetClipRect 0x007c3c60, ModelShouldGoIntoBackingStore 0x007c5540)
 default	IEffectsManagerHost::SetTextureFactorySettings	gap:texture-factory	local-notes/seams/GAPS.md
 default	IEffectsManagerHost::SetEnableRenderToScreen	gap:texture-factory	local-notes/seams/GAPS.md
-stub	Host::KindManager	gap:kind-managers	local-notes/seams/GAPS.md
+stub	Host::KindManager	superseded	Windows GetAutomataManagerForGroup 0x0050cca0 is called by cSC4DispatchManager::GetDispatchSource (0x00469981: the port's dispatch host GetAutomataManagerForGroup, NativeDispatch.cpp) and cSC4AutomataGenerator::TriggerGenerator (0x0051a03c: the generator host ManagerForGroup); cSC4AutomataManager::StaticCreateAutomaton, the only port caller of KindManager, has no caller
 stub	Host::CreatePathView	gap:automata-debug	local-notes/seams/GAPS.md
 stub	Host::AddRendererLayer	gap:automata-debug	local-notes/seams/GAPS.md
 stub	Host::RemoveRendererLayer	gap:automata-debug	local-notes/seams/GAPS.md
 stub	Host::DebugAutomatonRemoved	gap:automata-debug	local-notes/seams/GAPS.md
 stub	Host::DebugViewSetEnabled	gap:automata-debug	local-notes/seams/GAPS.md
 stub	Host::DebugViewShutdown	gap:automata-debug	local-notes/seams/GAPS.md
-stub	StubView3DWin::ShutdownCameraObject	gap:view3d-camera-frame	local-notes/seams/GAPS.md
-stub	StubView3DWin::SimulationFrameCounter	gap:view3d-camera-frame	local-notes/seams/GAPS.md
-stub	StubView3DWin::SetDrawContextFrameMarker	gap:view3d-camera-frame	local-notes/seams/GAPS.md
-stub	StubView3DWin::ShutdownLotConfigurationEditors	gap:view3d-camera-frame	local-notes/seams/GAPS.md
+stub	StubView3DWin::ShutdownCameraObject	superseded	the port's 3D window holds no camera object: NativeCityView.cpp AttachRenderStack passes a null camera (the renderer adapter owns the cS3DCamera), and cS3DCamera::Shutdown is an empty body (Windows cS3DCamera::Shutdown returns true)
+stub	StubView3DWin::SimulationFrameCounter	original	it only feeds the frame marker (Windows GZPaint 0x007f6200 stores the view +0xdc object vslot 0x24 value at draw context +0x1c); no SC4DrawContext function of the Windows build reads its own +0x1c (byte scan of every named SC4DrawContext function: the two +0x1c reads are of the camera and the matrix argument)
+stub	StubView3DWin::SetDrawContextFrameMarker	original	Windows GZPaint 0x007f6200 stores the marker at draw context +0x1c, which no SC4DrawContext function of the Windows build reads (byte scan of every named SC4DrawContext function); the port's SC4DrawContext keeps that slot as an unread field
+stub	StubView3DWin::ShutdownLotConfigurationEditors	gap:debug-tools	local-notes/seams/GAPS.md
 default	ITerrainView::WaveSystem	original	the Windows terrain view never creates cSTEWaterWave: its constructor 0x007567c0 zeroes +0x74 and no terrain code stores anything else there (native/docs/NOT-PORTED.md section 11)
 default	IWinFont::WordsToFitInWidth	original	the default forwards to cGZFont through AsFont(), which every production window font (the Linux WinFont) answers: cIGZFont [41] CalculateWordsToFitInWidth / [50] FormatForEllipsis, the calls Windows makes on the font itself
 default	IWinFont::FormatForEllipsis	original	the default forwards to cGZFont through AsFont(), which every production window font (the Linux WinFont) answers: cIGZFont [41] CalculateWordsToFitInWidth / [50] FormatForEllipsis, the calls Windows makes on the font itself
-stub	ToolHost::AcquireCityViewModel	gap:network-tool-misc	local-notes/seams/GAPS.md
-stub	ToolHost::CreateNetworkOrFilter	gap:network-tool-misc	local-notes/seams/GAPS.md
-stub	LoadBudgetHost::GetBudgetItemForPurpose	gap:budget-load-host	local-notes/seams/GAPS.md
-stub	LoadBudgetHost::GetBudgetItemInfo	gap:budget-load-host	local-notes/seams/GAPS.md
-stub	LoadBudgetHost::ChangeBudgetItemCost	gap:budget-load-host	local-notes/seams/GAPS.md
-stub	LoadBudgetHost::ChangeBudgetItemLocalFunding	gap:budget-load-host	local-notes/seams/GAPS.md
-stub	LoadBudgetHost::NeededFundingChanged	gap:budget-load-host	local-notes/seams/GAPS.md
-stub	LoadBudgetHost::FundingPercentageChanged	gap:budget-load-host	local-notes/seams/GAPS.md
-stub	LoadBudgetHost::PostBudgetMessage	gap:budget-load-host	local-notes/seams/GAPS.md
-stub	LoadBudgetHost::NotifyLocalFundingChanged	gap:budget-load-host	local-notes/seams/GAPS.md
-stub	NeighborsHost::OccupantRetained	gap:neighbors-pole	local-notes/seams/GAPS.md
-stub	NationHost::TutorialLanguageIndex	gap:tutorial-language	local-notes/seams/GAPS.md
-stub	NativeTerrainHost::RegisterWithSimulator	gap:terrain-scheduler	local-notes/seams/GAPS.md
-stub	NativeTerrainHost::UnregisterFromSimulator	gap:terrain-scheduler	local-notes/seams/GAPS.md
+stub	LoadBudgetHost::GetBudgetItemForPurpose	superseded	the load host is the departments' host only while no budget simulator is registered (boot, and between a city's UnregisterSimulator and the next RegisterSimulatorNotifications); in that window the only host call the budget code makes is cSC4DepartmentBudget::Read's LoadLocalizedString (Budget.cpp; cSC4LineItem::Read makes none), which it answers; the item calls arrive once the simulator is the host, as Windows reaches them through SL::spBudgetSimulator
+stub	LoadBudgetHost::GetBudgetItemInfo	superseded	the load host is the departments' host only while no budget simulator is registered (boot, and between a city's UnregisterSimulator and the next RegisterSimulatorNotifications); in that window the only host call the budget code makes is cSC4DepartmentBudget::Read's LoadLocalizedString (Budget.cpp; cSC4LineItem::Read makes none), which it answers; the item calls arrive once the simulator is the host, as Windows reaches them through SL::spBudgetSimulator
+stub	LoadBudgetHost::ChangeBudgetItemCost	superseded	the load host is the departments' host only while no budget simulator is registered (boot, and between a city's UnregisterSimulator and the next RegisterSimulatorNotifications); in that window the only host call the budget code makes is cSC4DepartmentBudget::Read's LoadLocalizedString (Budget.cpp; cSC4LineItem::Read makes none), which it answers; the item calls arrive once the simulator is the host, as Windows reaches them through SL::spBudgetSimulator
+stub	LoadBudgetHost::ChangeBudgetItemLocalFunding	superseded	the load host is the departments' host only while no budget simulator is registered (boot, and between a city's UnregisterSimulator and the next RegisterSimulatorNotifications); in that window the only host call the budget code makes is cSC4DepartmentBudget::Read's LoadLocalizedString (Budget.cpp; cSC4LineItem::Read makes none), which it answers; the item calls arrive once the simulator is the host, as Windows reaches them through SL::spBudgetSimulator
+stub	LoadBudgetHost::NeededFundingChanged	superseded	the load host is the departments' host only while no budget simulator is registered (boot, and between a city's UnregisterSimulator and the next RegisterSimulatorNotifications); in that window the only host call the budget code makes is cSC4DepartmentBudget::Read's LoadLocalizedString (Budget.cpp; cSC4LineItem::Read makes none), which it answers; the item calls arrive once the simulator is the host, as Windows reaches them through SL::spBudgetSimulator
+stub	LoadBudgetHost::FundingPercentageChanged	superseded	the load host is the departments' host only while no budget simulator is registered (boot, and between a city's UnregisterSimulator and the next RegisterSimulatorNotifications); in that window the only host call the budget code makes is cSC4DepartmentBudget::Read's LoadLocalizedString (Budget.cpp; cSC4LineItem::Read makes none), which it answers; the item calls arrive once the simulator is the host, as Windows reaches them through SL::spBudgetSimulator
+stub	LoadBudgetHost::PostBudgetMessage	superseded	the load host is the departments' host only while no budget simulator is registered (boot, and between a city's UnregisterSimulator and the next RegisterSimulatorNotifications); in that window the only host call the budget code makes is cSC4DepartmentBudget::Read's LoadLocalizedString (Budget.cpp; cSC4LineItem::Read makes none), which it answers; the item calls arrive once the simulator is the host, as Windows reaches them through SL::spBudgetSimulator
+stub	LoadBudgetHost::NotifyLocalFundingChanged	superseded	the load host is the departments' host only while no budget simulator is registered (boot, and between a city's UnregisterSimulator and the next RegisterSimulatorNotifications); in that window the only host call the budget code makes is cSC4DepartmentBudget::Read's LoadLocalizedString (Budget.cpp; cSC4LineItem::Read makes none), which it answers; the item calls arrive once the simulator is the host, as Windows reaches them through SL::spBudgetSimulator
 unwired-file	app/hosts/StubAdvice.cpp	superseded	the generated stub InstallAdviceStub installs first; NativeAdvisors.cpp installs the real host through SetAdviceHost at boot, and no kit reaches the stub (gate unwired report)
 unwired-file	app/hosts/StubAdviceSubject.cpp	superseded	the generated stub InstallAdviceSubjectStub installs first; NativeAdvisors.cpp installs the real host through SetAdviceSubjectHost at boot, and no kit reaches the stub (gate unwired report)
 unwired-file	app/hosts/StubAdvisor.cpp	superseded	the generated stub InstallAdvisorStub installs first; NativeAdvisors.cpp installs the real host through SetAdvisorHost at boot, and no kit reaches the stub (gate unwired report)
@@ -484,7 +478,7 @@ host	SetPlacementServices	port-only	the simulator takes its placement services f
 host	SetGateServices	port-only	the lot developer takes its gate services from the city at Init (city->GateServices())
 host	SetPedestrianHost	port-only	the pedestrian manager gets its host in its constructor
 host	SetVehicleHost	port-only	the vehicle manager and the vehicle get their hosts in their constructors
-host	SetSuitabilityHost	gap:bds-suitability	local-notes/seams/GAPS.md
+host	SetSuitabilityHost	original	no caller in the retail game: Windows 0x00695430 is referenced only by the vtable 0x00ab0ac0 (slot 0xf0) and no code calls slot 0xf0 through SL::spBuildingDevelopmentSim (0x00b43d68); the Mac build likewise references it only from its vtable; the port has no caller either
 host	SetWinFoldersHost	gap:ui-hosts	local-notes/seams/GAPS.md
 host	SetWinGenHost	gap:ui-hosts	local-notes/seams/GAPS.md
 host	SetWinGridHost	gap:ui-hosts	local-notes/seams/GAPS.md
@@ -559,7 +553,7 @@ stub	WebSystem::StartJob	gap:online	local-notes/seams/GAPS.md
 stub	WebSystem::IsVisited	gap:online	local-notes/seams/GAPS.md
 stub	Canvas::Begin	gap:online	local-notes/seams/GAPS.md
 stub	Canvas::End	gap:online	local-notes/seams/GAPS.md
-stub	Host::NotifyKindManagersTuningChanged	gap:kind-managers	local-notes/seams/GAPS.md
+stub	Host::NotifyKindManagersTuningChanged	original	the "automata tuning changed" token 0xa9918d0b appears nowhere in the Windows executable (no sender, no compare), so this branch of the vehicle manager message 0xc53d10aa never runs there
 stub	BufferHost::LowQualityTextures	gap:texture-factory	local-notes/seams/GAPS.md
 stub	EffectsManager::Init	gap:region-misc	local-notes/seams/GAPS.md
 stub	EffectsManager::Shutdown	gap:region-misc	local-notes/seams/GAPS.md
@@ -580,15 +574,8 @@ stub	ControllerEffect::Start	port-only	ILandfillEffect merges the original contr
 stub	ControllerEffect::Stop	port-only	ILandfillEffect merges the original controller and visual effect interfaces; LandfillZone / LandfillDeveloper call SetFlag / SetEnabled only on the truck controllers (zone +0x68 / +0x70, developer generator) and SetTransform / Start / Stop only on the seagull effects (zone +0x78, developer flock), so this adapter never receives the call
 stub	VisualEffectView::SetFlag	port-only	ILandfillEffect merges the original controller and visual effect interfaces; LandfillZone / LandfillDeveloper call SetFlag / SetEnabled only on the truck controllers (zone +0x68 / +0x70, developer generator) and SetTransform / Start / Stop only on the seagull effects (zone +0x78, developer flock), so this adapter never receives the call
 stub	VisualEffectView::SetEnabled	port-only	ILandfillEffect merges the original controller and visual effect interfaces; LandfillZone / LandfillDeveloper call SetFlag / SetEnabled only on the truck controllers (zone +0x68 / +0x70, developer generator) and SetTransform / Start / Stop only on the seagull effects (zone +0x78, developer flock), so this adapter never receives the call
-stub	UIHost::ClearTerrainHighlight	gap:network-tool-ui	local-notes/seams/GAPS.md
-stub	UIHost::BeginNetworkDrag	gap:network-tool-ui	local-notes/seams/GAPS.md
-stub	UIHost::EndNetworkDrag	gap:network-tool-ui	local-notes/seams/GAPS.md
-stub	UIHost::RefreshCursor	gap:network-tool-ui	local-notes/seams/GAPS.md
-stub	ToolHost::GetCellInfo	gap:network-tool-ui	local-notes/seams/GAPS.md
-stub	NetworkCell::EdgeFlags	gap:network-tool-ui	local-notes/seams/GAPS.md
-stub	NetworkLayoutCustomView::RefreshCustomView	gap:network-tool-ui	local-notes/seams/GAPS.md
-stub	ManagerOccupantView::UpdateViewRotation	gap:network-tool-ui	local-notes/seams/GAPS.md
-stub	PieceView::ReleasePathInfo	gap:network-tool-ui	local-notes/seams/GAPS.md
+stub	UIHost::RefreshCursor	gap:network-tool-cursor	local-notes/seams/GAPS.md
+stub	NetworkLayoutCustomView::RefreshCustomView	original	Windows cSC4NetworkLayoutCustomView vtable 0x00aa75dc slot 0x14 is 0x00407990, a one-byte ret
 stub	ConfigurationHost::CreateExemplar	gap:lot-config	local-notes/seams/GAPS.md
 stub	ConfigurationHost::StoreExemplar	gap:lot-config	local-notes/seams/GAPS.md
 stub	ConfigurationHost::SegmentFor	gap:lot-config	local-notes/seams/GAPS.md
@@ -599,19 +586,15 @@ stub	Host::CreateLocalGrid	gap:lot-config	local-notes/seams/GAPS.md
 stub	Host::MouseMoved	gap:lot-config	local-notes/seams/GAPS.md
 stub	Host::OccupantLotPosition	gap:lot-config	local-notes/seams/GAPS.md
 stub	Host::ViewFilter	gap:lot-config	local-notes/seams/GAPS.md
-stub	PylonHost::RendererGetDrawContext	gap:renderer-touch	local-notes/seams/GAPS.md
-stub	CrewHost::MoveModelInRenderer	gap:renderer-touch	local-notes/seams/GAPS.md
-stub	WallModelHost::TouchRendererDrawContext	gap:renderer-touch	local-notes/seams/GAPS.md
-default	IFoundationModelHost::TouchRenderer	gap:renderer-touch	local-notes/seams/GAPS.md
-stub	UndergroundOccupantHost::InitNetworkOccupantStatics	gap:renderer-touch	local-notes/seams/GAPS.md
-stub	UndergroundOccupantHost::PrepareRenderer	gap:renderer-touch	local-notes/seams/GAPS.md
-stub	OccupantModelInstance::Prelight	gap:renderer-touch	local-notes/seams/GAPS.md
-stub	RendererAdapter::LightingManager	gap:renderer-touch	local-notes/seams/GAPS.md
-stub	View3DSystems::ViewManager	gap:renderer-touch	local-notes/seams/GAPS.md
-stub	TerrainViewLink::OverlayManager	gap:renderer-touch	local-notes/seams/GAPS.md
-stub	Host::RenderMinimumSize	gap:renderer-touch	local-notes/seams/GAPS.md
-stub	Host::ViewBeginSweep	gap:renderer-touch	local-notes/seams/GAPS.md
-stub	Host::ReleaseOccupantList	gap:renderer-touch	local-notes/seams/GAPS.md
+stub	PylonHost::RendererGetDrawContext	original	the call asks SL::spRenderer for its draw context (slot 0x50 GetDrawContext, a plain getter that returns the renderer's draw context member) and drops the answer, so it does nothing
+stub	WallModelHost::TouchRendererDrawContext	original	the call asks SL::spRenderer for its draw context (slot 0x50 GetDrawContext, a plain getter that returns the renderer's draw context member) and drops the answer, so it does nothing
+default	IFoundationModelHost::TouchRenderer	original	the call asks SL::spRenderer for its draw context (slot 0x50 GetDrawContext, a plain getter that returns the renderer's draw context member) and drops the answer, so it does nothing
+stub	UndergroundOccupantHost::InitNetworkOccupantStatics	superseded	cSC4NetworkOccupant::StaticInit's statics are built where they are used: the three packed render states (NetworkOccupantModel.cpp PackedStates), the avenue intersection set (NetworkOccupant.cpp kAvenueIntersections), the texture bindings through the host's CreateTextureBinding
+stub	UndergroundOccupantHost::PrepareRenderer	original	the call asks SL::spRenderer for its draw context (slot 0x50 GetDrawContext, a plain getter that returns the renderer's draw context member) and drops the answer, so it does nothing
+stub	OccupantModelInstance::Prelight	gap:prebuilt-prelight	local-notes/seams/GAPS.md
+stub	RendererAdapter::LightingManager	superseded	the installed SL view systems (NativeCitySystems View3DSystems) answer RendererLightingManager with SL::spLightingManager; RendererAdapter::LightingManager is reached only through WinSC4AppView3D, which the port never installs
+stub	Host::ViewBeginSweep	original	Windows DemolishRegion 0x00468410 calls the 3D view's slot 0x58 GetCurrentViewLevel (0x007e57f0, returns +0x324) and drops the answer
+stub	Host::ReleaseOccupantList	port-only	the demolition host's IDemolishable adapters live in the call's arena (NativeDemolition.cpp); the city occupants behind them are borrowed from the occupant manager query, which the host releases itself
 stub	GameAudioAdapter::Init	port-only	GameAudioAdapter is the boot wiring check runtime::EngineLifecycle runs (NativeRuntimeWire.cpp); the lifecycle calls only Init and PlaySound, the game's audio runs through cGZSndSys / the SDL voices
 stub	GameAudioAdapter::Shutdown	port-only	GameAudioAdapter is the boot wiring check runtime::EngineLifecycle runs (NativeRuntimeWire.cpp); the lifecycle calls only Init and PlaySound, the game's audio runs through cGZSndSys / the SDL voices
 stub	GameAudioAdapter::StopAll	port-only	GameAudioAdapter is the boot wiring check runtime::EngineLifecycle runs (NativeRuntimeWire.cpp); the lifecycle calls only Init and PlaySound, the game's audio runs through cGZSndSys / the SDL voices

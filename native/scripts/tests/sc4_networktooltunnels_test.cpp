@@ -70,18 +70,15 @@ struct TerrainHost : INetworkToolHost {
     int CityWidth() override { return kWidth; }
     int CityHeight() override { return kWidth; }
     cIGZUnknown* AcquireOccupantManager() override { return nullptr; }
-    cIGZUnknown* AcquireCityViewModel() override { return nullptr; }
     void AddRenderLayer(INetworkPreview*, std::uint32_t, std::int32_t) override {}
     void RemoveRenderLayer(INetworkPreview*) override {}
     std::uint32_t RendererZoom() override { return 0; }
     void RegisterMessage(cIGZMessageTarget2*, std::uint32_t) override {}
     void UnregisterMessage(cIGZMessageTarget2*, std::uint32_t) override {}
-    cIGZUnknown* CreateNetworkOrFilter(std::uint32_t) override { return nullptr; }
     INetworkPreview* CreatePreview() override { return nullptr; }
     INetworkWorldCache* CreateWorldCache() override { return nullptr; }
     INetworkConstraintSatisfier* CreateConstraintSatisfier() override { return nullptr; }
     const INetworkTypeInfo* NetworkTypeInfo(std::uint32_t) override { return nullptr; }
-    cSC4NetworkCellInfo* GetCellInfo(std::uint32_t) override { return nullptr; }
     cIGZUnknown* GetTuningProperty(std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t) override { return nullptr; }
     bool LoadString(std::uint32_t, std::uint32_t, cIGZString&) override { return false; }
 };

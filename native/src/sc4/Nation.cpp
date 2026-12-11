@@ -198,7 +198,7 @@ bool cSC4Nation::Init() {
     INationHost* h = NationHost();
     const int count = static_cast<int>(regions_.size());
     const cRZString defaultDirectory =
-        h ? h->TutorialRegionDefaultDirName(h->TutorialLanguageIndex()) : cRZString();
+        h ? h->TutorialRegionDefaultDirName(h->CurrentExpansionPack()) : cRZString();
 
     activeRegionIndex_ = -1;
     int index = 0;
@@ -485,7 +485,7 @@ void cSC4Nation::ResetTutorialCities() {
 
     std::list<cRZString> regionDirectories;
     h->TutorialRegionDirectoryNames(regionDirectories);
-    const cRZString defaultDirectory = h->TutorialRegionDefaultDirName(h->TutorialLanguageIndex());
+    const cRZString defaultDirectory = h->TutorialRegionDefaultDirName(h->CurrentExpansionPack());
 
     // Move the registry's default directory to the end of the list.
     for (auto it = regionDirectories.begin(); it != regionDirectories.end(); ++it) {

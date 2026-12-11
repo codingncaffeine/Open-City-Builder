@@ -13,6 +13,7 @@
 #include "sc4/ModelRegEffects.h"
 #include "rz/cRZRandom.h"
 #include "sc4/AutomataManager.h"
+#include "sc4/Automaton.h"
 #include "sc4/PedestrianManager.h"
 #include "sc4/Render3D.h"
 #include "sc4/ServiceLocator.h"
@@ -102,7 +103,9 @@ public:
         return level == 0 ? t.f21a0c : level == 1 ? t.f21a10 : t.f21a14;
     }
     float HoseRadius() override { return AutomataTuning().f21a18; }
-    void MoveModelInRenderer(IAutomatonModel*) override {}   // the automata host places a model when its transform is set
+    // renderer vslot 0x78 MoveModel after the director's model got its new transform: the renderer files it again by
+    // where it stands (the automata host's own call).
+    void MoveModelInRenderer(IAutomatonModel* model) override { if (IAutomatonHost* host = AutomatonHost()) host->MoveModelInRenderer(model); }
     // cSC4SimFireCrew::InitRegTranslationArray (i386 0x0038f520): the model's registration point table (model vslot 0x90),
     // the named point's translation in each animation frame.
     bool RegPointTranslations(IAutomatonModel* model, const char* name, std::vector<cS3DVector3>& out) override {

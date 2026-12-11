@@ -131,9 +131,10 @@ public:
     virtual void RegionsDirectory(cIGZString& out) = 0;                 // SL::spSC4 vslot 0x1d0 ([58] GetRegionsDirectory)
     virtual std::uint8_t* Preferences() = 0;                            // SL::spSC4 vslot 0x130 ([38] GetPreferences)
     virtual bool IsRunFirstTimeAfterInstall() = 0;                      // SL::spSC4 vslot 0x180 ([48])
-    // SL::spFeatureManager vslot 0x38 (Init @ 0x100288bbe); ResetTutorialCities reaches the same value through
-    // cSC4App's own vslot 0x1a0 (0x10028a053). It is the index GetTutorialRegionDefaultDirName takes.
-    virtual int TutorialLanguageIndex() = 0;
+    // SL::spFeatureManager vslot 0x1c GetCurrentExpansionPack (Windows cSC4Nation::Init 0x00498750, 0x0046f7a0: the
+    // highest installed pack); ResetTutorialCities reaches the same value through cSC4App's own vslot 0x1a0 (0x10028a053).
+    // It is the index GetTutorialRegionDefaultDirName takes.
+    virtual int CurrentExpansionPack() = 0;
 
     // --- the tutorial registry (cSC4TutorialRegistry, not recovered) --------------------------------------
     virtual void TutorialRegionDirectoryNames(std::list<cRZString>& out) = 0;             // @ 0x1006431b8

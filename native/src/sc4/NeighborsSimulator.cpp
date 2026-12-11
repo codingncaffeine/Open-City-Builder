@@ -327,7 +327,7 @@ bool cSC4NeighborsSimulator::DoMessage(cIGZMessage2* message) {
     if (type == kNeighborsMessageOccupantRemoved) {   // 0x99ef1143: only for the power-pole occupant type
         auto* occupant = static_cast<cISC4Occupant*>(standard->GetVoid1());
         if (!occupant || Host()->OccupantType(occupant) != kOccupantTypePowerPole) return true;
-        if (!Host()->OccupantRetained(occupant)) DeleteOccupantConnection(occupant);
+        if (!Host()->OccupantIsPreview(occupant)) DeleteOccupantConnection(occupant);
         return true;
     }
     if (type == kNeighborsMessageOccupantGone) {      // 0xaa7a014d

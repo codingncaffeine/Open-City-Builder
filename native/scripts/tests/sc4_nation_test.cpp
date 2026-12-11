@@ -140,7 +140,7 @@ struct FakeNationHost final : INationHost {
     void RegionsDirectory(cIGZString& out) override { out.AssignFromIGZString(regionDirectory); }
     std::uint8_t* Preferences() override { return preferences.data(); }
     bool IsRunFirstTimeAfterInstall() override { return firstRun; }
-    int TutorialLanguageIndex() override { return tutorialLanguageIndex; }
+    int CurrentExpansionPack() override { return tutorialLanguageIndex; }
     void TutorialRegionDirectoryNames(std::list<cRZString>& out) override { out = tutorialDirectories; }
     cRZString TutorialRegionDefaultDirName(int languageIndex) override {
         lastTutorialLanguage = languageIndex;

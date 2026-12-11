@@ -310,8 +310,6 @@ struct FakeHost : INetworkToolHost, IPowerLineToolHost {
         delete worldCache;
         delete terrain;
         delete occupantsManager;
-        delete cityViewModel;
-        delete orFilter;
     }
 
     // --- INetworkToolHost ---
@@ -334,10 +332,6 @@ struct FakeHost : INetworkToolHost, IPowerLineToolHost {
         occupantsManager->AddRef();
         return occupantsManager;
     }
-    cIGZUnknown* AcquireCityViewModel() override {
-        cityViewModel->AddRef();
-        return cityViewModel;
-    }
     void AddRenderLayer(INetworkPreview* layer, std::uint32_t layerId, std::int32_t priority) override {
         addedLayer = layer;
         layerIdUsed = layerId;
@@ -350,11 +344,6 @@ struct FakeHost : INetworkToolHost, IPowerLineToolHost {
     }
     void UnregisterMessage(cIGZMessageTarget2*, std::uint32_t messageType) override {
         unregisteredMessage = messageType;
-    }
-    cIGZUnknown* CreateNetworkOrFilter(std::uint32_t flags) override {
-        orFilterFlags = flags;
-        orFilter->AddRef();
-        return orFilter;
     }
     INetworkPreview* CreatePreview() override {
         if (preview == nullptr) preview = new FakePreview();
@@ -369,10 +358,6 @@ struct FakeHost : INetworkToolHost, IPowerLineToolHost {
     const INetworkTypeInfo* NetworkTypeInfo(std::uint32_t type) override {
         lastNetworkType = type;
         return &typeInfo;
-    }
-    cSC4NetworkCellInfo* GetCellInfo(std::uint32_t key) override {
-        cellKey = key;
-        return nullptr;
     }
     cIGZUnknown* GetTuningProperty(std::uint32_t type, std::uint32_t group, std::uint32_t instance,
                                    std::uint32_t propertyId) override {
@@ -501,8 +486,6 @@ struct FakeHost : INetworkToolHost, IPowerLineToolHost {
     // INetworkToolHost state
     FakeCounted* terrain = new FakeCounted();
     FakeCounted* occupantsManager = new FakeCounted();
-    FakeCounted* cityViewModel = new FakeCounted();
-    FakeCounted* orFilter = new FakeCounted();
     FakeConstraintSatisfier satisfier;
     FakeTypeInfo typeInfo;
     FakeExemplar exemplar;
@@ -516,7 +499,7 @@ struct FakeHost : INetworkToolHost, IPowerLineToolHost {
     INetworkPreview* removedLayer = nullptr;
     std::uint32_t layerIdUsed = 0;
     std::int32_t priorityUsed = 0;
-    std::uint32_t registeredMessage = 0, unregisteredMessage = 0, orFilterFlags = 0;
+    std::uint32_t registeredMessage = 0, unregisteredMessage = 0;
     std::uint32_t lastNetworkType = 0xffffffffu, lastTerrainCell = 0xffffffffu, cellKey = 0xffffffffu;
     std::uint32_t tuningType = 0, tuningGroup = 0, tuningInstance = 0, tuningProperty = 0;
     std::uint32_t loadStringGroup = 0, loadStringInstance = 0;

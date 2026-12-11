@@ -595,8 +595,6 @@ public:
     virtual int CityHeight() = 0;
     // SL::spOccupantManager, counted (Init -> +0x88).
     virtual cIGZUnknown* AcquireOccupantManager() = 0;
-    // SL::spCity slot +0x108: the city view model, counted (Init -> +0x90).
-    virtual cIGZUnknown* AcquireCityViewModel() = 0;
     // SL::spRenderer slots +0x100 / +0x108: preview layer 0xa / priority 1000 (Init / Shutdown).
     virtual void AddRenderLayer(INetworkPreview* layer, std::uint32_t layerId, std::int32_t priority) = 0;
     virtual void RemoveRenderLayer(INetworkPreview* layer) = 0;
@@ -606,8 +604,6 @@ public:
     // SL::spMS2 slots +0x28 / +0x30 (target is the +8 sub-object, message id 0xa6b79602).
     virtual void RegisterMessage(cIGZMessageTarget2* target, std::uint32_t messageType) = 0;
     virtual void UnregisterMessage(cIGZMessageTarget2* target, std::uint32_t messageType) = 0;
-    // cSC4NetworkORFilter (ctor 0x1002eee0a): the occupant filter at +0x630; `flags` goes to its +0x14.
-    virtual cIGZUnknown* CreateNetworkOrFilter(std::uint32_t flags) = 0;
     // cSC4NetworkPreview: a new preview (ctor 0x100718d8c), returned with one reference.
     virtual INetworkPreview* CreatePreview() = 0;
     // cSC4NetworkWorldCache: the cache member at +0x30 (ctor 0x10079d6fe).
@@ -616,8 +612,6 @@ public:
     virtual INetworkConstraintSatisfier* CreateConstraintSatisfier() = 0;
     // &sNetworkTypeInfo + type * 0x180: the network type record.
     virtual const INetworkTypeInfo* NetworkTypeInfo(std::uint32_t networkType) = 0;
-    // GetCellInfo (0x1001b4bc0): the cell record for x | z << 16, or null.
-    virtual cSC4NetworkCellInfo* GetCellInfo(std::uint32_t cellKey) = 0;
     // SL::spRM slot +0x18: the network tuning exemplar's property value (GetOccupantExemplar).
     virtual cIGZUnknown* GetTuningProperty(std::uint32_t type, std::uint32_t group, std::uint32_t instance,
                                            std::uint32_t propertyId) = 0;
@@ -1125,7 +1119,8 @@ private:
     INetworkWorldCache* worldCache_ = nullptr;              // +0x030 (cSC4NetworkWorldCache, 0x50 bytes)
     cIGZUnknown* terrain_ = nullptr;                        // +0x080 (counted)
     cIGZUnknown* occupantManager_ = nullptr;                // +0x088 (counted)
-    cIGZUnknown* cityViewModel_ = nullptr;                  // +0x090 (counted)
+    // +0x090 (the city view model) and +0x630 (the cSC4NetworkORFilter) are not kept: the port reads occupants through the
+    // host's own queries, so nothing would read them.
     bool unknown98_ = false;                                // +0x098
     std::uint8_t unknown99_ = 0;                            // +0x099
     bool unknown9a_ = true;                                 // +0x09a
@@ -1186,7 +1181,6 @@ private:
     const INetworkTypeInfo* typeInfo_ = nullptr;            // +0x620 (not owned)
     std::uint32_t networkType_ = 0;                         // +0x628
     std::uint32_t placementFlagMask_ = 0;                   // +0x62c
-    cIGZUnknown* networkOrFilter_ = nullptr;                // +0x630 (counted; cISC4NetworkORFilter)
 
     std::vector<SC4PointU> demolitionCells_;              // i386 +0x238 (the demolition region, as cells)
     std::vector<cISC4Occupant*> highlighted_;              // i386 +0x23c: what the network would demolish, highlighted (by address; counted)

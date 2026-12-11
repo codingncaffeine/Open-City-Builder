@@ -213,7 +213,7 @@ public:
     virtual bool HasAnyFlag(std::uint32_t flags) = 0;      // vslot 0x48
     virtual std::uint32_t Flags() = 0;                     // vslot 0x60
     virtual std::uint32_t EdgeTypes(std::uint32_t networkType) = 0;   // vslot 0x130
-    virtual std::uint8_t EdgeFlags() = 0;                  // vslot 0x140
+    virtual std::uint8_t EdgeFlags() = 0;                  // vslot 0x140 GetActiveEdges
 };
 class IPlaceLotNetworkMap {
 public:

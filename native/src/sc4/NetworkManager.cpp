@@ -532,7 +532,7 @@ void cSC4NetworkManager::DoViewRotationChange(int oldRotation, int newRotation) 
         if (occupant == nullptr) continue;
         INetworkManagerOccupant* networkOccupant = nullptr;
         if (QueryNetworkOccupant(occupant, &networkOccupant)) {
-            networkOccupant->UpdateViewRotation();
+            networkOccupant->MarkLightingUpdateNeeded();
             networkOccupant->Release();
         }
         occupant->Release();

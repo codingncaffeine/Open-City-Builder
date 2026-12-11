@@ -271,8 +271,13 @@ struct NativeTerrainHost final : ITerrainHost {
     cIGZUnknown* Simulator() override { return Component(CityComponent::Simulator); }
     cIGZUnknown* SurfaceWater() override { return Component(CityComponent::SurfaceWater); }
     bool SurfaceWaterInit() override { cSTESurfaceWater* water = WaterOf(Component(CityComponent::SurfaceWater)); return water && water->Init(); }
-    void RegisterWithSimulator(cSTETerrain* terrain) override {}
-    void UnregisterFromSimulator(cSTETerrain* terrain) override {}
+    // Windows cSTETerrain::Init 0x0074fea0: spSimulator vslot 0x4c AddAgent(the terrain's target, 6, "cSTETerrain", 2); its
+    // agent message (0x66956816) is one the terrain answers without work. Shutdown removes the agent.
+    void RegisterWithSimulator(cSTETerrain* terrain) override {
+        g_terrainTarget.terrain = terrain;
+        native::AddCitySimulatorAgent(&g_terrainTarget, 6, "cSTETerrain", 2);
+    }
+    void UnregisterFromSimulator(cSTETerrain*) override { native::RemoveCitySimulatorAgent(&g_terrainTarget); }
     // cSTETerrain::Init (i386 0x004e6f32 region): SL::ATM() vslot 0x14 AddTickableObject(the terrain's target, 0xc0); its second
     // tick posts the city-changed message that leads the regional city to announce the established city (0x6ac284f3).
     void AddToAutomataManager(cSTETerrain* terrain) override {

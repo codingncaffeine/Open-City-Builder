@@ -295,7 +295,7 @@ struct TestHost final : sc4::INeighborsHost {
     bool OccupantHasNetworkType(cISC4Occupant* occupant, std::uint32_t networkType) override {
         return occupantNetworkTypes.count({occupant, networkType}) != 0;
     }
-    bool OccupantRetained(cISC4Occupant*) override { return occupantRetained; }
+    bool OccupantIsPreview(cISC4Occupant*) override { return occupantRetained; }
 
     // --- regional cities ---
     void CityPosition(const cISC4RegionalCity* cityPtr, int& x, int& z) override {
