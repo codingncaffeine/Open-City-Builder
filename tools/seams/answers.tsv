@@ -126,7 +126,7 @@ stub	StubView3DWin::ShutdownCameraObject	gap:view3d-camera-frame	local-notes/sea
 stub	StubView3DWin::SimulationFrameCounter	gap:view3d-camera-frame	local-notes/seams/GAPS.md
 stub	StubView3DWin::SetDrawContextFrameMarker	gap:view3d-camera-frame	local-notes/seams/GAPS.md
 stub	StubView3DWin::ShutdownLotConfigurationEditors	gap:view3d-camera-frame	local-notes/seams/GAPS.md
-default	ITerrainView::WaveSystem	gap:wave-system	local-notes/seams/GAPS.md
+default	ITerrainView::WaveSystem	original	the Windows terrain view never creates cSTEWaterWave: its constructor 0x007567c0 zeroes +0x74 and no terrain code stores anything else there (native/docs/NOT-PORTED.md section 11)
 default	IWinFont::WordsToFitInWidth	original	the default forwards to cGZFont through AsFont(), which every production window font (the Linux WinFont) answers: cIGZFont [41] CalculateWordsToFitInWidth / [50] FormatForEllipsis, the calls Windows makes on the font itself
 default	IWinFont::FormatForEllipsis	original	the default forwards to cGZFont through AsFont(), which every production window font (the Linux WinFont) answers: cIGZFont [41] CalculateWordsToFitInWidth / [50] FormatForEllipsis, the calls Windows makes on the font itself
 stub	ToolHost::AcquireCityViewModel	gap:network-tool-misc	local-notes/seams/GAPS.md

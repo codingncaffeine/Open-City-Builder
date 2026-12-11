@@ -1,6 +1,6 @@
 # Functions of the GOG Windows build that are not ported
 
-These 78 functions exist in the GOG Windows build (SimCity 4 Deluxe 1.1.641) but have no counterpart in Open City
+These 83 functions exist in the GOG Windows build (SimCity 4 Deluxe 1.1.641) but have no counterpart in Open City
 Builder. The reason is not that they were hard to port: nothing in the shipped game ever runs them, so porting them
 would add code that never executes. The evidence for each family is below. If a later find shows one of them is
 reachable (a plugin, a setting, a code path missed here), this file says where it is and what it would take.
@@ -238,3 +238,26 @@ with certainty from the stack layout. The `-GZLog:` switch in the block before i
 
 To bring it back: port the block in `cSC4App::PreFrameWorkInit` after the `-GZLog:` handling.
 
+
+## 11. The shore wave producer list (5 functions)
+
+What it is: `cSTEWaterWave`, a list of shore wave producers (a position and an orientation each) with their bounding
+rectangles. The terrain's wave helpers (`IsGoodWaveProducerLocation` calls `0x007623b0` at `0x00749c67`,
+`TryToCreateWaveProducerForShore` calls `0x007623d0` at `0x0074bcb6`) feed it through the terrain view's `+0x74`.
+
+Why not ported: the GOG Windows build never creates the object. The terrain view's constructor (`0x007567c0`) zeroes
+`+0x74`, and no code in the terrain and terrain view functions (`0x00749000`..`0x0075ca00`) stores anything else there;
+`Init` (`0x0075c420`) registers it with the renderer and `Shutdown` (`0x007560f0`) releases it only when it is non-null.
+The wave helpers check the pointer first, so with it null they do nothing, which is what Open City Builder's terrain
+does (`ITerrainView::WaveSystem` answers null and `cSTETerrain` keeps the same checks).
+
+To bring it back: implement `ITerrainWaveSystem` (`sc4/cSTETerrain.h`) from these functions and return it from the
+terrain view host.
+
+| GOG Windows address | What it is |
+|---|---|
+| `0x00762100` | cSTEWaterWave::ComputeWaveBoundRectForProducer |
+| `0x00762300` | cSTEWaterWave::Shutdown |
+| `0x00762360` | cSTEWaterWave::RectIntersectsTheBoundRectOfCurrentProducers |
+| `0x007623b0` | cSTEWaterWave::GetMeanWaveOrientation |
+| `0x007623d0` | cSTEWaterWave::AddProducer |
