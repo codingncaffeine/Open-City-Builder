@@ -1045,6 +1045,7 @@ struct SplashHost final : sc4::ISplashScreenHost {
 // The game's sound runs in the interactive game, or with SC4_AUDIO=1 (shots and scenarios stay without it): the game's own
 // audio director is installed before the boot (NativeAudioDirector.cpp).
 bool gAudioWanted = false;
+bool gInteractive = false;   // a player's run (no --script / --shot): the startup alerts show their message box
 bool gQuit = false;   // ends the main loop (the window's close button, the game's own quit)
 
 // SC4_FRAMEPROF (stderr) / SC4_PERFLOG=<file>: milliseconds spent in each part of every frame, the time since the previous
@@ -1341,6 +1342,13 @@ bool Boot() {
     native::InstallBuiltinMods();   // the Mods window and the records of the mods that are on (before the resources are set up)
     const bool ok = native::RunBoot(true, true, gDriver.get(), [&](cGZFramework& framework, cSC4App& app) {
         SL::SetFramework(&framework);             // the locator's RZGetFramework(): without it every SL:: service stays null
+        // cSC4App::Init's startup alerts (the software-driver fallbacks): Windows shows them in a message box; a scripted run
+        // keeps printing them so nothing waits on a click.
+        if (gInteractive)
+            app.StartupHooks().messageBox = [](const std::string& text, const std::string& title) {
+                std::printf("  alert: %s\n", text.c_str());
+                SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, title.c_str(), text.c_str(), nullptr);
+            };
         if (gAudioWanted) native::InstallAudioDirector(app, platform::GameDataDir());   // cSC4App::AddCOMDirectors adds it
         framework.AddSystemService(gMgr.get());   // RZ::WM(): the application finds the main window through it
         // The font system and the window control manager, made by cSC4App::AddSystemServices as the original makes them;
@@ -3651,6 +3659,7 @@ int main(int argc, char** argv) {
     }
     native::SetGameArguments(gameArguments);
     const bool interactive = shot.empty() && scenario.empty();
+    gInteractive = interactive;
     // A scenario or a shot starts at the region screen as before unless SC4_INTRO=on asks for the intro.
     if (!interactive && gIntroSwitch.empty()) {
         const char* intro = std::getenv("SC4_INTRO");

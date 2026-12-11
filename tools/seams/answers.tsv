@@ -431,11 +431,11 @@ unwired	cSC4AdvisorSystem::UpdateResourcesFromDirectory	gap:advisor-plugin-scrip
 unwired	cSC4MySimPool::Import	gap:sims-import	local-notes/seams/GAPS.md
 unwired	cSC4AudioAEMSEventSystem::Init	gap:sndsys-aems	local-notes/seams/GAPS.md
 unwired	sndsys	gap:sndsys-aems	local-notes/seams/GAPS.md
-unwired	cRZCookieManager::ParseCookieText	gap:misc-small	local-notes/seams/GAPS.md
-unwired	cSC4App::RegisterDBSegmentCallback	gap:misc-small	local-notes/seams/GAPS.md
-unwired	cSC4App::RegisterDBSegmentDirectoryFilesCallback	gap:misc-small	local-notes/seams/GAPS.md
-unwired	cSC4ViewInputControlQuery::MakeRoutePath	gap:misc-small	local-notes/seams/GAPS.md
-unwired	cGZLegacyControl::InterpretPropertiesGZWinCommon	gap:misc-small	local-notes/seams/GAPS.md
+unwired	cRZCookieManager::ParseCookieText	gap:online	local-notes/seams/GAPS.md (the cookies only serve the online services)
+unwired	cSC4App::RegisterDBSegmentCallback	original	the retail Resources.ini has no [DBSegments] entries: the unwired report of every kit and the press sweep never shows this site
+unwired	cSC4App::RegisterDBSegmentDirectoryFilesCallback	original	the retail Resources.ini has no [DBSegmentDirectories] entries: the unwired report of every kit and the press sweep never shows this site
+unwired	cSC4ViewInputControlQuery::MakeRoutePath	gap:query-route-lanes	local-notes/seams/GAPS.md
+unwired	cGZLegacyControl::InterpretPropertiesGZWinCommon	gap:debug-tools	local-notes/seams/GAPS.md (the comment strings property 0xbaca6879 is read only by unscript 0x00963178, the window editor's write-back)
 hook	sizes	assigned	DisplayModeHost is set by aggregate initialization: SetDisplayModeHost({FullscreenSizes, CurrentDisplayMode, ApplyDisplayMode}) in game_main_linux.cpp
 hook	apply	assigned	DisplayModeHost is set by aggregate initialization in game_main_linux.cpp (see sizes)
 hook	mouseButtonState	port-only	the cGZCanvasW32 Win32 message path; the Linux main posts pointer and key messages itself (game_main_linux.cpp)
@@ -462,7 +462,6 @@ hook	registerScriptResourceFactory	port-only	the port loads Lua scripts through 
 hook	createNetCommandGenerator	gap:online	local-notes/seams/GAPS.md
 hook	configureWWWSystem	gap:online	local-notes/seams/GAPS.md
 hook	spawnWait	gap:online	local-notes/seams/GAPS.md
-hook	regionCityClosed	gap:misc-small	local-notes/seams/GAPS.md (the region screen re-selecting the closed city)
 hook	rightHandTraffic	assigned	by the factory's constructor argument in app/NativeNetworkManager.cpp (RZ::LM GetLanguageUtility(0) GetLanguageRoadDrivingSide)
 host	SetDrawSystemHost	port-only	the GZ draw / graphic system and the DirectX 7 driver, replaced by the native window and the GL driver
 host	SetGraphicSystemHost	port-only	the GZ draw / graphic system and the DirectX 7 driver, replaced by the native window and the GL driver

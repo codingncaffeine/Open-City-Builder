@@ -193,8 +193,6 @@ struct AppCityHooks {
     std::function<void()> flushGraphics;
     // cRZAutoCursor(0xf): the busy cursor around the long operations (begin / end)
     std::function<void(bool begin)> busy;
-    // CloseCity's tail: the region screen re-selects/refreshes the closed city (region vslot 0x68 / 0x88 / 0x78)
-    std::function<void(cISC4RegionalCity* city, const std::string& savePath)> regionCityClosed;
     // the shutdown path of the framework: cIGZFrameWork::Quit(0)
     std::function<void()> quitFramework;
     // SC4CreateSavePathForCity(cityName, serial, out) @ 0x1001e98a4 (the city's own save path)

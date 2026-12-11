@@ -31,6 +31,8 @@
 #include "sc4/AutoHelpers.h"
 #include "sc4/CellKey.h"
 #include "sc4/DBSegment.h"
+#include "sc4/Region.h"
+#include "sc4/RegionalCity.h"
 #include "sc4/SaveGame.h"
 #include "sc4/ServiceLocator.h"
 
@@ -485,20 +487,48 @@ bool cSC4App::PartialCloseCity() {
     return result;
 }
 
-// The region screen's refresh for the closed city (which city of the region is selected, which neighbours need a new
-// thumbnail) is the host's regionCityClosed hook until the region classes are recovered.
+// Windows 0x00455330 (Mac i386 cSC4App::CloseCity): after the partial close, a city never saved (no save path) leaves the
+// region (RemoveCity); otherwise the region reloads the closed city and every city whose rectangle touches it (edges
+// included), so their pictures and statistics come from the saves again (GetAllCities, GetPosition / GetCitySize,
+// ReloadCity of the holder, of GetCity(x, z) for the others).
 bool cSC4App::CloseCity() {
-    cISC4RegionalCity* regional = regionalCity_ ? regionalCity_->get() : nullptr;
-    std::string savePath;
-    if (regional) {
-        cRZString path;
-        regional->GetCitySaveFilePath(path);
-        savePath = path.ToChar();
+    bool ok = false;
+    if (PartialCloseCity()) {
+        cISC4RegionalCity* regional = regionalCity_ ? regionalCity_->get() : nullptr;
+        cISC4Region* region = regional ? GetRegion() : nullptr;
+        if (regional && region) {
+            cRZString path;
+            regional->GetCitySaveFilePath(path);
+            if (path.Strlen() == 0) {
+                region->RemoveCity(regionalCity_);
+            } else {
+                RegionCityList cities;
+                region->GetAllCities(cities);
+                int cx = 0, cz = 0, cw = 0, ch = 0;
+                static_cast<cSC4RegionalCity*>(regional)->GetPosition(cx, cz);
+                static_cast<cSC4RegionalCity*>(regional)->GetCitySize(cw, ch);
+                for (const auto& entry : cities) {
+                    auto* city = static_cast<cSC4RegionalCity*>(entry.get());
+                    if (!city) continue;
+                    int x = 0, z = 0, w = 0, h = 0;
+                    city->GetPosition(x, z);
+                    city->GetCitySize(w, h);
+                    if (static_cast<unsigned>(x + w - cx) <= static_cast<unsigned>(w + cw) &&
+                        static_cast<unsigned>(z + h - cz) <= static_cast<unsigned>(h + ch)) {
+                        if (regionalCity_ && entry.get() == regionalCity_->get()) {
+                            region->ReloadCity(regionalCity_);
+                        } else {
+                            cRZAutoRefCount<cISC4RegionalCity>* slot = region->GetCity(x, z);
+                            region->ReloadCity(slot);
+                        }
+                    }
+                }
+            }
+        }
+        ok = true;
     }
-    if (!PartialCloseCity()) return false;
-    if (regional && cityHooks_.regionCityClosed) cityHooks_.regionCityClosed(regional, savePath);
     if (SL::spRM) SL::spRM->ForceGarbageCollection();
-    return true;
+    return ok;
 }
 
 // ---- the height-field dialog (window message filter) ---------------------------------------------------------------
