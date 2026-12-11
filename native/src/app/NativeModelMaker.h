@@ -36,6 +36,7 @@ bool NativeModelLoaderViewCovered();   // the background loader has the view's m
 void NativeModelLoaderCoverView();     // the loader makes the view's models now (sc4::cSC4ModelBackgroundLoader::CoverViewNow)
 bool NativeModelLoaderIdle();          // nothing left to load
 void NativeModelLoaderReport();        // kit verb `modelloader`
+void NativeModelLoaderResume();        // kit verb `modelloader`: a held loader (SC4_SAVECOVER=off) goes on
 // The model maker's hosts and factories, and the renderer its models go into: before the view makes the model maker
 // (DoPreCityInit).
 void InstallModelMakerHosts(sc4::cSC43DRender& render);

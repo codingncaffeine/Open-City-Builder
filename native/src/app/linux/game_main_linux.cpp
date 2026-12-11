@@ -2717,6 +2717,7 @@ int RunScenario(const std::string& path) {
             if (passed < static_cast<std::uint32_t>(days)) { std::printf("scenario %d: simdays gave up after %d frames\n", number, frames); return 5; }
         } else if (command == "modelloader") {   // modelloader [wait [FRAMES]]: the background model loader's state; wait: frames until nothing is left to load
             std::string what; int limit = 6000; words >> what >> limit;
+            native::NativeModelLoaderResume();   // a control's held loader (SC4_SAVECOVER=off) goes on
             if (what == "wait") {
                 int frames = 0;
                 const double began = NowMs();

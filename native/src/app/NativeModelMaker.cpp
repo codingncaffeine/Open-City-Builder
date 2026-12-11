@@ -1113,9 +1113,16 @@ bool NativeModelLoaderViewCovered() {
     return !loader || loader->ViewCovered();
 }
 void NativeModelLoaderCoverView() {
-    static const bool off = [] { const char* v = std::getenv("SC4_SAVECOVER"); return v && std::string(v) == "off"; }();   // a kit's control
-    if (off) return;
-    if (sc4::cSC4ModelBackgroundLoader* loader = CityModelLoader()) loader->CoverViewNow();
+    // SC4_SAVECOVER=off, a kit's control: no cover, and the loader is held until the kit's next "modelloader" command, so the
+    // save's own frame shows the view before its models however fast the load threads run on a busy machine
+    static const bool off = [] { const char* v = std::getenv("SC4_SAVECOVER"); return v && std::string(v) == "off"; }();
+    sc4::cSC4ModelBackgroundLoader* loader = CityModelLoader();
+    if (!loader) return;
+    if (off) loader->SuspendLoading();
+    else loader->CoverViewNow();
+}
+void NativeModelLoaderResume() {
+    if (sc4::cSC4ModelBackgroundLoader* loader = CityModelLoader()) loader->ResumeLoading();
 }
 bool NativeModelLoaderIdle() {
     sc4::cSC4ModelBackgroundLoader* loader = CityModelLoader();
