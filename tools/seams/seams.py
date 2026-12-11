@@ -31,6 +31,7 @@ def keys(name):
                 kind, seam = line.rstrip("\n").split("\t")[:2]; out.add((kind, seam))
     return out
 answered, baseline = keys("answers.tsv"), keys("baseline.tsv")
+answered_files = {seam for kind, seam in answered if kind == "unwired-file"}   # every SC4_UNWIRED site of a file at once
 # the game's sources: not the dev probes (src/tools) nor the early test host (src/experimental_host)
 files = [f for f in glob.glob(root + "/**/*", recursive=True) if f.endswith((".cpp", ".h", ".hpp", ".mm", ".inl"))
          and not re.search(r'/(tools|experimental_host)/', os.path.relpath(f, root).join("//"))
@@ -172,6 +173,7 @@ for f, s2 in text.items():
 seen = set()
 for r in sorted(rows):
     if r in seen or (r[0], r[2]) in answered: continue
+    if r[0] == "unwired" and r[1].rsplit(":", 1)[0] in answered_files: continue
     seen.add(r); print("\t".join(r))
 from collections import Counter
 new = sorted({(r[0], r[2]) for r in seen if r[0] != "unwired" and (r[0], r[2]) not in baseline})

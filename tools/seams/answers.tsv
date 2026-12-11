@@ -102,3 +102,120 @@ stub	DriverServices::UnregisterBufferCache	port-only	the GZ draw system's buffer
 stub	DriverServices::DriverStateChanged	port-only	the GZ draw system's buffer-cache and screen-flush bookkeeping; the GL driver keeps its own texture cache and the native window presents each frame
 stub	DriverServices::ScreenDirty	port-only	the GZ draw system's buffer-cache and screen-flush bookkeeping; the GL driver keeps its own texture cache and the native window presents each frame
 stub	DriverServices::TranslucencyAllowed	port-only	false only under SetForceNoTranslucency, which the port never sets (Graphics::SetForceNoTranslucency answer)
+stub	Host::Messages	gap:overlay-draw	local-notes/seams/GAPS.md
+stub	Host::ShadowService	gap:overlay-draw	local-notes/seams/GAPS.md
+stub	Host::RenderSpatialIndexValid	gap:overlay-draw	local-notes/seams/GAPS.md
+stub	Host::RedisplayTerrain	gap:overlay-draw	local-notes/seams/GAPS.md
+stub	Host::DrawTerrainMeshSubset	gap:overlay-draw	local-notes/seams/GAPS.md
+stub	Host::DrawWaterSurfaceSubset	gap:overlay-draw	local-notes/seams/GAPS.md
+stub	Host::DrawMixedMeshSubset	gap:overlay-draw	local-notes/seams/GAPS.md
+stub	Host::TextureFactory	gap:overlay-draw	local-notes/seams/GAPS.md
+stub	Host::AsTrafficNetworkOccupant	gap:network-occupant-qi	local-notes/seams/GAPS.md
+stub	ModelMakerHost::CreateZoomRotationModelChangeOccupantFilter	gap:zoom-filter	local-notes/seams/GAPS.md
+stub	ModelMakerHost::SetZoomRotationFilter	gap:zoom-filter	local-notes/seams/GAPS.md
+stub	ModelMakerHost::RefreshViewFilter	gap:zoom-filter	local-notes/seams/GAPS.md
+stub	ModelMakerHost::ViewUtilities	gap:zoom-filter	local-notes/seams/GAPS.md
+stub	StubRender3D::Settings	gap:render-settings	local-notes/seams/GAPS.md
+stub	StubRender3D::RenderPropertyHolder	gap:render-settings	local-notes/seams/GAPS.md
+default	IEffectsManagerHost::SetTextureFactorySettings	gap:texture-factory	local-notes/seams/GAPS.md
+default	IEffectsManagerHost::SetEnableRenderToScreen	gap:texture-factory	local-notes/seams/GAPS.md
+stub	Host::KindManager	gap:kind-managers	local-notes/seams/GAPS.md
+stub	Host::CreatePathView	gap:automata-debug	local-notes/seams/GAPS.md
+stub	Host::AddRendererLayer	gap:automata-debug	local-notes/seams/GAPS.md
+stub	Host::RemoveRendererLayer	gap:automata-debug	local-notes/seams/GAPS.md
+stub	Host::DebugAutomatonRemoved	gap:automata-debug	local-notes/seams/GAPS.md
+stub	Host::DebugViewSetEnabled	gap:automata-debug	local-notes/seams/GAPS.md
+stub	Host::DebugViewShutdown	gap:automata-debug	local-notes/seams/GAPS.md
+stub	StubView3DWin::ShutdownCameraObject	gap:view3d-camera-frame	local-notes/seams/GAPS.md
+stub	StubView3DWin::SimulationFrameCounter	gap:view3d-camera-frame	local-notes/seams/GAPS.md
+stub	StubView3DWin::SetDrawContextFrameMarker	gap:view3d-camera-frame	local-notes/seams/GAPS.md
+stub	StubView3DWin::ShutdownLotConfigurationEditors	gap:view3d-camera-frame	local-notes/seams/GAPS.md
+default	ITerrainView::WaveSystem	gap:wave-system	local-notes/seams/GAPS.md
+default	IWinFont::GlyphHeight	gap:win-font-fitting	local-notes/seams/GAPS.md
+default	IWinFont::FitLength	gap:win-font-fitting	local-notes/seams/GAPS.md
+default	IWinFont::MeasureTextWidth	gap:win-font-fitting	local-notes/seams/GAPS.md
+default	IWinFont::WordsToFitInWidth	gap:win-font-fitting	local-notes/seams/GAPS.md
+default	IWinFont::FormatForEllipsis	gap:win-font-fitting	local-notes/seams/GAPS.md
+default	IZoneToolHost::CreateTileOutlineEffect	gap:zone-outline	local-notes/seams/GAPS.md
+stub	ToolHost::AcquireCityViewModel	gap:network-tool-misc	local-notes/seams/GAPS.md
+stub	ToolHost::CreateNetworkOrFilter	gap:network-tool-misc	local-notes/seams/GAPS.md
+stub	LoadBudgetHost::GetBudgetItemForPurpose	gap:budget-load-host	local-notes/seams/GAPS.md
+stub	LoadBudgetHost::GetBudgetItemInfo	gap:budget-load-host	local-notes/seams/GAPS.md
+stub	LoadBudgetHost::ChangeBudgetItemCost	gap:budget-load-host	local-notes/seams/GAPS.md
+stub	LoadBudgetHost::ChangeBudgetItemLocalFunding	gap:budget-load-host	local-notes/seams/GAPS.md
+stub	LoadBudgetHost::NeededFundingChanged	gap:budget-load-host	local-notes/seams/GAPS.md
+stub	LoadBudgetHost::FundingPercentageChanged	gap:budget-load-host	local-notes/seams/GAPS.md
+stub	LoadBudgetHost::PostBudgetMessage	gap:budget-load-host	local-notes/seams/GAPS.md
+stub	LoadBudgetHost::NotifyLocalFundingChanged	gap:budget-load-host	local-notes/seams/GAPS.md
+stub	NeighborsHost::OccupantRetained	gap:neighbors-pole	local-notes/seams/GAPS.md
+stub	NationHost::TutorialLanguageIndex	gap:tutorial-language	local-notes/seams/GAPS.md
+stub	NativeTerrainHost::RegisterWithSimulator	gap:terrain-scheduler	local-notes/seams/GAPS.md
+stub	NativeTerrainHost::UnregisterFromSimulator	gap:terrain-scheduler	local-notes/seams/GAPS.md
+unwired-file	app/hosts/StubAdvice.cpp	superseded	the generated stub InstallAdviceStub installs first; NativeAdvisors.cpp installs the real host through SetAdviceHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubAdviceSubject.cpp	superseded	the generated stub InstallAdviceSubjectStub installs first; NativeAdvisors.cpp installs the real host through SetAdviceSubjectHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubAdvisor.cpp	superseded	the generated stub InstallAdvisorStub installs first; NativeAdvisors.cpp installs the real host through SetAdvisorHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubAdvisorConcrete.cpp	superseded	the generated stub InstallAdvisorConcreteStub installs first; NativeAdvisors.cpp installs the real host through SetAdvisorConcreteHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubAdvisorPopupTracker.cpp	superseded	the generated stub InstallAdvisorPopupTrackerStub installs first; NativeView3DWinHost.cpp installs the real host through SetAdvisorPopupTrackerHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubAdvisorSystem.cpp	superseded	the generated stub InstallAdvisorSystemStub installs first; NativeAdvisors.cpp installs the real host through SetAdvisorSystemHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubAura.cpp	superseded	the generated stub InstallAuraStub installs first; NativeAura.cpp installs the real host through SetAuraHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubAutomataController.cpp	superseded	the generated stub InstallAutomataControllerStub installs first; NativeAutomataControllerHost.cpp installs the real host through SetAutomataControllerHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubAutomataManager.cpp	superseded	the generated stub InstallAutomataManagerStub installs first; NativeAutomataManagerHost.cpp installs the real host through SetAutomataManagerHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubAutomaton.cpp	superseded	the generated stub InstallAutomatonStub(NOT CALLED) installs first; NativeAutomata.cpp installs the real host through SetAutomatonHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubBudget.cpp	superseded	the generated stub InstallBudgetStub installs first; NativeBudgetSim.cpp installs the real host through SetBudgetHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubBudgetDialog.cpp	superseded	the generated stub InstallBudgetDialogStub(NOT CALLED) installs first; NativeBudgetSim.cpp installs the real host through SetBudgetDialogHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubBudgetUIWinProc.cpp	superseded	the generated stub InstallBudgetUIWinProcStub installs first; NativeBudgetUi.cpp installs the real host through SetBudgetUIWinProcHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubBuildingDevelopmentSim.cpp	superseded	the generated stub InstallBuildingDevelopmentSimStub installs first; NativeBuildingDevelopment.cpp installs the real host through SetBuildingDevelopmentSimHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubCameraControl.cpp	superseded	the generated stub InstallCameraControlStub installs first; NativeCityView.cpp,NativeRegionScreen.cpp installs the real host through SetCameraControlHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubCatalogView.cpp	superseded	the generated stub InstallCatalogViewStub installs first; NativeCatalogUi.cpp installs the real host through SetCatalogViewHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubDemandSimulator.cpp	superseded	the generated stub InstallDemandSimulatorStub installs first; NativeDemandHost.cpp installs the real host through SetDemandSimulatorHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubDisaster.cpp	superseded	the generated stub InstallDisasterStub installs first; NativeDisasters.cpp installs the real host through SetDisasterHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubEffectTool.cpp	superseded	the generated stub InstallEffectToolStub installs first; NativeDisasterTools.cpp installs the real host through SetEffectToolHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubEffects.cpp	superseded	the generated stub InstallEffectsStub installs first; NativeEffects.cpp installs the real host through SetEffectsHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubFeature.cpp	superseded	the generated stub InstallFeatureStub installs first; NativeAppServices.cpp installs the real host through SetFeatureHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubGraphsView.cpp	superseded	the generated stub InstallGraphsViewStub installs first; NativeGraphsView.cpp installs the real host through SetGraphsViewHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubGrowthDeveloper.cpp	superseded	the generated stub InstallGrowthDeveloperStub installs first; NativeGrowthDevelopers.cpp installs the real host through SetGrowthDeveloperHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubLandfillDeveloper.cpp	superseded	the generated stub InstallLandfillDeveloperStub installs first; NativeLandfill.cpp installs the real host through SetLandfillDeveloperHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubLightingManager.cpp	superseded	the generated stub InstallLightingManagerStub installs first; NativeLighting.cpp installs the real host through SetLightingManagerHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubLoadHeightField.cpp	superseded	the generated stub InstallLoadHeightFieldStub installs first; NativeHeightField.cpp installs the real host through SetLoadHeightFieldHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubLot.cpp	superseded	the generated stub InstallLotStub installs first; NativeZoneDeveloperHost.cpp installs the real host through SetLotHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubLotBaseTexture.cpp	superseded	the generated stub InstallLotBaseTextureStub installs first; NativeModelMaker.cpp installs the real host through SetLotBaseTextureHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubLotConfiguration.cpp	superseded	the generated stub InstallLotConfigurationStub installs first; NativeLotConfigHost.cpp installs the real host through SetLotConfigurationHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubLotConfigurationManager.cpp	superseded	the generated stub InstallLotConfigurationManagerStub installs first; NativeLotConfigHost.cpp installs the real host through SetLotConfigurationManagerHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubLotRetainingWall.cpp	superseded	the generated stub InstallLotRetainingWallStub installs first; NativeLotWalls.cpp installs the real host through SetLotRetainingWallHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubLotRetainingWallModel.cpp	superseded	the generated stub InstallLotRetainingWallModelStub installs first; NativeLotWalls.cpp installs the real host through SetLotRetainingWallModelHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubMiniMap.cpp	superseded	the generated stub InstallMiniMapStub installs first; NativeMiniMap.cpp installs the real host through SetMiniMapHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubModelMaker.cpp	superseded	the generated stub InstallModelMakerStub installs first; NativeModelMaker.cpp installs the real host through SetModelMakerHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubNeighborConnection.cpp	superseded	the generated stub InstallNeighborConnectionStub installs first; NativeRegion.cpp installs the real host through SetNeighborConnectionHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubNeighborDeal.cpp	superseded	the generated stub InstallNeighborDealStub installs first; NativeRegion.cpp installs the real host through SetNeighborDealHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubNetworkLotManager.cpp	superseded	the generated stub InstallNetworkLotManagerStub installs first; NativeNetworkLots.cpp installs the real host through SetNetworkLotManagerHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubNetworkOccupant.cpp	superseded	the generated stub InstallNetworkOccupantStub installs first; NativeNetworkLots.cpp installs the real host through SetNetworkOccupantHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubNetworkTool.cpp	superseded	the generated stub InstallNetworkToolStub installs first; NativeNetworkTool.cpp installs the real host through SetNetworkToolHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubOrdinance.cpp	superseded	the generated stub InstallOrdinanceStub installs first; NativeOrdinance.cpp installs the real host through SetOrdinanceHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubOverlay.cpp	gap:overlay-draw	local-notes/seams/GAPS.md
+unwired-file	app/hosts/StubPlaceLot.cpp	superseded	the generated stub InstallPlaceLotStub installs first; NativePlaceLot.cpp installs the real host through SetPlaceLotHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubPlaceable.cpp	superseded	the generated stub InstallPlaceableStub installs first; NativeModelMaker.cpp installs the real host through SetPlaceableHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubPortDeveloper.cpp	superseded	the generated stub InstallPortDeveloperStub installs first; NativePorts.cpp installs the real host through SetPortDeveloperHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubProp.cpp	superseded	the generated stub InstallPropStub installs first; NativeProps.cpp installs the real host through SetPropHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubPropDeveloper.cpp	superseded	the generated stub InstallPropDeveloperStub installs first; NativePropDeveloper.cpp installs the real host through SetPropDeveloperHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubPropManager.cpp	superseded	the generated stub InstallPropManagerStub installs first; NativeProps.cpp installs the real host through SetPropManagerHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubPropertyView.cpp	gap:debug-tools	the debug-mode PropertyView (reachable in GOG only with debug functionality); no real host yet
+unwired-file	app/hosts/StubPylonOccupant.cpp	superseded	the generated stub InstallPylonOccupantStub installs first; NativeDispatchTool.cpp installs the real host through SetPylonOccupantHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubQuery.cpp	superseded	the generated stub InstallQueryStub installs first; NativeQuery.cpp installs the real host through SetQueryHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubResizableOutline.cpp	superseded	the generated stub InstallResizableOutlineStub installs first; NativeAnimationRecorder.cpp installs the real host through SetResizableOutlineHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubRewardAdvice.cpp	superseded	the generated stub InstallRewardAdviceStub installs first; NativeAdvisors.cpp installs the real host through SetRewardAdviceHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubSignTool.cpp	superseded	the generated stub InstallSignToolStub installs first; NativeSignLabel.cpp installs the real host through SetSignToolHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubSignpost.cpp	superseded	the generated stub InstallSignpostStub installs first; NativeSignLabel.cpp installs the real host through SetSignpostHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubTextDecal.cpp	superseded	the generated stub InstallTextDecalStub installs first; NativeSignLabel.cpp installs the real host through SetTextDecalHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubToxic.cpp	superseded	the generated stub InstallToxicStub installs first; NativeToxic.cpp installs the real host through SetToxicHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubTractDeveloper.cpp	superseded	the generated stub InstallTractDeveloperStub installs first; NativeTractDevelopment.cpp installs the real host through SetTractDeveloperHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubTutorialSystem.cpp	superseded	the generated stub InstallTutorialSystemStub installs first; NativeTutorial.cpp installs the real host through SetTutorialSystemHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubTutorialTask.cpp	superseded	the generated stub InstallTutorialTaskStub installs first; NativeTutorial.cpp installs the real host through SetTutorialTaskHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubViewInput.cpp	superseded	the generated stub InstallViewInputStub installs first; NativeCityView.cpp installs the real host through SetViewInputHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubWeather.cpp	superseded	the generated stub InstallWeatherStub installs first; NativeWeather.cpp installs the real host through SetWeatherHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubWinAdviceList.cpp	superseded	the generated stub InstallWinAdviceListStub installs first; NativeWinHtml.cpp installs the real host through SetWinAdviceListHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubWinAnimationRecorder.cpp	superseded	the generated stub InstallWinAnimationRecorderStub installs first; NativeAnimationRecorder.cpp installs the real host through SetWinAnimationRecorderHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubWinBMPView.cpp	superseded	the generated stub InstallWinBMPViewStub installs first; NativeSnapshot.cpp installs the real host through SetWinBMPViewHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubWinLotConfigurationEditor.cpp	gap:debug-tools	the debug-mode WinLotConfigurationEditor (reachable in GOG only with debug functionality); no real host yet
+unwired-file	app/hosts/StubWinMapView.cpp	superseded	the generated stub InstallWinMapViewStub installs first; NativeWinMapView.cpp installs the real host through SetWinMapViewHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubWinTertiaryMenuFrame.cpp	superseded	the generated stub InstallWinTertiaryMenuFrameStub installs first; NativeCatalogUi.cpp installs the real host through SetWinTertiaryMenuFrameHost at boot, and no kit reaches the stub (gate unwired report)
+unwired-file	app/hosts/StubZoneDeveloper.cpp	superseded	the generated stub InstallZoneDeveloperStub installs first; NativeZoneDeveloperHost.cpp installs the real host through SetZoneDeveloperHost at boot, and no kit reaches the stub (gate unwired report)
