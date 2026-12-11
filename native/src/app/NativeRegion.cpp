@@ -549,7 +549,13 @@ public:
     // a status report (neighbors.md 5.3): data1 = the status, the deal as the message object
     void PostDealStatusMessage(std::uint32_t status, cIGZUnknown* deal) override { PostMessage(sc4::kNeighborsMessageDealStatus, status, 0, 0, 0, deal); }
     cISC4RegionalCity* RegionCityAt(int x, int z) override { return RegionCity(x, z); }
-    void ReloadCityAt(int, int) override {}
+    // the region (SL::spSC4 vslot 0x118) vslot 0x58 GetCity(x, z) then vslot 0x78 ReloadCity: the adjacent city's record is read
+    // again from its save
+    void ReloadCityAt(int x, int z) override {
+        cISC4Region* region = g_app ? g_app->GetRegion() : nullptr;
+        cRZAutoRefCount<cISC4RegionalCity>* entry = region ? region->GetCity(x, z) : nullptr;
+        if (entry) region->ReloadCity(entry);
+    }
     int CityCellCountX() override { return CurrentCellsX(); }
     int CityCellCountZ() override { return CurrentCellsZ(); }
     void CityCellCenterToPosition(int x, int z, float& outX, float& outZ) override { outX = (float(x) + 0.5f) * 16.0f; outZ = (float(z) + 0.5f) * 16.0f; }
