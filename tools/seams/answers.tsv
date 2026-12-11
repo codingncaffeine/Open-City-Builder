@@ -438,9 +438,9 @@ unwired	Interface::Method	not-a-site	the macro's usage example in platform/Unwir
 unwired	cSC4EffectsManager::LoadAllEffects	retail-unreachable	the plug-in text effects path (main.fx), which no install ships
 unwired	cGDriver::CopyColorBuffer	port-only	the DirectX-era software driver path; the Linux game draws through cGLGDriver
 unwired	cGDriver::Flush	port-only	the DirectX-era software driver path; the Linux game draws through cGLGDriver
-unwired	cSC4App::SaveCity	gap:save-neighbors	local-notes/seams/GAPS.md
-unwired	IView3DWinHost::ClockChanged	gap:view-clock-light	local-notes/seams/GAPS.md
-unwired	IView3DWinHost::AmbientLightChanged	gap:view-clock-light	local-notes/seams/GAPS.md
+unwired	cSC4App::SaveCity	guard	the connectedCities / writeRegionalCityFile hooks are set by NativeCity.cpp (GetAdjacentCities + SC4WriteRegionalCity per neighbor); the site fires only without them
+unwired	IView3DWinHost::ClockChanged	original	an interface default; the live host (StubView3DWin, NativeView3DWinHost.cpp) overrides it
+unwired	IView3DWinHost::AmbientLightChanged	original	an interface default; the live host (StubView3DWin, NativeView3DWinHost.cpp) overrides it
 unwired	cSC4AdvisorSystem::UpdateResourcesFromDirectory	gap:advisor-plugin-scripts	local-notes/seams/GAPS.md
 unwired	cSC4MySimPool::Import	gap:sims-import	local-notes/seams/GAPS.md
 unwired	cSC4AudioAEMSEventSystem::Init	gap:sndsys-aems	local-notes/seams/GAPS.md
