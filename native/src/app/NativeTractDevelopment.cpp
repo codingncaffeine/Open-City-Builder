@@ -125,7 +125,8 @@ struct PlainService final : ITractDeveloperService {} g_landValue, g_plumbing, g
 struct CityApi final : ITractCityApi {
     int CellCountX() override { cSC4City* c = HostCity(); return c ? c->CellCountX() : 0; }
     int CellCountZ() override { cSC4City* c = HostCity(); return c ? c->CellCountZ() : 0; }
-    void RemoveDeveloper(cIGZMessageTarget2*) override {}
+    // city vslot 0xc8 GetSimulator -> its agent list: the developer stops hearing the simulator
+    void RemoveDeveloper(cIGZMessageTarget2* view) override { native::RemoveCitySimulatorAgent(view); }
 } g_city;
 
 struct BuildingDevelopmentApi final : ITractBuildingDevelopmentApi {

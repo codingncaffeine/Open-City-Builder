@@ -7,6 +7,9 @@
 #include <cstdlib>
 #include <vector>
 
+#include "sc4/Region.h"
+#include "sc4/App.h"
+#include "app/NativeBoot.h"
 #include "app/NativeCity.h"
 #include "gz/cGZPersistResourceManager.h"
 #include "sc4/CellKey.h"
@@ -92,7 +95,11 @@ struct WeatherHost final : sc4::IWeatherHost {
     void RemoveNotification(cIGZMessageTarget2* target, std::uint32_t type) override { if (SL::spMS2) SL::spMS2->RemoveNotification(target, type); }
     void PostMessage(cIGZMessage2* message) override { if (SL::spMS2 && message) SL::spMS2->MessagePost(message, false); }
     // SEAM: the original asks an app object (cISC4App vslot 0x8c, then vslot 0x54) for the range; its defaults 60..100 stand.
-    void MoistureValueRange(std::uint8_t&, std::uint8_t&) override {}
+    // SL::spSC4 GetRegion -> [21] GetWaterPrefs(minimum, maximum)
+    void MoistureValueRange(std::uint8_t& low, std::uint8_t& high) override {
+        cSC4App* app = BootApplication();
+        if (cISC4Region* region = app ? app->GetRegion() : nullptr) region->GetWaterPrefs(low, high);
+    }
     sc4::IWeatherTerrain* Terrain() override { return &g_weatherTerrain; }
 
     // MakeWaterAreaList (Mac i386 0xaa914): the rectangles of below-sea vertices, scanned row by row (z) from a free vertex at

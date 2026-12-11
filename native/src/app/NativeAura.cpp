@@ -12,6 +12,7 @@
 #include "app/NativeZoneDeveloperHost.h"
 #include "gz/cIGZMessage2.h"
 #include "rz/cRZAutoRefCount.h"
+#include "sc4/LandValueSimulator.h"
 #include "sc4/AuraSimulator.h"
 #include "sc4/BudgetSimulator.h"
 #include "sc4/BuildingDevelopmentSimulator.h"
@@ -189,7 +190,11 @@ public:
 
 class LandValueApi final : public IAuraLandValueApi {
 public:
-    int LandValueAtCell(int, int) override { return 0; }   // the simulator never asks (kept for the interface)
+    // SL::spLandValueSim vslot 0x28 GetLandValue(x, z): the mayor rating's land-value curve (asked when the tuning has the curve)
+    int LandValueAtCell(int cellX, int cellZ) override {
+        auto* sim = Comp<sc4::cSC4LandValueSimulator>(CityComponent::LandValueSimulator);
+        return sim ? sim->GetLandValue(cellX, cellZ) : 0;
+    }
 };
 
 class HistoryApi final : public IAuraHistoryApi {

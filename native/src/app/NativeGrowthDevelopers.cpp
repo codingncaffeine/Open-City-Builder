@@ -277,7 +277,8 @@ struct PlainService final : IGrowthDeveloperService {} g_occupantManager;   // s
 
 struct CityApi final : IGrowthCityApi {
     IGrowthDeveloperService* OccupantManager() override { return &g_occupantManager; }
-    void RemoveDeveloper(cIGZMessageTarget2*) override {}
+    // city vslot 0xc8 GetSimulator -> its agent list: the developer stops hearing the simulator
+    void RemoveDeveloper(cIGZMessageTarget2* view) override { native::RemoveCitySimulatorAgent(view); }
     void PositionToCell(float x, float z, int& cellX, int& cellZ) override { if (cSC4City* c = HostCity()) c->PositionToCell(x, z, cellX, cellZ); }
 } g_city;
 

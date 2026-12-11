@@ -580,7 +580,7 @@ public:
         IAutomataAutomaton* hit = manager && automaton ? manager->GetCollidingAutomaton(AutomatonView(automaton), distance) : nullptr;
         return hit ? AutomatonOf(hit) : nullptr;
     }
-    void PostCollisionMessage() override {}
+    void PostCollisionMessage() override { NativePostCityMessage(0x49e64802u, 0, 0); }   // SC4PostMessage2(0x49e64802, 0, ...) in HandleCollision
 private:
     VehicleTuning tuning_;
 };
