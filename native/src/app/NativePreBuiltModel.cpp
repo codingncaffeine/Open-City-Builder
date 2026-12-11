@@ -8,6 +8,7 @@
 // resources keep their vertices in the resource (one shared V3F_C4UB_T2F array per vertex group), so the instance here keeps
 // its own copy of every vertex group, index group and draw list it changes.
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -33,6 +34,8 @@
 #include "sc4/Render3D.h"
 #include "sc4/ServiceLocator.h"
 #include "sc4/ViewUtilities.h"
+#include "s3d/S3DMath.h"
+#include "s3d/TriangleIterator.h"
 #include "sc4/cSC4City.h"
 #include "sc4/cSTETerrain.h"
 
@@ -106,9 +109,17 @@ public:
         return true;
     }
 
-    // i386 0x004c9dd2: cS3DModelProcessor::SetModel(this), the lighting pass FlipAndLight finishes. The port's renderer lights
-    // the models it draws itself, as it does every other model, so the processor is not used here.
-    void Prelight() override {}
+    // i386 0x004c9dd2: cS3DModelProcessor::SetModel(this). The processor keeps the vertex arrays as they are now (before Deform)
+    // and the lighting pass FlipAndLight ends with takes its normals from them (cS3DModelProcessor::CreateVertexNormals
+    // 0x1001661bc reads the kept arrays, with the triangle order of the mesh as it is then).
+    void Prelight() override {
+        lightPositions_.assign(groups_.size(), {});
+        for (std::size_t m = 0; m < groups_.size(); ++m) {
+            lightPositions_[m].resize(groups_[m].count);
+            for (std::size_t v = 0; v < groups_[m].count; ++v) std::memcpy(&lightPositions_[m][v], vertices_[m].data() + v * kVertexStride, sizeof(cS3DVector3));
+        }
+        prelit_ = true;
+    }
 
     // i386 0x004c9df6: every vertex, turned by the piece's rotation (and mirrored in x when flipped) and moved by `offset`, rises
     // by the fill row of the triangle it lies over (the second row where x - z, or x + z for a diagonal piece, is >= 0).
@@ -150,7 +161,72 @@ public:
     // ranges counted from the end; a mesh without indices gets an index array of its vertices in reverse), then the model is
     // lit (see Prelight).
     void FlipAndLight(bool flip) override {
-        if (!flip) return;
+        if (flip) Flip();
+        // the end of i386 0x004c9fa0: cS3DModelProcessor::LightModel(SL::spLightingManager, flip)
+        if (prelit_) Light(dynamic_cast<cISC4LightingManager*>(SL::spLightingManager), flip);
+    }
+
+    // cS3DModelProcessor::LightModel (0x10016606a): per-vertex normals summed over the triangles each vertex is in (twice the
+    // area as weight), then the lighting manager's vertex colors (vslot 0xd8) under the model's rotation, negated for a flipped
+    // piece (its triangle order is reversed, so the normals point the other way), written into the vertices' colors.
+    void Light(cISC4LightingManager* lighting, bool flipRotation) {
+        if (!lighting) return;
+        cS3DTransform transform;
+        GetTransform(transform);
+        nS3D::Matrix3 rotation;
+        for (int row = 0; row < 3; ++row)
+            for (int column = 0; column < 3; ++column) rotation.m[3 * row + column] = transform.rotation[row][column];
+        if (flipRotation)
+            for (float& value : rotation.m) value = -value;
+        s3d::cS3DTriangleIterator iterator;
+        for (std::size_t m = 0; m < groups_.size() && m < lightPositions_.size(); ++m) {
+            const std::vector<cS3DVector3>& positions = lightPositions_[m];
+            if (positions.empty() || groups_[m].format != gd::vf::V3F_C4UB_T2F || groups_[m].count != positions.size()) continue;
+            std::vector<cS3DVector3> normals(positions.size(), cS3DVector3{0.0f, 0.0f, 0.0f});
+            std::vector<float> weights(positions.size(), 0.0f);
+            SC4Mesh mesh;
+            std::memcpy(&mesh, Meshes()[m].data(), sizeof mesh);
+            if (mesh.draws) {
+                s3d::MeshView view;
+                view.vertexFormat = groups_[m].format;
+                view.vertexStride = static_cast<std::uint16_t>(kVertexStride);
+                view.vertexData = vertices_[m].data();
+                view.indexData = mesh.indexGroup ? *mesh.indexGroup : nullptr;
+                view.primitives = reinterpret_cast<const s3d::MeshPrimitive*>(mesh.draws->begin);
+                const int primitiveCount = static_cast<int>(mesh.draws->end - mesh.draws->begin);
+                for (int primitive = 0; primitive < primitiveCount; ++primitive) {
+                    iterator.Init(view, primitive);
+                    int index[3];
+                    while (iterator.GetNextTriangleIndices(index)) {
+                        if (std::size_t(index[0]) >= positions.size() || std::size_t(index[1]) >= positions.size() ||
+                            std::size_t(index[2]) >= positions.size())
+                            continue;
+                        cS3DVector3 normal{0.0f, 0.0f, 0.0f};
+                        nS3D::TriangleDoubleAreaNormal(positions[index[0]], positions[index[1]], positions[index[2]], normal);
+                        const float length = std::sqrt(normal.z * normal.z + (normal.y * normal.y + normal.x * normal.x));
+                        for (int k = 0; k < 3; ++k) {
+                            cS3DVector3& sum = normals[std::size_t(index[k])];
+                            sum.x += normal.x;
+                            sum.y += normal.y;
+                            sum.z += normal.z;
+                            weights[std::size_t(index[k])] += length;
+                        }
+                    }
+                }
+            }
+            for (std::size_t v = 0; v < normals.size(); ++v) {
+                if (!(weights[v] > 0.0f)) continue;
+                const float scale = 1.0f / weights[v];
+                normals[v].x *= scale;
+                normals[v].y *= scale;
+                normals[v].z *= scale;
+            }
+            lighting->GetVertexColors(static_cast<int>(normals.size()), normals.data(), static_cast<int>(sizeof(cS3DVector3)),
+                                      vertices_[m].data() + 12, static_cast<int>(kVertexStride), rotation);
+        }
+    }
+
+    void Flip() {
         for (std::size_t m = 0; m < groups_.size(); ++m) {
             SC4Mesh mesh;
             std::memcpy(&mesh, Meshes()[m].data(), sizeof mesh);
@@ -255,6 +331,8 @@ private:
     std::vector<std::vector<SC4MeshDrawRecord>> draws_;
     std::vector<SC4MeshDrawList> drawLists_;
     cS3DBoundingBox bounds_{{0, 0, 0}, {0, 0, 0}};
+    std::vector<std::vector<cS3DVector3>> lightPositions_;   // the processor's kept vertex arrays (positions at Prelight)
+    bool prelit_ = false;
 };
 
 // The terrain view's overlay manager `index` (SL::TerrainView vslot 0x48: 0 the dynamic land one, 1 the dynamic water one) as the

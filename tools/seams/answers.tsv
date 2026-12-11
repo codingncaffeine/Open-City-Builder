@@ -482,7 +482,6 @@ host	SetDirectoryFilesServices	original	only the Resources.ini [DBSegmentDirecto
 host	SetMeshBuilderHost	original	SC4DrawContext::DrawBoundingBox runs only with the render property kShowBoundingBoxes (bool 26: 0 in the defaults, set by no Graphics Rules entry), a debug view
 host	SetResourceCatalogHost	gap:debug-tools	local-notes/seams/GAPS.md (the Ingred.ini resource catalog editor)
 default	ITreeViewServices::RunNodeDrag	original	no retail window makes a tree view: none of the 330 retail UI scripts (type 0x00000000 in SimCity_1..5.dat and EP1.dat) names the control's class (0x3ae8bae1)
-orphan	IFrameworkPlatform::ShowWarningBox	gap:startup-alerts	local-notes/seams/GAPS.md
 orphan	IWinNumberFormatter::CompareStrings	original	the default body is the comparison itself (cIGZString::CompareToString with the flag), as the original formatter compares
 orphan	ISLStringHost::LoadText	superseded	implemented by the string host InitUiScripts installs (app/NativeUi.cpp, an unnamed struct the scan does not see)
 default	ICursorPlatform::HasGraphicsSystem	original	the default is what the original does (a placeholder slot, a base-class body, a constant the original also answers, or an error text the original formats and drops)
@@ -548,7 +547,6 @@ stub	WebSystem::IsVisited	gap:online	local-notes/seams/GAPS.md
 stub	Canvas::Begin	gap:online	local-notes/seams/GAPS.md
 stub	Canvas::End	gap:online	local-notes/seams/GAPS.md
 stub	Host::NotifyKindManagersTuningChanged	original	the "automata tuning changed" token 0xa9918d0b appears nowhere in the Windows executable (no sender, no compare), so this branch of the vehicle manager message 0xc53d10aa never runs there
-stub	BufferHost::LowQualityTextures	gap:sl-buffer-lowq	local-notes/seams/GAPS.md
 stub	ScreenHost::GraphicSystemObject	superseded	the region screen only holds SL::spGS (the reference is kept; neither cSC4WinRegionScreen nor the splash screen calls through it); the port draws through its GL driver and has no cIGZGraphicSystem object
 stub	ScreenHost::ClearEffectsManagerGlobal	superseded	native::StopRegionEffects (run by the screen's effects manager Shutdown right after) clears SL::spEffectsManager together with the manager it set
 stub	BitmapBuffer::GetDrawContext	original	a CPU bitmap has no draw context: cGZWin asks its buffer for the draw-target interface 0xab300b2b and a plain cGZBuffer does not answer it (only cGZDrawContextAsBuffer does), so the window gets null as here
@@ -574,7 +572,6 @@ stub	WallModelHost::TouchRendererDrawContext	original	the call asks SL::spRender
 default	IFoundationModelHost::TouchRenderer	original	the call asks SL::spRenderer for its draw context (slot 0x50 GetDrawContext, a plain getter that returns the renderer's draw context member) and drops the answer, so it does nothing
 stub	UndergroundOccupantHost::InitNetworkOccupantStatics	superseded	cSC4NetworkOccupant::StaticInit's statics are built where they are used: the three packed render states (NetworkOccupantModel.cpp PackedStates), the avenue intersection set (NetworkOccupant.cpp kAvenueIntersections), the texture bindings through the host's CreateTextureBinding
 stub	UndergroundOccupantHost::PrepareRenderer	original	the call asks SL::spRenderer for its draw context (slot 0x50 GetDrawContext, a plain getter that returns the renderer's draw context member) and drops the answer, so it does nothing
-stub	OccupantModelInstance::Prelight	gap:prebuilt-prelight	local-notes/seams/GAPS.md
 stub	RendererAdapter::LightingManager	superseded	the installed SL view systems (NativeCitySystems View3DSystems) answer RendererLightingManager with SL::spLightingManager; RendererAdapter::LightingManager is reached only through WinSC4AppView3D, which the port never installs
 stub	Host::ViewBeginSweep	original	Windows DemolishRegion 0x00468410 calls the 3D view's slot 0x58 GetCurrentViewLevel (0x007e57f0, returns +0x324) and drops the answer
 stub	Host::ReleaseOccupantList	port-only	the demolition host's IDemolishable adapters live in the call's arena (NativeDemolition.cpp); the city occupants behind them are borrowed from the occupant manager query, which the host releases itself
