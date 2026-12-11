@@ -142,8 +142,8 @@ public:
     bool CheatsEnabled() override { return cheatsEnabled; }
     void AddTickNotification(cIGZUnknown*) override { ++tickNotifications; }
     void RemoveTickNotification(cIGZUnknown*) override { --tickNotifications; }
-    void RegisterGameDataFunctions() override { ++gameDataRegisters; }
-    void UnregisterGameDataFunctions() override { ++gameDataUnregisters; }
+    void RegisterGameDataFunctions(cIGZUnknown*) override { ++gameDataRegisters; }
+    void UnregisterGameDataFunctions(cIGZUnknown*) override { ++gameDataUnregisters; }
     void PostMessage(std::uint32_t type) override { postedMessages.push_back(type); }
     bool EffectsResourceParseFiles() override { return resourceParseOk; }
     const char* EffectsResourceErrorString() override { return resourceError.c_str(); }
@@ -188,7 +188,6 @@ public:
     }
     int SimulatorDayOfYear() override { return dayOfYear; }
     int CityHemisphere() override { return hemisphere; }
-    bool WeatherEnabled() override { return true; }
     void WeatherWind(float& x, float& z) override {
         x = windX;
         z = windZ;

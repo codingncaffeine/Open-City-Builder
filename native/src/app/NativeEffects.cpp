@@ -43,6 +43,9 @@
 #include "sc4/CameraControl.h"
 #include "sc4/DummyAutoOccupant.h"
 #include "sc4/EffectsManager.h"
+#include "sc4/GameDataRegistry.h"
+#include "sc4/GameDataRegistryHelpers.h"
+#include "app/NativeGameData.h"
 #include "sc4/RenderProperties.h"
 #include "rz/cRZAutoRefCount.h"
 #include "rz/cRZCmdLine.h"
@@ -230,7 +233,6 @@ sc4::cISC4OccupantManager* EffectsOccupantManager() {
 
 class ManagerHost final : public sc4::IEffectsManagerHost {
 public:
-    void SendProgressMessage(int, const char*) override {}
     std::uint32_t CurrentThreadId() override { return 0; }
     float TerrainCellSize() override { return 16.0f; }
     int TerrainCellsX() override { sc4::cSTETerrain* t = CityTerrain(); return t ? static_cast<int>(t->CellCountX()) : 64; }
@@ -307,8 +309,33 @@ public:
     void RemoveTickNotification(cIGZUnknown*) override {
         if (sc4::cSC4AnimationTickManager* atm = AnimationTickManager()) atm->RemoveTickableObject(&g_target, 0xc0);
     }
-    void RegisterGameDataFunctions() override {}
-    void UnregisterGameDataFunctions() override {}
+    void RegisterGameDataFunctions(cIGZUnknown* manager) override {
+        sc4::cISC4GameDataRegistry* registry = NativeGameDataRegistry();
+        nsISC4GameDataRegistry::AddNode<cIGZUnknown, cIGZUnknown>(manager, "effects", nullptr, 0, nullptr, registry);
+        nsISC4GameDataRegistry::AddValue<cIGZUnknown>(nullptr, "create_effect", &sc4::cSC4EffectsManager::sCreateEffect, manager, 0, manager,
+                                                      registry);
+    }
+    void UnregisterGameDataFunctions(cIGZUnknown* manager) override {
+        cIGZUnknown* node = nullptr;
+        sc4::cISC4GameDataRegistry* registry = NativeGameDataRegistry();
+        if (!registry || !manager || !manager->QueryInterface(1, reinterpret_cast<void**>(&node)) || !node) return;
+        registry->RemoveChildEntry(node);
+        node->Release();
+    }
+    // SC4SendProgressMessage(stage, text): message 0x4a44667f with the text and the stage, sent on SL::spMS2
+    void SendProgressMessage(int stage, const char* text) override {
+        if (!SL::spMS2) return;
+        auto* message = new cRZMessage2Standard();
+        message->AddRef();
+        auto* string = new cRZString(text ? text : "");
+        string->AddRef();
+        message->SetType(0x4a44667fu);
+        message->SetString(string);
+        message->SetData1(static_cast<std::uint32_t>(stage));
+        SL::spMS2->MessageSend(message);
+        message->Release();
+        string->Release();
+    }
     // SL::spMS2 MessagePost of a cRZMessage2Standard of this type (the effects tick, the parse of the effect files).
     void PostMessage(std::uint32_t type) override {
         if (!SL::spMS2) return;
@@ -365,7 +392,6 @@ public:
         return dayOfYear;
     }
     int CityHemisphere() override { sc4::cSC4City* city = HostCity(); return city ? city->GetWorldHemisphere() : 0; }   // SL::spCity vslot 0xf0
-    bool WeatherEnabled() override { return false; }
     float TerrainAltitude(float x, float z) override {
         sc4::cSTETerrain* t = CityTerrain();
         return t ? t->GetAltitude(x, z) : 0.0f;

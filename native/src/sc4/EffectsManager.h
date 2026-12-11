@@ -203,8 +203,10 @@ public:
     virtual bool CheatsEnabled() = 0;                                               // SL::spSC4 vslot 0xa8
     virtual void AddTickNotification(cIGZUnknown* listener) = 0;                     // SL::ATM vslot 0x28(listener, 0xc0)
     virtual void RemoveTickNotification(cIGZUnknown* listener) = 0;                  // SL::ATM vslot 0x30
-    virtual void RegisterGameDataFunctions() = 0;                                   // GameDataRegistry AddNode "effects" + AddValue
-    virtual void UnregisterGameDataFunctions() = 0;                                 // the same registry entries removal
+    // Windows Init (0x00594f3c): AddNode(manager, "effects", root, 0, 0) and AddValue(0, "create_effect", sCreateEffect, the
+    // manager's node, 0, context the manager) on the game-data registry; Shutdown removes the manager's node.
+    virtual void RegisterGameDataFunctions(cIGZUnknown* manager) = 0;
+    virtual void UnregisterGameDataFunctions(cIGZUnknown* manager) = 0;
     // SL::spMS2 vslot 0x20 (MessagePost): a cRZMessage2Standard of this type, posted with `false`. Both the effects
     // tick callback (0x1005dc8c9) and ParseEffectsFiles (0x1005e32ca) build that message inline in the original.
     virtual void PostMessage(std::uint32_t type) = 0;
@@ -243,7 +245,6 @@ public:
     virtual void SetSnowlineAltitude(std::int32_t handle, float altitude, float bias) = 0;   // terrain view vslot 0xa8
     virtual int SimulatorDayOfYear() = 0;                                           // SL::spSimulator vslot 0x30 -> +0x70
     virtual int CityHemisphere() = 0;                                               // SL::spCity vslot 0xf0
-    virtual bool WeatherEnabled() = 0;                                              // weather sim vslot 0x70
     virtual bool ViewportPositionToRay(int x, int y, float* origin, float* direction) = 0;   // SC4ViewUtilities::ViewportPositionToRay
     // RZ::WM() vslot 0x84 GetMousePosition (the pointer in the game window); false without a window manager.
     virtual bool CursorPosition(int& x, int& y) { x = y = 0; return false; }

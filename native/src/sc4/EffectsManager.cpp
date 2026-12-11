@@ -193,7 +193,7 @@ bool cSC4EffectsManager::Init() {
     }
     tickTimer_.SetCallbackFunction(&EffectsTickCallback, this);
     host_->AddTickNotification(this);                            // SL::ATM vslot 0x28(this, 0xc0)
-    host_->RegisterGameDataFunctions();
+    host_->RegisterGameDataFunctions(this);
     host_->SendProgressMessage(1, "");
     return true;
 }
@@ -204,7 +204,7 @@ bool cSC4EffectsManager::Init() {
 bool cSC4EffectsManager::Shutdown() {
     if (initialised_ == 0) return true;
     initialised_ = 0;
-    if (host_) host_->UnregisterGameDataFunctions();
+    if (host_) host_->UnregisterGameDataFunctions(this);
 
     if (atmosphericEffect_) {
         atmosphericEffect_->Stop(1);
