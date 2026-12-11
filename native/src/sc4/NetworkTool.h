@@ -632,7 +632,7 @@ public:
     virtual float WaterSurfaceAtVertex(std::int32_t /*x*/, std::int32_t /*z*/) { return -3.4e38f; }
     // sNetworkTypeInfo[type] +0: 1 = simple edge subtypes, 2 = complex ones, 0 = none.
     virtual int NetworkTypeKind(std::uint32_t /*type*/) { return 0; }
-    // CheckForReservedTiles(x, z, type) (i386 vslot 0x118): a lot, a reserved building or an immovable piece holds the cell.
+    // CheckForReservedTiles(x, z, type) (Windows 0x006392f0): a landfill or an immovable piece of another kind holds the cell.
     virtual bool CellReserved(std::uint32_t /*x*/, std::uint32_t /*z*/, std::uint32_t /*type*/) { return false; }
     // Occupant manager vslot 0x50 (InsertOccupant(occupant, data)): the manager's handle, kept in one byte by the caller.
     virtual int InsertNetworkOccupant(cSC4NetworkOccupant* /*occupant*/, std::uint32_t /*data*/) { return 0; }

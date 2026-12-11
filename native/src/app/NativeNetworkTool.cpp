@@ -438,6 +438,27 @@ public:
     bool LoadString(std::uint32_t group, std::uint32_t instance, cIGZString& out) override { return native::LoadLocalizedString(group, instance, out); }
     // GetNetworkOccupant (i386 0x00126b82): the first occupant of the cell the tool's cSC4NetworkORFilter takes (a network
     // occupant with one of the tool's network flags), one reference.
+    // Windows cSC4NetworkTool::CheckForReservedTiles(x, z, type) (0x006392f0): of every occupant in the cell (occupant manager
+    // vslot 0xa0, any type), a landfill (0x6a11bd2b) reserves it, and so does an immovable network piece (vslot 0x44) that lacks
+    // flag 0x200000 (vslot 0x20) or is not of the tool's type (vslot 0x58 IsOfType); buildings (0x278128a0) never do.
+    bool CellReserved(std::uint32_t x, std::uint32_t z, std::uint32_t type) override {
+        sc4::cISC4OccupantManager* occupants = Occupants();
+        if (!occupants) return false;
+        const int cell[2] = {static_cast<int>(x), static_cast<int>(z)};
+        sc4::OccupantList list;
+        if (!occupants->GetOccupantsByStandardCityCells(list, cell, cell, 0u, 0xffffffffu)) return false;
+        bool reserved = false;
+        for (sc4::cISC4Occupant* occupant : list) {
+            const std::uint32_t kind = occupant->GetType();
+            if (kind == 0x6a11bd2bu) reserved = true;
+            else if (kind == 0xc772bf98u) {
+                auto* network = dynamic_cast<sc4::cSC4NetworkOccupant*>(occupant);
+                if (network && network->IsImmovable() && (!network->HasNetworkFlag(0x200000u) || !network->IsOfType(type))) reserved = true;
+            }
+        }
+        occupants->ReleaseOccupantList(list);
+        return reserved;
+    }
     sc4::cSC4NetworkOccupant* PlacedNetworkOccupantAt(std::uint32_t x, std::uint32_t z, std::uint32_t typeMask) override {
         sc4::cSC4NetworkOccupant* found = nullptr;
         ForCellNetworkOccupants(x, z, typeMask, [&found](sc4::cSC4NetworkOccupant* network) {
