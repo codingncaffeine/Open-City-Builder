@@ -1,6 +1,8 @@
 // The terrain model's host on the native application (hand-written from the generated stub; scripts/gen_stub_hosts.py skips it).
 // The city and its components come from the application; the resource-backed readers use the resource manager.
 #include <string>
+#include "sc4/GameDataRegistry.h"
+#include "app/NativeGameData.h"
 #include "app/NativeZoneDeveloperHost.h"
 #include "app/NativeTerrainView.h"
 #include "app/NativeAudio.h"
@@ -194,7 +196,14 @@ struct NativeMySimAgentHost final : IMySimAgentHost {
     }
     cIGZMessageServer2* Messages() override { return SL::spMS2; }
     void RegisterGameData(cSC4MySimAgentSimulator& agent) override { native::NativeRegisterMySimAgentGameData(agent); }   // app/NativeMySim.cpp
-    void UnregisterGameData(cSC4MySimAgentSimulator&) override {}
+    // Shutdown: the agent's node leaves the game-data registry with its get_sim / get_count values (RemoveChildEntry by node)
+    void UnregisterGameData(cSC4MySimAgentSimulator& agent) override {
+        sc4::cISC4GameDataRegistry* registry = NativeGameDataRegistry();
+        cIGZUnknown* node = nullptr;
+        if (!registry || !agent.QueryInterface(1, reinterpret_cast<void**>(&node)) || !node) return;
+        registry->RemoveChildEntry(node);
+        node->Release();
+    }
     bool RiotInProgress() override { return native::NativeDisasterOngoing(); }   // spCity vslot 0x240 (GetDisasterLayer) -> 0x50 IsADisasterOngoing
     void CellCenter(int cellX, int cellZ, float& x, float& z) override {
         if (cSC4City* city = City4()) city->CellCenterToPosition(cellX, cellZ, x, z);
@@ -312,7 +321,6 @@ struct NativeTerrainHost final : ITerrainHost {
         serializable->Release();
         return weather;
     }
-    bool WorldManagerBusy() override { return {}; }
     // SL::spPreferences +0x4ec: the player's "check the city edges" option (on by default; the mismatch dialog's box).
     bool PreferencesFlag4ec() override {
         cSC4App* app = BootApplication();

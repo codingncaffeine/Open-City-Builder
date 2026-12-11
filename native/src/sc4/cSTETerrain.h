@@ -442,8 +442,6 @@ public:
     // +0x140 vslot 0x80 / vslot 0x28: UpdateMoistureValues (0x100733d98) / DoPostCityInit's reset.
     virtual void UpdateLandSimulator(cIGZUnknown* landSimulator) = 0;
     virtual void ResetLandSimulator(cIGZUnknown* landSimulator) = 0;
-    // RZ::WM() vslot 0x150 (DoMessage 0x2a612643): true while the world manager cannot take the reconcile.
-    virtual bool WorldManagerBusy() = 0;
     // SL::spPreferences +0x4ec (DoAnimationTick 0x10073759e): false posts the city-changed message, true
     // re-posts 0x2a612643 to the terrain. The preference's label is not recovered.
     virtual bool PreferencesFlag4ec() = 0;

@@ -522,7 +522,6 @@ public:
     }
     void UpdateLandSimulator(cIGZUnknown*) override { ++landUpdates; }
     void ResetLandSimulator(cIGZUnknown*) override { ++landResets; }
-    bool WorldManagerBusy() override { return worldBusy; }
     bool PreferencesFlag4ec() override { return preferencesFlag; }
     std::uint32_t ViewZoomLevel() override { return viewZoom; }
     void VisibleEdges(std::int32_t& horizontal, std::int32_t& vertical) override {
@@ -727,7 +726,7 @@ public:
     float lastMoistureZ = -1.0f;
     int propertyHolderRequests = 0, textureResourceLists = 0;
     cGZPersistResourceKey lastPropertyKey{};
-    bool worldBusy = false, preferencesFlag = false;
+    bool preferencesFlag = false;
 };
 
 

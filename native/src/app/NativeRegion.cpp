@@ -1,3 +1,4 @@
+#include "app/NativeBoot.h"
 #include "rz/LanguageManager.h"
 #include "gz/RZServices.h"
 #include "app/NativeHeightField.h"
@@ -415,7 +416,7 @@ public:
     bool ApplicationPresent() override { return g_app != nullptr; }
     void RegionsDirectory(cIGZString& out) override { g_app->GetRegionsDirectory(out); }
     std::uint8_t* Preferences() override { return g_app->GetPreferences(); }
-    bool IsRunFirstTimeAfterInstall() override { return false; }
+    bool IsRunFirstTimeAfterInstall() override { cSC4App* app = BootApplication(); return app && app->IsRunFirstTimeAfterInstall(); }   // SL::spSC4 [48]
     int TutorialLanguageIndex() override { return 0; }
     // cSC4TutorialRegistry::GetRegionDirNames (i386 0x004525c0): every region directory the registry lists.
     void TutorialRegionDirectoryNames(std::list<cRZString>& out) override {
@@ -476,7 +477,7 @@ public:
     void AddNotification(cIGZMessageTarget2* target, std::uint32_t message) override { if (SL::spMS2) SL::spMS2->AddNotification(target, message); }
     void RemoveNotification(cIGZMessageTarget2* target, std::uint32_t message) override { if (SL::spMS2) SL::spMS2->RemoveNotification(target, message); }
     void DataDirectory(cIGZString& out) override { out.AssignFromCString(g_callbacks.dataDirectory.c_str()); }
-    bool LanguageDirectoryName(cIGZString&, std::uint32_t) override { return false; }
+    bool LanguageDirectoryName(cIGZString& out, std::uint32_t language) override { cIGZLanguageManager* lm = RZ::LM(); return lm && lm->GetLanguageDirectoryName(out, language); }   // RZ::LM() [15]
     // SC4ReadBinaryRecord(key, path): the tutorial city record copied out of the game's data to `path`; -1 when missing.
     int ReadBinaryRecord(const cGZPersistResourceKey& key, const cIGZString& path) override {
         return static_cast<int>(sc4::SC4ReadBinaryRecord(key, path));

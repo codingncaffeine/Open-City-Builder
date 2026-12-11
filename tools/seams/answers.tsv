@@ -79,3 +79,7 @@ stub	StubView3DWin::InvokeCatalogItemCommand	port-only	the view ports InvokeCata
 stub	IntxHost::GraphicsSystemUpdate	port-only	the GZ graphic system (SL::spGS) is replaced by the native window, which presents each frame itself
 stub	ToolHost::RegisterShutdownCallback	port-only	the app's static-shutdown list (SL::spSC4 vslot 0x218) frees class statics at application exit; the port's process exit releases them, and nothing runs after it
 stub	RegionRender3DHost::RegisterStaticShutdown	port-only	the app's static-shutdown list (SL::spSC4 vslot 0x218) frees class statics at application exit; the port's process exit releases them, and nothing runs after it
+stub	NativeTerrainHost::CreateTerrainView	port-only	the city view attaches the terrain view through TerrainViewLink (NativeTerrainView.cpp) before DoPostCityInit, so the terrain never creates one
+stub	NativeTerrainHost::RegisterStaticShutdown	port-only	the app's static-shutdown list frees class statics at application exit; the port's process exit releases them
+stub	NativeTerrainHost::UnregisterStaticShutdown	port-only	the app's static-shutdown list frees class statics at application exit; the port's process exit releases them
+stub	NativeTerrainHost::ReleaseResourceManager	port-only	the host hands out SL::spRM without a reference (AcquireResourceManager), so there is none to drop
