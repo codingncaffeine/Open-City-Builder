@@ -83,3 +83,6 @@ stub	NativeTerrainHost::CreateTerrainView	port-only	the city view attaches the t
 stub	NativeTerrainHost::RegisterStaticShutdown	port-only	the app's static-shutdown list frees class statics at application exit; the port's process exit releases them
 stub	NativeTerrainHost::UnregisterStaticShutdown	port-only	the app's static-shutdown list frees class statics at application exit; the port's process exit releases them
 stub	NativeTerrainHost::ReleaseResourceManager	port-only	the host hands out SL::spRM without a reference (AcquireResourceManager), so there is none to drop
+stub	LoaderHost::PreloadOccupantModels	port-only	the Windows load thread preloads model resources ahead of the main thread; the port creates models on the main thread when they are needed, with the same models
+stub	LoaderHost::ReleasePreloadedModels	port-only	the Windows load thread preloads model resources ahead of the main thread; the port creates models on the main thread when they are needed, with the same models
+stub	ResModelFactory::SerialWrite	original	model resources are read-only in the game: nothing writes a cS3DResModel record (the factory's write is reached only by resource editors)

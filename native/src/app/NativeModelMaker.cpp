@@ -783,7 +783,15 @@ public:
     void RendererChangeModel(sc4::cIS3DModelInstance* model, int reason) override { if (g_render) g_render->ChangeModel(reinterpret_cast<s3d::cIS3DModelInstance*>(model), reason); }
     // View3D i386 vslot 0x48: the view's filter (without it a lot whose base textures changed unloaded them and never reloaded).
     sc4::ILotBaseTextureViewSet* AcquireViewSet() override { return native::ViewFilterSet<sc4::ILotBaseTextureViewSet>::Acquire(); }
-    void MoveOccupant(sc4::cISC4Occupant*) override {}
+    // UpdateVertexAltitudes of a managed lot texture whose box changed: SL::spOccupantManager [24] MoveOccupant(occupant, false)
+    void MoveOccupant(sc4::cISC4Occupant* occupant) override {
+        cIGZUnknown* object = CurrentCity() ? CurrentCity()->GetComponent(sc4::CityComponent::OccupantManager) : nullptr;
+        void* raw = nullptr;
+        if (!occupant || !object || !object->QueryInterface(sc4::kGZIID_cISC4OccupantManager, &raw) || !raw) return;
+        auto* manager = static_cast<sc4::cISC4OccupantManager*>(raw);
+        manager->MoveOccupant(occupant, false);
+        manager->Release();
+    }
     sc4::ILotCellTextureModel* CreateCellTextureModel(const sc4::LotBaseTextureSpecification& spec) override {
         auto* model = new sc4::cSC4CellTextureModel();
         model->AddRef();
