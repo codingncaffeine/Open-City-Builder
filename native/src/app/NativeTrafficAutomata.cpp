@@ -33,6 +33,11 @@
 #include "sc4/PathInfo.h"
 #include "sc4/Vehicle.h"
 #include "sc4/VehicleManager.h"
+#include "sc4/cSTETerrain.h"
+#include "sc4/Lot.h"
+#include "sc4/ZoneDeveloper.h"
+#include "sc4/VisualEffect.h"
+#include "sc4/EffectsManager.h"
 #include "sc4/cSC4City.h"
 
 namespace sc4 { IVehicleHost* NewStubIVehicleHost(); }   // app/hosts/IfaceIVehicleHost.cpp
@@ -363,6 +368,28 @@ void VehiclesInBox(const float* lo, const float* hi, int count, std::vector<cISC
 // original's sTuningParams at 0x100b21880: +0x04/+0x08 speed range, +0x1ac/+0x1b0 path offsets, +0x158 network speeds,
 // +0x138 curve factor, +0x1b4/+0x1b8 turn limits). The services the native game does not have yet (player drive, accidents,
 // effects, disasters) answer as the stub does.
+// A visual effect as the vehicle uses it (cISC4VisualEffect slots: 0x18 Start, 0x20 Stop, 0x40 the effect transform).
+class VehicleEffectView final : public IVehicleEffect {
+public:
+    explicit VehicleEffectView(cSC4VisualEffect* effect) : effect_(effect) {}
+    ~VehicleEffectView() { effect_->Release(); }
+    bool QueryInterface(std::uint32_t, void**) override { return false; }
+    std::uint32_t AddRef() override { return ++refs_; }
+    std::uint32_t Release() override { if (--refs_ != 0) return refs_; delete this; return 0; }
+    void SetTransform(const float* m) override {
+        cS3DTransform t;
+        for (int r = 0; r < 3; ++r) for (int c = 0; c < 3; ++c) t.rotation[r][c] = m[r * 4 + c];
+        t.translation[0] = m[12]; t.translation[1] = m[13]; t.translation[2] = m[14];
+        t.flags = 1;
+        effect_->SetEffectTransform(t);
+    }
+    void SetFlag(bool on) override { effect_->Start(on ? 1 : 0); }
+    void Detach(bool final) override { effect_->Stop(final ? 1 : 0); }
+private:
+    cSC4VisualEffect* effect_;
+    std::uint32_t refs_ = 0;
+};
+
 class VehicleHost final : public IVehicleHost {
 public:
     const VehicleTuning* Tuning() override {
@@ -408,7 +435,11 @@ public:
         *out = NativePlayerDriveParams(a);
         return true;
     }
-    int CellAutomatonCount(int travelType, int cellX, int cellZ) override { return stub()->CellAutomatonCount(travelType, cellX, cellZ); }
+    // DoPullOverTick (Windows 0x0055e550): SL::spTrafficSim vslot 0x64 GetConnectionCount(type, x, z)
+    int CellAutomatonCount(int travelType, int cellX, int cellZ) override {
+        auto* sim = Component<cSC4TrafficSimulator>(CityComponent::TrafficSimulator);
+        return sim ? sim->GetConnectionCount(travelType, cellX, cellZ) : 0;
+    }
     // The traffic network map's tile list of a cell (slot 0x70) through the +0x88 next links: each tile's network occupant
     // (the map keeps the references).
     void OccupantsInCell(int cellX, int cellZ, std::vector<ITrafficAutomatonOccupant*>& out) override {
@@ -421,11 +452,41 @@ public:
         cSC4City* c = HostCity();
         return c && x >= 0.0f && z >= 0.0f && x < float(c->CellCountX()) * 16.0f && z < float(c->CellCountZ()) * 16.0f;
     }
-    float SurfaceHeight(float x, float z) override { return stub()->SurfaceHeight(x, z); }
+    // DoPlummetTick (Windows 0x0055e1f0): SL::spTerrain vslot 0x78 GetWaterLevel(x, z)
+    float SurfaceHeight(float x, float z) override {
+        cSC4City* city = HostCity();
+        cIGZUnknown* object = city ? city->GetComponent(CityComponent::Terrain) : nullptr;
+        void* raw = nullptr;
+        if (!object || !object->QueryInterface(0xab953253, &raw) || !raw) return 0.0f;
+        auto* terrain = static_cast<cSTETerrain*>(static_cast<cIGZSerializable*>(raw));
+        const float level = terrain->GetWaterLevel(x, z);
+        static_cast<cIGZSerializable*>(raw)->Release();
+        return level;
+    }
     void CellToWorld(int cellX, int cellZ, float& x, float& z) override { x = float(cellX) * 16.0f; z = float(cellZ) * 16.0f; }
-    bool LotBoundingRectAtCell(int cellX, int cellZ, std::int32_t rect[4]) override { return stub()->LotBoundingRectAtCell(cellX, cellZ, rect); }
-    IVehicleEffect* CreateNamedEffect(const char* name) override { return stub()->CreateNamedEffect(name); }
-    cIGZUnknown* CreateAccident(cISC4Occupant* o, std::int32_t type, std::uint32_t duration) override { return stub()->CreateAccident(o, type, duration); }
+    // the lot of the cell (lot manager vslot 0x18) and its bounding cells (lot vslot 0x70)
+    bool LotBoundingRectAtCell(int cellX, int cellZ, std::int32_t rect[4]) override {
+        auto* developer = Component<cSC4ZoneDeveloper>(CityComponent::ZoneDeveloper);
+        cSC4Lot* lot = developer ? developer->GetLot(cellX, cellZ, false) : nullptr;
+        if (!lot) return false;
+        lot->GetBoundingRect(rect);
+        return true;
+    }
+    // SL::spEffectsManager vslot 0x30 CreateVisualEffect(name): the vehicle's splash, crash and injured effects
+    IVehicleEffect* CreateNamedEffect(const char* name) override {
+        auto* effects = dynamic_cast<cSC4EffectsManager*>(SL::spEffectsManager);
+        cSC4VisualEffect* effect = nullptr;
+        if (!effects || !effects->CreateVisualEffect(name, &effect) || !effect) return nullptr;
+        auto* view = new VehicleEffectView(effect);   // takes the creation reference
+        view->AddRef();
+        return view;
+    }
+    // cSC4TrafficAutomataManager::CreateAccident: the manager keeps the accident (the port's traffic effect is not a COM object,
+    // so the vehicle holds no reference to it)
+    cIGZUnknown* CreateAccident(cISC4Occupant* o, std::int32_t type, std::uint32_t duration) override {
+        if (auto* manager = Component<cSC4TrafficAutomataManager>(CityComponent::VehicleManager)) manager->CreateAccident(o, type, duration);
+        return nullptr;
+    }
     // The pedestrians and vehicles of a box come from their managers (the native automata are not in the occupant manager);
     // the references go to the caller.
     void OccupantsInBox(const float* lo, const float* hi, std::uint32_t type, int count, std::vector<cISC4Occupant*>& out) override {
