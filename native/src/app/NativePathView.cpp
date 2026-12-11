@@ -3,6 +3,8 @@
 // point (vertex format 10: position, colour, uv), with miter joints, butt ends and optional arrowheads at either end.
 // SetPathTexture (the region thumbnail's ferry routes) gives the selected path an overlay texture and its repeat along the path.
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <cstdint>
 #include <deque>
 #include <list>
@@ -16,6 +18,13 @@
 #include "sc4/RenderProperties.h"
 #include "sc4/ServiceLocator.h"
 #include "sc4/ViewInputControlQuery.h"
+#include "app/NativeCity.h"
+#include "sc4/AutomataManager.h"
+#include "sc4/NetworkOccupant.h"
+#include "sc4/PathInfo.h"
+#include "sc4/TrafficNetworkMap.h"
+#include "sc4/cSC4City.h"
+#include <set>
 
 namespace native {
 namespace {
@@ -218,6 +227,163 @@ private:
     cSC4PackedRenderState textured_;    // +0x28
 };
 
+
+// SC4PathInfoView (Windows: operator new(0x1c), constructor 0x00542f50, Init 0x00542ee0, draw 0x00542fc0): the DrawPaths cheat's
+// view of every network piece's paths. Each path is a line strip (prim 5, format V3F_C4UB) coloured by its transport type
+// (the key's top nibble), half a metre above the ground (or above the path's own height when the path info uses
+// elevation), at most 25 points; a path with bad end points blinks. The last point gets an arrowhead (two 3 m strokes at
+// +-45 degrees back along the path), a path that starts or ends on the piece's edge (entry or exit byte 0xff) a red 3 m
+// bar across that end, a key with any of the top four bits a red 4 m cross. The filter (the cheat's argument) keeps the
+// paths whose key byte 2 matches; -1 keeps all.
+class PathInfoView final : public IAutomataPathView, public cISC4ViewObject3D {
+public:
+    bool QueryInterface(std::uint32_t, void**) override { return false; }
+    std::uint32_t AddRef() override { return ++refs_; }
+    std::uint32_t Release() override {
+        if (--refs_ != 0) return refs_;
+        delete this;
+        return 0;
+    }
+    // 0x00542ee0: the render state with depth test (function 3) unless the view ignores the depth buffer. Quirk kept: the cheat
+    // sets that flag only after Init, so the state keeps the depth test.
+    bool Init() override {
+        if (initialized_) return true;
+        if (ignoreDepth_)
+            state_.PackRenderState(true, false, false, false, true, 0, false, -1, 4, 5, 4, 0.0f, 1, -1);
+        else
+            state_.PackRenderState(true, false, true, false, true, 0, false, 3, 4, 5, 4, 0.0f, 1, -1);
+        initialized_ = true;
+        return true;
+    }
+    void SetShouldIgnoreDepthBuffer(bool ignore) override { ignoreDepth_ = ignore; }   // 0x007dc1a0
+    void SetPathFilter(int filter) override { filter_ = filter; }                     // +0x18
+    void Shutdown() override { initialized_ = false; }
+
+    void DrawViewObject(SC4DrawContext& context) override {
+        blink_ = blink_ == 0xff ? 0 : static_cast<std::uint8_t>(blink_ + 5);   // DAT_00b228c8: -1 restarts at 0, else +5 a frame
+        cSC4City* city = HostCity();
+        cIGZUnknown* object = city ? city->GetComponent(CityComponent::TrafficNetwork) : nullptr;
+        auto* map = object ? dynamic_cast<cSC4TrafficNetworkMap*>(object) : nullptr;
+        if (!map) return;
+        context.ResetModelViewTransform();
+        context.SetRenderState(state_);
+        int pieces = 0, infos = 0, pathCount = 0;
+        std::set<cISC4Occupant*> drawn;   // a piece over several cells is drawn once (the original draws it per cell, the same lines)
+        for (int x = 0; x < city->CellCountX(); ++x) {
+            for (int z = 0; z < city->CellCountZ(); ++z) {
+                for (TrafficTileInfo* tile = map->SafeGetTileInfoAtCell(x, z); tile; tile = tile->next) {
+                    if (!tile->occupant) continue;
+                    cISC4Occupant* occupant = tile->occupant->AsOccupant();
+                    auto* piece = dynamic_cast<cSC4NetworkOccupant*>(occupant);
+                    if (!piece || !drawn.insert(occupant).second) continue;
+                    ++pieces;
+                    cISC4PathInfo* info = piece->GetPathInfo();
+                    PathMap* paths = info ? info->GetPathMap() : nullptr;
+                    if (!paths) continue;
+                    ++infos;
+                    for (const auto& [key, path] : *paths) {
+                        ++pathCount;
+                        DrawPath(context, *piece, *info, key, path);
+                    }
+                }
+            }
+        }
+        static const bool debug = std::getenv("SC4_PATHVIEWDEBUG") != nullptr;
+        if (debug) std::fprintf(stderr, "path info view: %d pieces, %d with path info, %d paths\n", pieces, infos, pathCount);
+    }
+
+private:
+    struct Vertex { float x, y, z; std::uint8_t r, g, b, a; };   // V3F_C4UB, the port driver's R, G, B, A bytes
+    static_assert(sizeof(Vertex) == 16);
+
+    void DrawPath(SC4DrawContext& context, cSC4NetworkOccupant& piece, cISC4PathInfo& info, std::uint32_t key, const tPath& path) {
+        if (filter_ != -1 && ((key >> 16) & 0xff) != static_cast<std::uint32_t>(filter_)) return;
+        const std::vector<cS3DVector3>& points = path.points;
+        if (points.empty()) return;
+        auto height = [&](float x, float z, float own) { return info.UseElevation() ? own : piece.GetAltitude(x, z); };
+        Vertex v[25];
+        if ((key & 0xf0000000u) != 0) {   // the cross
+            const cS3DVector3& p = points.front();
+            v[0] = {p.x - 2.0f, height(p.x - 2.0f, p.z, p.y) + 0.5f, p.z, 255, 0, 0, 255};
+            v[1] = {p.x + 2.0f, height(p.x + 2.0f, p.z, p.y) + 0.5f, p.z, 255, 0, 0, 255};
+            context.DrawPrims(5, 1, 2, v);
+            v[0] = {p.x, height(p.x, p.z - 2.0f, p.y) + 0.5f, p.z - 2.0f, 255, 0, 0, 255};
+            v[1] = {p.x, height(p.x, p.z + 2.0f, p.y) + 0.5f, p.z + 2.0f, 255, 0, 0, 255};
+            context.DrawPrims(5, 1, 2, v);
+            return;
+        }
+        std::uint8_t r = 255, g = 128, b = 128;
+        if ((path.flags & kPathFlagBadEdge) != 0) {
+            r = 255; g = blink_; b = blink_;
+        } else {
+            switch ((key >> 24) & 0xf) {
+            case 2: r = 0; g = 0; b = 255; break;
+            case 1: r = 128; g = 255; b = 128; break;
+            case 6: case 7: r = 255; g = 0; b = 255; break;
+            case 4: r = 255; g = 255; b = 0; break;
+            default: break;
+            }
+        }
+        int count = 0;
+        for (const cS3DVector3& p : points) {
+            if (count > 24) break;
+            v[count++] = {p.x, height(p.x, p.z, p.y) + 0.5f, p.z, r, g, b, 200};
+        }
+        context.DrawPrims(5, 1, count, v);
+
+        // the arrowhead: back along the path from the last point to the first point at least 0.001 away
+        const cS3DVector3& last = points.back();
+        float dx = 0, dy = 0, dz = 0, length = 0;
+        for (std::size_t i = points.size() - 1; i-- > 0;) {
+            dx = points[i].x - last.x; dy = points[i].y - last.y; dz = points[i].z - last.z;
+            length = std::sqrt(dx * dx + dy * dy + dz * dz);
+            if (length >= 0.001f) break;
+        }
+        if (length >= 0.001f) {
+            dx /= length; dz /= length;
+            const float y = last.y + 0.5f;
+            auto stroke = [&](double angle) {
+                const float c = static_cast<float>(std::cos(angle)), s = static_cast<float>(std::sin(angle));
+                return std::pair<float, float>{last.x + (c * dx + s * dz) * 3.0f, last.z + (c * dz - s * dx) * 3.0f};
+            };
+            const auto a = stroke(0.7853981852531433), c = stroke(-0.7853981852531433);
+            v[0] = {a.first, y, a.second, r, g, b, 200};
+            v[1] = {last.x, y, last.z, r, g, b, 200};
+            v[2] = {c.first, y, c.second, r, g, b, 200};
+            context.DrawPrims(5, 1, 3, v);
+        }
+        if (points.size() < 2) return;
+        // the edge bar: across the first point when the path enters from the edge, else across the last when it leaves by it
+        const cS3DVector3* at = nullptr;
+        const cS3DVector3* from = nullptr;
+        if (((key >> 8) & 0xff) == 0xff) {
+            from = &points[0]; at = &points[1];
+            const float bx = at->x - from->x, bz = at->z - from->z, by = at->y - from->y;
+            const float k = 1.0f / std::sqrt(by * by + bz * bz + bx * bx);
+            const float px = k * bz * 3.0f, pz = -(bx * k) * 3.0f;
+            v[0] = {from->x + px, from->y, from->z + pz, 255, 0, 0, 200};
+            v[1] = {from->x - px, from->y, from->z - pz, 255, 0, 0, 200};
+            context.DrawPrims(5, 1, 2, v);
+        } else if ((key & 0xff) == 0xff) {
+            const cS3DVector3& e = points[points.size() - 1];
+            const cS3DVector3& d = points[points.size() - 2];
+            const float bx = e.x - d.x, bz = e.z - d.z, by = e.y - d.y;
+            const float k = 1.0f / std::sqrt(by * by + bz * bz + bx * bx);
+            const float px = k * bz * 3.0f, pz = -(bx * k) * 3.0f;
+            v[0] = {e.x + px, e.y, e.z + pz, 255, 0, 0, 200};
+            v[1] = {e.x - px, e.y, e.z - pz, 255, 0, 0, 200};
+            context.DrawPrims(5, 1, 2, v);
+        }
+    }
+
+    std::uint32_t refs_ = 0;
+    bool initialized_ = false;   // +0x0c
+    bool ignoreDepth_ = false;   // +0x0d
+    cSC4PackedRenderState state_;   // +0x10
+    int filter_ = -1;            // +0x18
+    std::uint8_t blink_ = 0xff;  // DAT_00b228c8
+};
+
 }  // namespace
 
 // new cSC4PathView + Init (the query tool's ShowAllRoutesThatIntersectCityRect).
@@ -232,6 +398,19 @@ bool NativeAddPathView(sc4::IQueryPathView* view) {
     sc4::cSC43DRender* renderer = CityRenderer();
     auto* object = dynamic_cast<cISC4ViewObject3D*>(view);
     return renderer && object && renderer->AddViewObject(object, 5, 1000);
+}
+// The DrawPaths cheat's view (cSC4AutomataManager: new SC4PathInfoView, then Init) and its renderer layer: SL::spRenderer vslot
+// 0x80 AddViewObject(view, 5, 1000) / 0x84 RemoveViewObject, as the cheat at Windows 0x0050dd71 does.
+sc4::IAutomataPathView* NativeCreateAutomataPathView() { return new PathInfoView(); }
+bool NativeAddAutomataPathView(sc4::IAutomataPathView* view) {
+    sc4::cSC43DRender* renderer = CityRenderer();
+    auto* object = dynamic_cast<cISC4ViewObject3D*>(view);
+    return renderer && object && renderer->AddViewObject(object, 5, 1000);
+}
+bool NativeRemoveAutomataPathView(sc4::IAutomataPathView* view) {
+    sc4::cSC43DRender* renderer = CityRenderer();
+    auto* object = dynamic_cast<cISC4ViewObject3D*>(view);
+    return renderer && object && renderer->RemoveViewObject(object);
 }
 bool NativeRemovePathView(sc4::IQueryPathView* view) {
     sc4::cSC43DRender* renderer = CityRenderer();

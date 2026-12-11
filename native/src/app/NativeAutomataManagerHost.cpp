@@ -71,6 +71,9 @@ sc4::ITrafficAutomatonOccupant* NativeTrafficPiece(sc4::cISC4Occupant* occupant)
 }
 namespace native {
 sc4::IAutomataPlayerDriveControl* NativeCreatePlayerDriveControl();   // app/NativePlayerDrive.cpp
+sc4::IAutomataPathView* NativeCreateAutomataPathView();      // app/NativePathView.cpp (SC4PathInfoView)
+bool NativeAddAutomataPathView(sc4::IAutomataPathView* view);
+bool NativeRemoveAutomataPathView(sc4::IAutomataPathView* view);
 void NativeSetPlayerDriveControl(sc4::IAutomataPlayerDriveControl* control);
 sc4::IAutomataPlayerDriveControl* NativePlayerDriveControl();
 void NativeAddPlayerDriveControl(sc4::IAutomataPlayerDriveControl* control, int operation);
@@ -421,9 +424,10 @@ public:
     bool TerrainInBounds(float x, float z) override { cSTETerrain* t = Terrain(); return t && t->LocationIsInBounds(x, z); }
     float TerrainSeaLevel() override { cSTETerrain* t = Terrain(); return t ? t->GetSeaLevel() : 0.0f; }
     float TerrainWaterLevel(float x, float z) override { cSTETerrain* t = Terrain(); return t ? t->GetWaterLevel(x, z) : 0.0f; }
-    IAutomataPathView* CreatePathView() override { return nullptr; }
-    void AddRendererLayer(IAutomataPathView*) override {}
-    void RemoveRendererLayer(IAutomataPathView*) override {}
+    // the DrawPaths / HidePaths cheats' SC4PathInfoView (app/NativePathView.cpp)
+    IAutomataPathView* CreatePathView() override { return NativeCreateAutomataPathView(); }
+    void AddRendererLayer(IAutomataPathView* view) override { NativeAddAutomataPathView(view); }
+    void RemoveRendererLayer(IAutomataPathView* view) override { NativeRemoveAutomataPathView(view); }
     // SL::spDispatchManager vslot 0xb0 GetDispatchVehicleView (the cheat hides the situation indicators through it).
     IAutomataDispatchView* DispatchView() override {
         static DispatchViewForward view;

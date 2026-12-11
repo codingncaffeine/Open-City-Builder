@@ -938,14 +938,13 @@ void cGLGDriver::DrawArrays(eGDPrimType mode, int first, int count) {
         { char note[64]; std::snprintf(note, sizeof note, "DrawArrays(vertex format %#x)", unsigned(s.format)); Unsupported(note); }
         return;
     }
-    if (mode == prim::Points || mode == prim::Lines || mode == prim::LineStrip) {
-        Unsupported("DrawArrays(points/lines)");
-        return;
-    }
     std::vector<std::uint16_t>& indices = s.scratchIndices;
     indices.clear();
     GLenum type = GL_TRIANGLES;
     switch (mode) {
+    case prim::Points: type = GL_POINTS; break;     // one pixel each, as Direct3D 7 draws them (no point size state)
+    case prim::Lines: type = GL_LINES; break;       // one pixel wide, as Direct3D 7 draws them
+    case prim::LineStrip: type = GL_LINE_STRIP; break;
     case prim::Triangles: break;
     case prim::TriangleStrip: type = GL_TRIANGLE_STRIP; break;
     case prim::TriangleFan:
