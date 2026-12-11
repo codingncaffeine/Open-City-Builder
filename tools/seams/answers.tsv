@@ -219,3 +219,200 @@ unwired-file	app/hosts/StubWinLotConfigurationEditor.cpp	gap:debug-tools	the deb
 unwired-file	app/hosts/StubWinMapView.cpp	superseded	the generated stub InstallWinMapViewStub installs first; NativeWinMapView.cpp installs the real host through SetWinMapViewHost at boot, and no kit reaches the stub (gate unwired report)
 unwired-file	app/hosts/StubWinTertiaryMenuFrame.cpp	superseded	the generated stub InstallWinTertiaryMenuFrameStub installs first; NativeCatalogUi.cpp installs the real host through SetWinTertiaryMenuFrameHost at boot, and no kit reaches the stub (gate unwired report)
 unwired-file	app/hosts/StubZoneDeveloper.cpp	superseded	the generated stub InstallZoneDeveloperStub installs first; NativeZoneDeveloperHost.cpp installs the real host through SetZoneDeveloperHost at boot, and no kit reaches the stub (gate unwired report)
+unwired	GZCOM_CreatecRZMessage2Standard	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators2.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4City	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators7.cpp replaces it at link time
+unwired	GZCOM_CreatecGZMessageQueueManager2	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators6.cpp replaces it at link time
+unwired	GZCOM_CreatecGZMessageServer2	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators6.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4TutorialSystem	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4TutorialSystem.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4LandfillDeveloper	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4LandfillDeveloper.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4NeighborConnection	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators2.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4NeighborDeal	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators2.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4TrafficSimulator	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators7.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4PollutionSimulator	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators7.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4PlumbingSimulator	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators7.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4PoliceSimulator	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators7.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4OccupantFilter	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4DefaultOccupantFilter	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4OccupantTypeFilter	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4OccupantTypesFilter	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators4.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4OccupantTypesFilterHashed	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators4.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4RealisticOccupantFilter	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators4.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4NetworkOccupantFilter	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators4.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4ViewLevelOccupantFilter	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators4.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4StringSpecificationOccupantFilter	superseded	a weak fallback: the strong creator in src/sc4/StringSpecificationOccupantFilter.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4LandfillOccupant	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4LotBaseTextureOccupant	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4LotBaseTextureOccupant.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4Occupant	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4FloraSimulator	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4FlammabilitySimulator	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators7.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4LandValueSimulator	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators7.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4AirportDeveloper	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4AirportDeveloper.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4ParkManager	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4ParkManager.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4SeaportDeveloper	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4SeaportDeveloper.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4FloraOccupant	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4CivicBuildingSimulator	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4CivicBuildingSimulator.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4HistoryWarehouse	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4HistoryWarehouse.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4PropDeveloper	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4PropDeveloper.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4WealthRequester	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators7.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4ZoneDeveloper	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4ZoneDeveloper.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4TractDeveloper	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4TractDeveloper.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4LotDeveloper	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators7.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4BuildingDevelopmentSimulator	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4GrowthDeveloper	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4GrowthDeveloper.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4LotRetainingWallOccupant	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4LotRetainingWallOccupant.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4PropOccupant	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4PropOccupantTerrainDecal	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4PropOccupantTerrainDecal.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4PropOccupantVisualEffect	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4PropOccupantVisualEffect.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4PropOccupantBurntBuilding	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4PropOccupantBurntBuilding.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4PropOccupantAutomataController	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4PropOccupantAutomataController.cpp replaces it at link time
+unwired	GZCOM_CreatecS3DCamera	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators4.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4FoundationOccupant	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4NetworkManager	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4NetworkManager.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4ConstructionOccupant	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4ConstructionOccupant.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4Lot	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4BusinessUnit	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators6.cpp replaces it at link time
+unwired	GZCOM_CreatecSC424HourClock	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4PropManager	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4CityDetailManager	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4CityDetailManager.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4ZoneManager	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators7.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4BuildingOccupant	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4NetworkOccupant	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4PipeOccupant	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4PipeOccupant.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4SubwayOccupant	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4SubwayOccupant.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4NetworkTunnelOccupant	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4NetworkTunnelOccupant.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4PipeCustomView	superseded	a weak fallback: the strong creator in src/sc4/UndergroundCustomView.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4SubwayCustomView	superseded	a weak fallback: the strong creator in src/sc4/UndergroundCustomView.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4NetworkOccupantWithPreBuiltModel	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4NetworkOccupantWithPreBuiltModel.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4NetworkBridgeOccupant	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4NetworkBridgeOccupant.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4Simulator	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4Simulator.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4CommercialSimulator	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators7.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4Demand	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4ResidentialSimulator	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators7.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4PowerSimulator	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators7.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4IndustrialSimulator	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators6.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4DispatchManager	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4DispatchManager.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4AuraSimulator	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4AuraSimulator.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4BudgetSimulator	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators3.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4DemandSimulator	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4DemandSimulator.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4PylonOccupant	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4PylonOccupant.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4DepartmentBudget	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators3.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4OccupantManager	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4AdvisorSystem	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4AdvisorSystem.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4TrafficNetworkMap	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4TrafficNetworkMap.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4FireProtectionSimulator	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators7.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4ModelMaker	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4ModelMaker.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4PowerPoleOccupant	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4PowerPoleOccupant.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4PowerLineOccupant	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4AnimationTickManager	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4AnimationTickManager.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4RegionalCity	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4RegionalCity.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4PipeConnectionOccupant	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4PipeConnectionOccupant.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4SubwayConnectionOccupant	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4SubwayConnectionOccupant.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4AdvisorCityPlanning	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4AdvisorCityPlanning.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4NetworkLotManager	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4NetworkLotManager.cpp replaces it at link time
+unwired	GZCOM_CreatecGZBuffer	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators3.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4Advice	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4Advice.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4AdvisorUtility	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4AdvisorUtility.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4AdviceNeghborDeal	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4AdviceNeghborDeal.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4Advisor	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4Advisor.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4AdvisorBase	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4AdvisorBase.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4AdvisorHQ	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4AdvisorHQ.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4AdvisorFinance	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4AdvisorFinance.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4AdvisorTraffic	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4AdvisorTraffic.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4AdvisorSafety	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4AdvisorSafety.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4AdviceSubject	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4DisasterManagerEffect	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators3.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4DisasterManagerRiot	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators5.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4DisasterManagerFire	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators5.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4DisasterManagerEarthquake	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators5.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4DisasterManagerPipeBurst	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators5.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4DisasterInstancePipeBurst	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators5.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4DisasterManagerVolcano	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators5.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4FireOccupant	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4FireOccupant.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4DisasterLayer	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators3.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4RewardAdvice	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4RewardAdvice.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4WinAlertBorder	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators7.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4WinAuraBar	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators7.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4EffectsManager	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4EffectsManager.cpp replaces it at link time
+unwired	GZCOM_CreatecGZLuaScriptServer	superseded	a weak fallback: the strong creator in src/gz/LuaScriptServer.cpp replaces it at link time
+unwired	GZCOM_CreatecGZDrawContext	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators2.cpp replaces it at link time
+unwired	GZCOM_CreatecGZDrawContextAsBuffer	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators6.cpp replaces it at link time
+unwired	GZCOM_CreatecGZDrawSystem	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators6.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4AdvisorCitySituations	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4AdvisorCitySituations.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4CitySituationAdvice	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4CitySituationAdvice.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4MySimBalloonAdvice	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4MySimBalloonAdvice.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4MySimDispatch	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4MySimDispatch.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4MyStreetSim	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4MyStreetSim.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4LotConfigurationManager	superseded	the city class factory makes it first (app/NativeCityClassesLotConfig.cpp, class 0x299062c0)
+unwired	GZCOM_CreatecSC4DisasterManagerToxic	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators3.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4SignpostOccupant	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4SignpostOccupant.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4TextDecalOccupant	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4TextDecalOccupant.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4NetworkLayoutCustomView	superseded	a weak fallback: the strong creator in src/app/NativeNetworkLayoutView.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4FirePlaneDispatchSource	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4FirePlaneDispatchSource.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4PoliceHelicopterDispatchSource	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4PoliceHelicopterDispatchSource.cpp replaces it at link time
+unwired	GZCOM_CreatecSTESurfaceWater	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSTESurfaceWater.cpp replaces it at link time
+unwired	GZCOM_CreatecSTETerrain	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators.cpp replaces it at link time
+unwired	GZCOM_CreatecSTETerrainView3D	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators7.cpp replaces it at link time
+unwired	GZCOM_CreatecSC43DRender	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC43DRender.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4CameraControl	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4CameraControl.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4OrdinanceCarpoolIncentive	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators2.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4OrdinanceCleanAir	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators2.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4OrdinanceCommunityCPRTraining	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators2.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4OrdinanceFreeClinics	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators2.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4OrdinanceJuniorSportsLeague	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators2.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4OrdinanceLandfillGasRecovery	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators2.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4OrdinanceLegalizeGambling	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators2.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4OrdinanceMandatorySmokeDetectors	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators2.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4OrdinanceNeighborhoodWatch	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators2.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4OrdinanceNuclearFreeZone	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators2.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4OrdinancePaperReductionAct	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators2.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4OrdinancePowerConservation	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators2.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4OrdinanceProReadingCampaign	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators2.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4OrdinanceShuttleService	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators2.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4OrdinanceSimple	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators2.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4OrdinanceSimulator	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators2.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4OrdinanceTireRecycling	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators2.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4OrdinanceTouristPromotion	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators2.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4OrdinanceTrashPresort	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators2.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4OrdinanceVehicleEmissionStandard	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators2.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4OrdinanceWaterConservation	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators2.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4OrdinanceYouthCurfew	superseded	a weak fallback: the strong creator in src/gz/GZCOMCreators2.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4MySimAdvice	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4MySimAdvice.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4MySim	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4MySim.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4MySimAgentSimulator	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4MySimAgentSimulator.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4Pedestrian	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4Pedestrian.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4VehicleManager	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4VehicleManager.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4PedestrianManager	superseded	a weak fallback: the strong creator in src/gz/gzcom_creators/cSC4PedestrianManager.cpp replaces it at link time
+unwired	GZCOM_CreatecSC4NeighborsSimulator	superseded	the port's class factory (app/NativeCityClasses*.cpp and the window makers) creates it before the GZCOM table is asked
+unwired	GZCOM_CreatecSC4WeatherSimulator	superseded	the port's class factory (app/NativeCityClasses*.cpp and the window makers) creates it before the GZCOM table is asked
+unwired	GZCOM_CreatecSC4Demolition	superseded	the port's class factory (app/NativeCityClasses*.cpp and the window makers) creates it before the GZCOM table is asked
+unwired	GZCOM_CreatecSC4PropPlacementPropertiesFactory	not-ported	native/docs/NOT-PORTED.md section 6 (the prop placement properties resource)
+unwired	GZCOM_CreatecSC4CrimeSimulator	superseded	the port's class factory (app/NativeCityClasses*.cpp and the window makers) creates it before the GZCOM table is asked
+unwired	GZCOM_CreatecSC4LineItem	superseded	the port's class factory (app/NativeCityClasses*.cpp and the window makers) creates it before the GZCOM table is asked
+unwired	GZCOM_CreatecS3DTextureBindingFactory	port-only	the DirectX driver and the S3D texture / material / model factories are replaced by the GL driver and the native texture and model caches
+unwired	GZCOM_CreatecGZWinDebugDisplay	gap:debug-tools	local-notes/seams/GAPS.md
+unwired	GZCOM_CreatecSC4ComplexViewOccupantFilter	superseded	constructed directly by sc4/WinMapView.cpp
+unwired	GZCOM_CreatecGZRealtimeDebugDisplay	gap:debug-tools	local-notes/seams/GAPS.md
+unwired	GZCOM_CreatecSC4DisasterInstanceRiot	superseded	constructed directly by app/NativeDisasters.cpp
+unwired	GZCOM_CreatecSC4DisasterInstanceFire	superseded	constructed directly by app/NativeDisasters.cpp
+unwired	GZCOM_CreatecSC4DisasterInstanceEarthquake	superseded	constructed directly by app/NativeDisasters.cpp
+unwired	GZCOM_CreatecSC4DisasterInstanceVolcano	superseded	constructed directly by app/NativeDisasters.cpp
+unwired	GZCOM_CreatecSC4PathInfoFactory	superseded	the port's class factory (app/NativeCityClasses*.cpp and the window makers) creates it before the GZCOM table is asked
+unwired	GZCOM_CreatecS3DFSHTextureFactory	port-only	the DirectX driver and the S3D texture / material / model factories are replaced by the GL driver and the native texture and model caches
+unwired	GZCOM_CreatecS3DResModelFactory	port-only	the DirectX driver and the S3D texture / material / model factories are replaced by the GL driver and the native texture and model caches
+unwired	GZCOM_CreatecGZWinTestService	gap:debug-tools	local-notes/seams/GAPS.md
+unwired	GZCOM_CreatecGZWinHTML	superseded	the port's class factory (app/NativeCityClasses*.cpp and the window makers) creates it before the GZCOM table is asked
+unwired	GZCOM_CreatecS3DMaterialManager	port-only	the DirectX driver and the S3D texture / material / model factories are replaced by the GL driver and the native texture and model caches
+unwired	GZCOM_CreatecSC4EffectsResource	retail-unreachable	the plug-in text effects path (main.fx), which no install ships (see the effects host answers)
+unwired	GZCOM_CreatecSC4EffectsResourceFactory	retail-unreachable	the plug-in text effects path (main.fx), which no install ships (see the effects host answers)
+unwired	GZCOM_CreatecSC4WinText	superseded	the port's class factory (app/NativeCityClasses*.cpp and the window makers) creates it before the GZCOM table is asked
+unwired	GZCOM_CreatecSC4WinMiniMap	superseded	constructed directly by app/NativeUi.cpp (director maker)
+unwired	GZCOM_CreatecSC4WinAdviceList	superseded	constructed directly by app/NativeWinHtml.cpp
+unwired	GZCOM_CreatecSC4EffectsParser	retail-unreachable	the plug-in text effects path (main.fx), which no install ships (see the effects host answers)
+unwired	GZCOM_CreatecSGLDriverDX7	port-only	the DirectX driver and the S3D texture / material / model factories are replaced by the GL driver and the native texture and model caches
+unwired	GZCOM_CreatecGZWinLuaScriptConsole	gap:debug-tools	local-notes/seams/GAPS.md
+unwired	GZCOM_CreatecGZWinLuaScriptView	gap:debug-tools	local-notes/seams/GAPS.md
+unwired	GZCOM_CreatecGZWinLuaScriptViewCallStack	gap:debug-tools	local-notes/seams/GAPS.md
+unwired	GZCOM_CreatecGZWinLuaScriptViewVariables	gap:debug-tools	local-notes/seams/GAPS.md
+unwired	GZCOM_CreatecGZWinLuaScriptViewBreakpoints	gap:debug-tools	local-notes/seams/GAPS.md
+unwired	GZCOM_CreatecGZDrawFontRenderer	superseded	constructed directly by app/linux/game_main_linux.cpp
+unwired	GZCOM_CreatecSC4ConfigRuleManager	superseded	constructed directly by app/NativeBoot.cpp
