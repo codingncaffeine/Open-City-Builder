@@ -739,15 +739,15 @@ public:
     cSC4SimGrid<std::int16_t>* DeveloperPopulationMap(int wealth) override {
         return GrowthDeveloperPopulationMap(0x1000u + 0x10u * static_cast<std::uint32_t>(wealth));
     }
-    // pollution slot 6: max(0, the source grid's value)
+    // cSC4ResidentialSimulator::GetPollutionTractValue (Windows 0x006f7ff0) asks the pollution simulator's vslot 0x18,
+    // GetPollutionValue (0x006e37e0): max(0, the VALUE grid's cell; +0x40), not the source grid GetPollutionGrid gives (+0x50)
     std::uint16_t PollutionValue(int type, int x, int z) override {
         auto* p = Component<cSC4PollutionSimulator>(CityComponent::PollutionSimulator, kGZCLSID_cSC4PollutionSimulator);
-        cSC4SimGrid<std::int16_t>* grid = p ? p->GetPollutionGrid(static_cast<PollutionType>(type)) : nullptr;
-        if (!grid) return 0;
+        const cSC4SimGrid<std::int16_t>* grid = p ? p->ValueGridForTest(type) : nullptr;
+        if (!grid || type < 0 || type > 3) return 0;
         const std::int32_t shift = grid->GetTractShift();
-        if (!grid->TractIsInBounds(x >> shift, z >> shift)) return 0;
-        const std::int16_t v = grid->GetCellValue(x, z);
-        return static_cast<std::uint16_t>(v < 0 ? 0 : v);
+        if (!grid->TractIsInBounds(x >> shift, z >> shift)) return 0;   // the port's guard; retail's caller stays in bounds
+        return static_cast<std::uint16_t>(p->GetPollutionValue(static_cast<PollutionType>(type), x, z));
     }
     // The building development simulator's building map (the proximity tract's seed, residential.md 5.3).
     const cSC4SimGrid<std::uint8_t>* BuildingMap() override {   // SL::spBuildingDevelopmentSim vslot 0xa4

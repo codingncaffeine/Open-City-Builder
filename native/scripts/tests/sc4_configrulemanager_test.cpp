@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <iterator>
 #include <string>
 
 #include "sc4/ConfigRuleManager.h"
@@ -48,6 +49,7 @@ int main() {
     g_info.numbers[kConfigVideoMemory] = 256;
     g_info.numbers[kConfigTextureStages] = 8;
     g_info.strings[kConfigOSVersion] = "Linux 7.3";
+    g_info.strings[kConfigComputerName] = "TESTBOX";
     g_info.strings[kConfigCardName] = "NVIDIA GeForce RTX";
     g_info.strings[kConfigCardVersion] = "Vendor: 10de, Device: 0250, Revision: a1";
 
@@ -148,6 +150,24 @@ end
         CHECK(Contains(applied, "Fast card") && Contains(applied, "not an intel"));
         CHECK(Contains(applied, "first full child") && !Contains(applied, "second full child"));
         CHECK(!Contains(applied, "after hardware"));
+        {   // the configuration log (Windows 0x007d18e0 / 0x007cef40 / 0x007ce260): "<computer name>-config-log.txt", CR LF lines
+            std::ifstream in(manager.LogPath(), std::ios::binary);
+            const std::string log((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            CHECK(manager.LogPath() == g_dir + "/user/" + g_info.strings[kConfigComputerName] + "-config-log.txt");
+            CHECK(log.rfind("Log generated on ", 0) == 0);
+            CHECK(log.find("\r\n\r\nFlags\r\n-----\r\nhardwareDriver = true\r\n") != std::string::npos);
+            CHECK(log.find("\r\nStrings\r\n-------\r\nuserName = ") != std::string::npos);
+            CHECK(log.find("\r\nNumbers\r\n-------\r\ncpuSpeed = ") != std::string::npos);
+            CHECK(log.find("\r\nRules\r\n-----\r\napplying Standard hardware\r\n") != std::string::npos);
+            CHECK(log.find("applying Fast card\r\n  option 1 = 2\r\n") != std::string::npos);
+            CHECK(log.find("\r\nOptions\r\n-------\r\n\r\nProperties\r\n-------\r\nforcesoftwaredriver = ") != std::string::npos);   // no app: no option lines
+            CHECK(log.find("dirtyrectmergeframes = 2\r\n") != std::string::npos);
+            std::remove(manager.LogPath().c_str());
+            GetConfigRuleServices().writeLogSwitch = [](std::string& value) { value = "Off"; return true; };   // -writeLog:off
+            manager.SetOptionsFromConfiguration();
+            CHECK(!std::ifstream(g_dir + "/user/TESTBOX-config-log.txt").good());
+            GetConfigRuleServices().writeLogSwitch = nullptr;
+        }
         CHECK(manager.GetOptionGroupAutoSetting(2) == 3);   // the strong machine's High after the hardware rule's Low
         CHECK(manager.GetOptionGroupAutoSetting(1) == 2);   // the fast card's Medium
         CHECK(manager.GetOptionGroupAutoSetting(9) == 0);   // no such group

@@ -75,8 +75,8 @@ bool cSC4App::PostFrameWorkInit() {
         field788_ = startupHooks_.createNetCommandGenerator();
         if (field788_) field788_->AddRef();
     }
-    if (framework && startupHooks_.graphicsWantsQuietLog && startupHooks_.graphicsWantsQuietLog() && framework->GetDebugLevel() == 2)
-        framework->SetDebugLevel(1);
+    // (GOG Windows 0x004534ad: while the W32 graphic system has a DirectDraw display-mode switch pending (+0xa2, set at
+    // 0x00990a60), a framework debug level of 2 drops to 1. The port's graphic system never switches display modes.)
 
     cRZString directory;
     GetPluginDirectory(directory);

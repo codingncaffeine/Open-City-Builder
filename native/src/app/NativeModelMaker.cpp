@@ -1,5 +1,7 @@
 #include "platform/SimClock.h"
 #include "platform/SimProfile.h"
+#include "app/NativeWinMgr.h"
+#include "gz/Cursor.h"
 #include "app/NativeMods.h"
 #include "app/NativeAnimationTicks.h"
 #include "app/NativeCity.h"
@@ -17,6 +19,9 @@
 
 #include <cstdio>
 #include <cstdlib>
+
+#include "render/SimGL.h"
+#include "s3d/ModelProcessor.h"
 #include <cstring>
 #include <map>
 #include <memory>
@@ -322,10 +327,29 @@ public:
         s3d::Model model;
         if (!model.Parse(data, size)) return false;
         regPoints_ = model.regPoints;
-        for (const s3d::VertexGroup& group : model.vertexGroups) vertexData_.push_back(ConvertVertices(group));
-        vertexGroups_.resize(model.vertexGroups.size());
-        for (std::size_t i = 0; i < model.vertexGroups.size(); ++i)
-            vertexGroups_[i] = SC4MeshVertexGroup{gd::vf::V3F_C4UB_T2F, 0, model.vertexGroups[i].count, vertexData_[i].data()};
+        // Each vertex group becomes a counted cS3DVertexArray, as the original's meshes hold them (cRZAutoRefCount at mesh
+        // record +0): the renderer reads it as its SC4MeshVertexGroup head (format, count, data), and the model processor
+        // (lit / deformed effect models) swaps in its own converted copies. The file's format is kept for its input test.
+        for (const s3d::VertexGroup& group : model.vertexGroups) {
+            auto* array = new s3d::cS3DVertexArray();
+            array->AddRef();
+            array->format = gd::vf::V3F_C4UB_T2F;
+            array->stride = 24;
+            array->count = group.count;
+            array->data = ConvertVertices(group);
+            for (int k = 0; k < 3; ++k) {
+                array->boundsMin[k] = group.min[k];
+                array->boundsMax[k] = group.max[k];
+            }
+            const auto format = static_cast<std::int32_t>(group.format);
+            array->sourceFormat = static_cast<std::uint32_t>(format < 0 ? format : nRZSimGL::PackStandardVertexFormat(format));
+            const auto* head = reinterpret_cast<const SC4MeshVertexGroup*>(array);
+            if (head->count != array->count || head->data != array->data.data()) {   // the shared layout (count +6, data +8)
+                std::fprintf(stderr, "model resource: cS3DVertexArray does not match the mesh vertex record layout\n");
+                std::abort();
+            }
+            vertexArrays_.push_back(array);
+        }
         indexData_ = model.indexGroups;
         indexPointers_.resize(indexData_.size());
         for (std::size_t i = 0; i < indexData_.size(); ++i) indexPointers_[i] = indexData_[i].data();
@@ -350,9 +374,9 @@ public:
             for (const s3d::AnimMesh& mesh : model.meshes) {
                 if (mesh.frames.empty()) continue;
                 const s3d::FrameRef& frame = mesh.frames[std::min(f, mesh.frames.size() - 1)];
-                if (frame.vertexGroup >= vertexGroups_.size() || frame.primitiveGroup >= drawLists_.size()) continue;
+                if (frame.vertexGroup >= vertexArrays_.size() || frame.primitiveGroup >= drawLists_.size()) continue;
                 SC4Mesh out;
-                out.vertices = &vertexGroups_[frame.vertexGroup];
+                out.vertices = reinterpret_cast<const SC4MeshVertexGroup*>(vertexArrays_[frame.vertexGroup]);
                 out.indexGroup = frame.indexGroup < indexPointers_.size() ? &indexPointers_[frame.indexGroup] : nullptr;
                 out.draws = &drawLists_[frame.primitiveGroup];
                 frameMeshes_[f].push_back(out);
@@ -417,7 +441,9 @@ public:
     }
 
 private:
-    ~ResModel() override = default;
+    ~ResModel() override {
+        for (s3d::cS3DVertexArray* array : vertexArrays_) array->Release();
+    }
 
     // Position first, then (by the stride of the standard formats) a colour and the first uv pair.
     static std::vector<std::uint8_t> ConvertVertices(const s3d::VertexGroup& g) {
@@ -466,8 +492,7 @@ private:
         return material;
     }
 
-    std::vector<std::vector<std::uint8_t>> vertexData_;
-    std::vector<SC4MeshVertexGroup> vertexGroups_;
+    std::vector<s3d::cS3DVertexArray*> vertexArrays_;   // one counted reference each
     std::vector<std::vector<std::uint16_t>> indexData_;
     std::vector<const std::uint16_t*> indexPointers_;
     std::vector<std::vector<SC4MeshDrawRecord>> drawRecords_;
@@ -881,6 +906,13 @@ public:
     void RendererChangeModelInstance(s3d::cIS3DModelInstance* instance, int code) override { if (g_render) g_render->ChangeModel(instance, code); }
     cIGZUnknown* ViewUtilities() override { return nullptr; }
     int ViewZoom() override { const SC4ViewUtilities* v = Utilities(); return v ? v->Zoom() : 0; }
+    void BusyCursor(bool begin) override {
+        WinMgr* manager = ActiveWinMgr();
+        cIGZCursorManager* cursors = manager ? manager->GetCursorManager() : nullptr;
+        if (!cursors) return;
+        if (begin) cursors->PushAutoCursor(0xf);
+        else cursors->PopAutoCursor();
+    }
     int ViewRotation() override { const SC4ViewUtilities* v = Utilities(); return v ? v->Rotation() : 0; }
     float ViewRotationAngle() override { const SC4ViewUtilities* v = Utilities(); return v ? v->RotationAngle() : 0.0f; }
     float ViewportUnitsPerWorldUnit() override {

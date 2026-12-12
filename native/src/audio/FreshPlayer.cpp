@@ -1,3 +1,5 @@
+#include <cstdio>
+#include "platform/CrtRand.h"
 #include "audio/FreshPlayer.h"
 
 #include <algorithm>
@@ -148,6 +150,12 @@ bool cFreshPlayer::InitializeFromLoadedScore() {
                     grid_[row][col] = cp;
                 }
             }
+        }
+        static const bool trace = std::getenv("SC4_FRESHDEBUG") != nullptr;
+        if (trace) {
+            int made = 0;
+            for (auto& r : grid_) for (cFreshCellPlayer* cp : r) made += cp != nullptr;
+            std::fprintf(stderr, "fresh: score %d x %d, %d cell players\n", int(h.rows), int(h.columns), made);
         }
         activeCells_ = 0;
         for (int row = 0; row < h.rows; ++row) {
@@ -543,7 +551,7 @@ std::int32_t cFreshPlayer::ProbOfCellStarting(std::int32_t row, std::int32_t col
             if (active == 0) active = activeCells_ = 10;
             if (preferredGroup != 0 && static_cast<std::int32_t>(group) == preferredGroup) return 2;
             const std::int32_t threshold = Fresh::kCellProbabilityMultiplier[static_cast<std::size_t>(probability)] / active;
-            return std::rand() < threshold ? 1 : 0;
+            return platform::CrtRand() < threshold ? 1 : 0;
         }
     }
     return (preferredGroup != 0 && static_cast<std::int32_t>(group) == preferredGroup) ? 101 : 100;
@@ -736,8 +744,13 @@ void cFreshPlayer::Update(std::int32_t) {
 
         const std::int32_t busy = NumCellsBusy();
         const std::int32_t dying = NumCellsDying();
+        static const bool trace = std::getenv("SC4_FRESHDEBUG") != nullptr;
+        if (trace && decisionBeat)
+            std::fprintf(stderr, "fresh: beat %d play%% %d busy %d dying %d min %d max %d fading %d manual %d active %d\n", int(beat_),
+                         int(playPercent_), int(busy), int(dying), int(minCells), int(maxCells), int(fading_), int(manual_), int(activeCells_));
         if (decisionBeat && busy - dying < maxCells && playPercent_ != 0 && !fading_ && !manual_) {
             bool ok = GetCellToAdd(row, column, removedGroup);
+            if (trace) std::fprintf(stderr, "fresh:   cell to add %d (%d,%d)\n", int(ok), row, column);
             if (removedProbability == 0x13 && removedGroup != 0 && !ok) ok = GetCellToAdd(row, column, removedGroup);
             if (removedProbability == 0x13 && removedGroup != 0 && !ok) ok = GetCellToAdd(row, column, removedGroup);
             if (busy - dying < minCells && !ok) ok = GetCellToAdd(row, column, removedGroup);

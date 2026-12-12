@@ -180,8 +180,9 @@ float cSTETerrain::GetAltitudeAtVertex(std::int32_t x, std::int32_t z) const {
     return 0.0f;
 }
 
+// Windows 0x00741420: 0 outside the city (LocationIsInBounds, vslot 0x2c).
 float cSTETerrain::GetAltitudeAtNearestGrid(float x, float z) const {
-    if (!initialized_) return 0.0f;
+    if (!initialized_ || !LocationIsInBounds(x, z)) return 0.0f;
     const auto gx = static_cast<std::int32_t>(std::nearbyintf(x * 0.0625f));
     const auto gz = static_cast<std::int32_t>(std::nearbyintf(z * 0.0625f));
     return vertices_[static_cast<std::uint32_t>(gx + gz * static_cast<std::int32_t>(vertsX_))].altitude;
@@ -1340,15 +1341,18 @@ bool cSTETerrain::Shutdown() {
     return true;
 }
 
-void cSTETerrain::DoPostCityInit() {
-    // 0x10073847e: after the city is up the view is created and initialised, the whole grid is re-lit and
-    // re-textured, and the view's three overlay managers are taken (they are only released in Shutdown).
-    if (postCityInitDone_) return;
+bool cSTETerrain::DoPostCityInit() {
+    // 0x10073847e (Windows 0x00749540): after the city is up the view is created and initialised, the whole grid is re-lit
+    // and re-textured, and the view's three overlay managers are taken (they are only released in Shutdown). The original
+    // returns nothing and ignores the view's Init result; the port answers it (true without a view) for the city view.
+    if (postCityInitDone_) return true;
     postCityInitDone_ = true;
     ITerrainHost* host = TerrainHost();
     if (host) zoom_ = host->ViewZoomLevel();                 // SL::spViewUtilities +0x14
     if (!view_ && host) view_ = host->CreateTerrainView();   // GZCOM 0xc9b84e10 / 0x6771477d
-    if (view_) view_->Init(this);                            // cSTETerrainView3D::Init @0x10074607c
+    static const bool trace = std::getenv("SC4_TVDEBUG") != nullptr;
+    if (trace) std::fprintf(stderr, "terrain: post city init begins (zoom %u)\n", unsigned(zoom_));
+    const bool viewUp = view_ ? view_->Init(this) : true;   // cSTETerrainView3D::Init @0x10074607c
     displayEnabled_ = true;                                  // +0x118
     if (host && landSimulator_) host->ResetLandSimulator(landSimulator_);   // +0x140 vslot 0x28
     CalculateNormalsAndAssignCliffTextures(gridRect_);      // 0x100734dc8
@@ -1361,6 +1365,12 @@ void cSTETerrain::DoPostCityInit() {
             if (manager) manager->AddRef();
         waveSystem_ = view_->WaveSystem();                   // +0x128 (the same object the original caches)
     }
+    if (trace) {
+        int overlays = 0;
+        for (cIGZUnknown* manager : overlayManagers_) overlays += manager != nullptr;
+        std::fprintf(stderr, "terrain: post city init done (view %d, overlay managers %d)\n", int(viewUp), overlays);
+    }
+    return viewUp;
 }
 
 namespace {

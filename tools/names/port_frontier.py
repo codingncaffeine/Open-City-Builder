@@ -5,7 +5,9 @@
 # its caller's row. Read a row by finding the callee in the port caller's file, then the host method behind the call.
 #   python3 -I tools/names/port_frontier.py [EXE HITS...]
 # EXE is the coverage build (native/scripts/build_linux_game.sh cover), HITS its SC4_FUNC_COVERAGE files; the defaults are
-# the two runs of 2026-12-06 (tools/cover/scenarios/city.port.txt and build.port.txt, each run with SC4_FUNC_COVERAGE set). Rebuild and rerun them when the source has moved on: the hits are addresses in that EXE.
+# the six runs of 2026-12-12 (s163): tools/cover/scenarios/{city,build,tools}.port.txt at 1280x960, and retail's own action
+# scripts city/tools/marks20.actions replayed as real input at 800x600 (tools/cover/port_actions.py). Rebuild and rerun them
+# when the source has moved on: the hits are addresses in that EXE.
 # Writes re/names/port-frontier.tsv; its last column says whether the caller's file calls the callee's method by name
 # ('no call': a host method stands between, the port inlined the logic, or the call is missing: read these first). Many rows are one retail event the port's run did not have (a building going up).
 import collections, os, re, subprocess, sys
@@ -13,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import winlib as W
 import port_vtables as PV
 exe = sys.argv[1] if len(sys.argv) > 1 else os.path.join(W.ROOT, 'native', 'build', 'sc4_game_linux_cover')
-hits = sys.argv[2:] or [os.path.join(W.ROOT, 'scratch/s19/out/s125', n) for n in ('port-hits-city.txt', 'port-hits-build.txt')]
+hits = sys.argv[2:] or [os.path.join(W.ROOT, 'scratch/s19/out/s163', 'port-hits-%s.txt' % n) for n in ('city', 'build', 'tools', 'events', 'in-city', 'in-tools', 'in-marks20')]
 for h in hits:
     if os.path.getmtime(h) < os.path.getmtime(exe):
         sys.exit('%s is older than %s: the hits are addresses in the build that wrote them, run the scenarios again' % (h, exe))
@@ -30,6 +32,8 @@ for h in hits:
         n = by_addr.get(int(line.strip() or '0', 16))
         if n:
             ran.add(n)
+with open(os.path.join(W.N, 'port-ran-names.txt'), 'w') as f:   # what the port ran, for the answer tools
+    f.write(''.join(n + '\n' for n in sorted(ran)))
 retail = {c[0]: c[1] for c in W.rows(os.path.join(W.N, 'win-cover.tsv'))}
 by_win = collections.defaultdict(list)
 for f, line, name, win in W.port_defs():
@@ -57,6 +61,7 @@ def calls(path, name):
     method = name.rsplit('::', 1)[-1]
     return 'call' if re.search(r'\b%s\s*\(' % re.escape(method), _text[path]) else 'no call'
 rows = []
+deeper = []   # skipped callees whose callers never ran either: answered through the frontier row above them
 cnt = collections.Counter()
 for a, stage in sorted(retail.items()):
     if state(a) != 'skipped':
@@ -73,6 +78,8 @@ for a, stage in sorted(retail.items()):
     sts = {c: state(c) for c in cs}
     best = next((k for k in ('ran', 'inlined', 'skipped', 'unpaired') if k in sts.values()))
     cnt['caller ' + best] += 1
+    if best not in ('ran', 'inlined'):
+        deeper.append((a, stage, [c for c in cs if sts[c] == 'skipped']))
     if best in ('ran', 'inlined'):
         c = next(c for c in cs if sts[c] == best)
         n, f, line = by_win[a][0]
@@ -86,3 +93,24 @@ with open(os.path.join(W.N, 'port-frontier.tsv'), 'w') as f:
     for r in rows:
         f.write('\t'.join(r) + '\n')
 print(len(rows), 'frontier rows -> re/names/port-frontier.tsv')
+# Every deeper row walks its skipped callers up to the frontier callees above it (the row that answers it).
+front = {r[4] for r in rows}
+skipped_callers = {a: cs for a, _, cs in deeper}
+def above(a):
+    seen, found = {a}, set()
+    todo = list(skipped_callers.get(a, []))
+    while todo:
+        c = todo.pop()
+        if c in seen:
+            continue
+        seen.add(c)
+        if c in front:
+            found.add(c)
+        else:
+            todo.extend(skipped_callers.get(c, []))
+    return sorted(found)
+with open(os.path.join(W.N, 'port-deeper.tsv'), 'w') as f:
+    f.write('skipped callee win\tcallee\tretail stage\tfrontier rows above it (win of the skipped callee there)\n')
+    for a, stage, _ in sorted(deeper):
+        f.write('%s\t%s\t%s\t%s\n' % (a, by_win[a][0][0], stage, ','.join(above(a)) or '-'))
+print(len(deeper), 'deeper rows -> re/names/port-deeper.tsv')

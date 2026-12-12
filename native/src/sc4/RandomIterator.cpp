@@ -1,3 +1,4 @@
+#include "platform/CrtRand.h"
 #include "sc4/RandomIterator.h"
 
 #include <cstdlib>
@@ -48,7 +49,7 @@ int PickStride(int count, int beyondTable) {
 template <class T>
 void Shuffle(std::vector<T>& v) {
     for (std::size_t i = v.size(); i > 1; --i) {
-        const std::size_t j = static_cast<std::size_t>(std::rand()) % i;
+        const std::size_t j = static_cast<std::size_t>(platform::CrtRand()) % i;
         std::swap(v[i - 1], v[j]);
     }
 }
@@ -62,7 +63,7 @@ void RandomIterator::Reset(bool randomize) {
     if (modular_) {
         if (count_ > 0x1fd8b) count_ = kMaxCount;
         stride_ = PickStride(count_, 65024);
-        if (randomize && count_ > 0) current_ = std::rand() % count_;
+        if (randomize && count_ > 0) current_ = platform::CrtRand() % count_;
         return;
     }
     if (static_cast<int>(list_.size()) != count_) list_.resize(static_cast<std::size_t>(count_ > 0 ? count_ : 0));
@@ -112,7 +113,7 @@ void LinearRandomIterator::Reset(bool randomize) {
     if (modular_) {
         if (count_ > 0x1fd8b) count_ = kMaxCount;
         stride_ = PickStride(count_, 0);
-        if (randomize) current_ = std::rand() % count_;
+        if (randomize) current_ = platform::CrtRand() % count_;
         return;
     }
     if (static_cast<int>(list_.size()) != count_) {

@@ -404,6 +404,27 @@ cGZDrawCOMDirector::cGZDrawCOMDirector() {
 }
 
 
+// Windows 0x00825bf0 (vtable 0x00ac12f0 slot 4): the draw system is made through COM as a system service and added to the
+// framework, which initialises and ticks it (the hardware buffer caches age on its clock). No framework hooks are added.
+// The native boot adds the directors before its COM is set up (cSC4App::AddCOMDirectors passes a null COM there): the class
+// is then made through the same class table entry.
+bool cGZDrawCOMDirector::OnStart(cIGZCOM* com) {
+    cIGZUnknown* service = nullptr;
+    if (com) {
+        com->CreateInstance(gzcom::kCLSID_cGZDrawSystem, kGZIID_cIGZSystemService, reinterpret_cast<void**>(&service));
+    } else if (cIGZUnknown* made = DirectorMake("cGZDrawSystem")) {
+        made->AddRef();
+        if (!made->QueryInterface(kGZIID_cIGZSystemService, reinterpret_cast<void**>(&service))) service = nullptr;
+        made->Release();
+    }
+    if (service) {
+        if (IDirectorFramework* framework = DirectorFramework()) framework->AddSystemService(service);
+        service->Release();
+    }
+    return true;
+}
+
+
 cSC4GDriversCOMDirector::cSC4GDriversCOMDirector() {
     AddCls(gzcom::kCLSID_cSGLDriverDX7, +[]() -> cIGZUnknown* { return DirectorMake("cSGLDriverDX7"); });
 }

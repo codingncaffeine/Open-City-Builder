@@ -259,9 +259,27 @@ public:
         static const bool off = std::getenv("SC4_NOMODELMOVE") != nullptr;
         if (g_render && model && !off) g_render->ChangeModel(static_cast<AutomatonModel*>(model)->Instance(), change);
     }
-    bool InsertOccupant(cISC4Occupant*) override { return true; }
-    void RemoveOccupant(cISC4Occupant*) override {}
-    bool RefreshOccupant(cISC4Occupant*) override { return true; }
+    // SL::spOccupantManager (Windows cSC4Automaton::PlaceInOccupantManager 0x00507f45 / 0x00507ef2, FinishMove 0x005086d7):
+    // InsertOccupant(occupant, 0), RemoveOccupant(occupant, false, 0), MoveOccupant(occupant, false). In the manager an
+    // automaton is announced like every occupant (0x99ef1142 / 0x99ef1143) and found by the box and position queries.
+    template <class F> static bool WithOccupantManager(F&& f) {
+        cIGZUnknown* object = CurrentCity() ? CurrentCity()->GetComponent(CityComponent::OccupantManager) : nullptr;
+        void* raw = nullptr;
+        if (!object || !object->QueryInterface(kGZIID_cISC4OccupantManager, &raw) || !raw) return false;
+        auto* manager = static_cast<cISC4OccupantManager*>(raw);
+        const bool ok = f(*manager);
+        manager->Release();
+        return ok;
+    }
+    bool InsertOccupant(cISC4Occupant* occupant) override {
+        return WithOccupantManager([&](cISC4OccupantManager& m) { return m.InsertOccupant(occupant, 0); });
+    }
+    void RemoveOccupant(cISC4Occupant* occupant) override {
+        WithOccupantManager([&](cISC4OccupantManager& m) { return m.RemoveOccupant(occupant, false, 0); });
+    }
+    bool RefreshOccupant(cISC4Occupant* occupant) override {
+        return WithOccupantManager([&](cISC4OccupantManager& m) { return m.MoveOccupant(occupant, false); });
+    }
     void OccupantManagerCell(float x, float z, std::int32_t& cellX, std::int32_t& cellZ) override {
         cIGZUnknown* object = CurrentCity() ? CurrentCity()->GetComponent(CityComponent::OccupantManager) : nullptr;
         void* raw = nullptr;

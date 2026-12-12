@@ -1683,8 +1683,9 @@ bool cSC4ParticlesEffect::ApplyTerrainForces(cSC4EffectsParticle* particle, cons
                 }
             }
         } else {
-            const float water = terrain_ ? terrain_->WaterHeight(position.x, position.z) : 0.0f;
-            if (position.y <= water && water != position.y) {
+            // Windows 0x005b8dc0: below the nearest grid vertex's altitude, the particle meets the (interpolated) terrain
+            const float nearest = terrain_ ? terrain_->NearestGridHeight(position.x, position.z) : 0.0f;
+            if (position.y < nearest) {
                 const float height = terrain_ ? terrain_->TerrainHeight(position.x, position.z) : 0.0f;
                 if (hasTerrainEffect_) {
                     TriggerEffect("_terrain", cS3DVector3{position.x, height, position.z});

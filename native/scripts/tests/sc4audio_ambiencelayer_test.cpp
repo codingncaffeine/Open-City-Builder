@@ -337,7 +337,7 @@ static void TestMissingExemplarDefaults() {
 static sc4::cISCPropertyHolder* FullTuning() {
     return NewHolder([](cSCPropertyHolder* h) {
         cSCPropertyHelp::SetPropertyValue(h, 0x20, cRZString("Traffic Hum"));
-        cSCPropertyHelp::SetPropertyValue(h, 0xea3fbdd7, std::vector<std::int64_t>{(std::int64_t(0x22) << 32) | 0x11});   // group 0x11, instance 0x22
+        cSCPropertyHelp::SetPropertyValue(h, 0xea3fbdd7, std::vector<std::uint32_t>{0x11, 0x22});   // group 0x11, instance 0x22 (a pair of words, Windows 0x004e6d29)
         cSCPropertyHelp::SetPropertyValue(h, 0x2a3fbde1, std::vector<std::uint32_t>{0xA1});          // all of
         cSCPropertyHelp::SetPropertyValue(h, 0x2a3fbde5, std::vector<std::uint32_t>{0xB1});          // none of
         cSCPropertyHelp::SetPropertyValue(h, 0xa410ba0, std::vector<std::uint32_t>{0xC1, 0xC2});     // any of

@@ -255,7 +255,8 @@ public:
     virtual int CellCountX() const = 0;                                     // +0x38
     virtual int CellCountZ() const = 0;                                     // +0x40
     virtual float TerrainHeight(float x, float z) = 0;                      // +0x60
-    virtual float WaterHeight(float x, float z) = 0;                        // +0x98
+    // +0x98 (Windows terrain vslot 0x4c): cSTETerrain::GetAltitudeAtNearestGrid, the altitude of the nearest grid vertex
+    virtual float NearestGridHeight(float x, float z) = 0;
     virtual void TerrainNormal(float x, float z, cS3DVector3& out) = 0;     // +0xd8
     virtual float WaterLevel() const = 0;                                   // +0xe8 (no position argument in Update)
 };

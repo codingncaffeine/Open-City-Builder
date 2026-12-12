@@ -289,7 +289,7 @@ private:
     cRZString name_;                                // +0x1d0
     cSC4ResponseCurve parameterCurve_, volumeCurve_, loopCurve_;   // +0x200, +0x220, +0x240
     std::uint32_t freshnessLoopId_ = 0;             // +0x260
-    std::vector<std::int64_t> scoreKeys_;           // +0x268 (group | instance << 32)
+    std::vector<std::uint32_t> scoreKeys_;          // +0x268 (Windows +0x1d4): group, instance pairs of the freshness scores
     bool flag280_ = false, flag281_ = false;        // +0x280, +0x281
     std::uint32_t scoreMasterVolume_ = 0;           // +0x288
     std::uint32_t value28c_ = 0;                    // +0x28c

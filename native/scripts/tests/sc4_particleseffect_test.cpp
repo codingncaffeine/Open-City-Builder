@@ -24,14 +24,14 @@ struct FakeTerrain final : IParticlesTerrain {
     int addRefs = 0, releases = 0, heightCalls = 0;
     float cellSize = 2.0f;
     int cellsX = 3, cellsZ = 4;
-    float height = 0.0f, water = 0.0f, waterLevel = 0.0f;
+    float height = 0.0f, nearest = 0.0f, waterLevel = 0.0f;
     void AddRef() override { ++addRefs; }
     void Release() override { ++releases; }
     float CellSize() const override { return cellSize; }
     int CellCountX() const override { return cellsX; }
     int CellCountZ() const override { return cellsZ; }
     float TerrainHeight(float, float) override { ++heightCalls; return height; }
-    float WaterHeight(float, float) override { return water; }
+    float NearestGridHeight(float, float) override { return nearest; }
     void TerrainNormal(float, float, cS3DVector3& out) override { out = cS3DVector3{0.0f, 1.0f, 0.0f}; }
     float WaterLevel() const override { return waterLevel; }
 };
@@ -959,6 +959,20 @@ void TestTerrainForcesAndCollision() {
     CHECK_EQ(hosts.effects.maps.releases, 1);
     hosts.effects.maps.height = 9.0f;   // gap -6
     CHECK(!effect.ApplyTerrainForces(particle, cS3DVector3{1.0f, 3.0f, 1.0f}, 0.1f));
+    // Terrain drag set (no flag 0x400): the particle meets the terrain below the nearest grid vertex's altitude (Windows
+    // 0x005b8dc0, terrain vslot 0x4c), where terrainBounce[5] = 1 kills it; above that altitude nothing happens.
+    description.flags = 0;
+    description.terrainDrag = 1.0f;
+    description.terrainBounce[5] = 1.0f;
+    effect.SetDescription(&description);
+    particle->alive = 1;
+    hosts.terrain.nearest = 2.0f;
+    CHECK(effect.ApplyTerrainForces(particle, cS3DVector3{1.0f, 3.0f, 1.0f}, 0.1f));
+    hosts.terrain.nearest = 4.0f;
+    CHECK(!effect.ApplyTerrainForces(particle, cS3DVector3{1.0f, 3.0f, 1.0f}, 0.1f));
+    description.terrainDrag = 0.0f;
+    description.terrainBounce[5] = 0.0f;
+    particle->alive = 1;
     hosts.effects.hasMaps = false;
     description.flags = 0;
     effect.SetDescription(&description);

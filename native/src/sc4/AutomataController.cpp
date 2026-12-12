@@ -304,12 +304,14 @@ bool cSC4AutomataController::HandleViewChanged() {
     if (!host->ViewAvailable()) return true;
     bool visible = true;
     if (!CheckFlag(kCtrlFlagAlwaysVisible)) {
+        // Windows 0x00515870: the box (vslot 0x54), then the position (vslot 0x2c); a corner over the city
+        // (cSC4City::LocationIsInBounds) takes the terrain's height there, one outside it the automaton's own height.
         float lo[3], hi[3];
         GetBoundingBox(lo, hi);
-        lo[1] = host->PointInCity(lo[0], lo[2]) ? host->TerrainHeight(lo[0], lo[2]) : 0.0f;
-        hi[1] = host->PointInCity(hi[0], hi[2]) ? host->TerrainHeight(hi[0], hi[2]) : 0.0f;
         float p[3] = {0, 0, 0};
         GetPosition(p);
+        lo[1] = host->PointInCity(lo[0], lo[2]) ? host->TerrainHeight(lo[0], lo[2]) : p[1];
+        hi[1] = host->PointInCity(hi[0], hi[2]) ? host->TerrainHeight(hi[0], hi[2]) : p[1];
         visible = host->IsPointInViewFrustum(p);
         if (!visible) {
             const float c1[3] = {lo[0], lo[1], lo[2]};

@@ -85,10 +85,7 @@ bool cSC4PropManager::QueryInterface(std::uint32_t iid, void** out) {
 bool cSC4PropManager::StaticInit(cSC4PropManager* manager) {
     if (!g_staticInitialized) {
         g_staticInitialized = true;
-        if (g_host) {
-            g_host->ForEachExemplarKey([manager](const cGZPersistResourceKey& key) { AddPropExemplarDataStatic(key, manager); });
-            PostPropExemplarDataUpdatedMessage();
-        }
+        if (g_host && manager) manager->LoadAllStandardPropExemplarData();   // Windows 0x004a43ba
     }
     return true;
 }
@@ -459,6 +456,8 @@ cSC4PropOccupant* cSC4PropManager::AddLotProp(std::uint32_t type, const float* p
 
 bool cSC4PropManager::AddLotProp(cSC4Lot*, cISC4Occupant* occupant) {
     if (!Manager()) return false;
+    static const bool trace = std::getenv("SC4_PROPDEBUG") != nullptr;
+    if (trace) std::fprintf(stderr, "props: lot prop handed in, already inserted %d\n", int(occupant->IsFlagSet(1)));
     if (occupant->IsFlagSet(1)) return true;
     if (!occupant->Init()) return false;
     if (!Manager()->InsertOccupant(occupant, 0)) return false;

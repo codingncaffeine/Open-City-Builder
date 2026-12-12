@@ -89,6 +89,14 @@ public:
     void FlushOldBufferCaches(std::uint32_t maxAge) override;                                // @ 0x100659c3c
     void FlushBufferCaches() override;                                                       // @ 0x100659cd2
     std::uint32_t GetBufferCacheClock() override { return clock_; }                          // @ 0x100659d3a
+    // Diagnostics (not in the original): the registered caches, and how many of them hold textures now.
+    std::size_t CacheCount() { std::lock_guard<std::recursive_mutex> lock(mutex_); return caches_.size(); }
+    std::size_t ResidentCacheCount() {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+        std::size_t n = 0;
+        for (cIGZBufferHardwareCache* cache : caches_) n += cache->IsResident() ? 1 : 0;
+        return n;
+    }
 
 private:
     std::list<cIGZDrawContextEngineFactory*> engines_;     // +0x30 (each entry holds a reference)

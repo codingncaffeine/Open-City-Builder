@@ -1,5 +1,6 @@
 // cRZDiskRadioStation — see DiskRadioStation.h for the overview, the layout and the quirks kept. Function order
 // follows the binary (0x1004c3360..0x1004c86f0).
+#include "platform/CrtRand.h"
 #include "rz/DiskRadioStation.h"
 
 #include <algorithm>
@@ -25,7 +26,7 @@ template <class Iterator>
 void RandomShuffle(Iterator first, Iterator last) {
     if (first == last) return;
     for (Iterator i = first + 1; i != last; ++i) {
-        Iterator j = first + std::rand() % ((i - first) + 1);
+        Iterator j = first + platform::CrtRand() % ((i - first) + 1);
         if (i != j) std::iter_swap(i, j);
     }
 }
@@ -57,7 +58,7 @@ bool IsOnList(const std::list<cRZString>& list, const cRZString& value) {
     return false;
 }
 
-unsigned RandPercent() { return static_cast<unsigned>(std::rand()) % 100u; }
+unsigned RandPercent() { return static_cast<unsigned>(platform::CrtRand()) % 100u; }
 
 }  // namespace
 

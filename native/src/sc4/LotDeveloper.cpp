@@ -1,3 +1,4 @@
+#include "platform/CrtRand.h"
 #include "sc4/CellKey.h"
 #include "sc4/LotDeveloper.h"
 #include "sc4/LimitTimer.h"
@@ -225,7 +226,7 @@ bool cSC4LotDeveloper::DoMessage(cIGZMessage2* message) {
         if (!g_city || g_city->VisualTimeMode() != mode) {
             nightMode_ = static_cast<std::uint32_t>(mode);
             for (std::size_t i = 1; i < nightBuildings_.size(); ++i)                 // std::random_shuffle (libc rand)
-                std::swap(nightBuildings_[i], nightBuildings_[static_cast<std::size_t>(std::rand()) % (i + 1)]);
+                std::swap(nightBuildings_[i], nightBuildings_[static_cast<std::size_t>(platform::CrtRand()) % (i + 1)]);
             nightCursor_ = 0;
             return true;
         }

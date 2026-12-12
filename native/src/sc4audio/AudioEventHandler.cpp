@@ -4,6 +4,7 @@
 // Recovered from Sim City 4 Deluxe Editionsub 1.2.1: cSC4AudioEventHandler 0x1003ed1a2..0x1003efe08 (23 named
 // functions plus their non-virtual thunks) and cSC4AudioEventHandlerDisasterFire 0x1003ec79c..0x1003ed0b8 (14 named
 // functions plus thunks), both from SC4AudioEventHandler.cpp (module initialiser @ 0x1003efe16).
+#include "platform/CrtRand.h"
 #include "sc4audio/AudioEventHandler.h"
 
 #include <cstdio>
@@ -581,7 +582,7 @@ bool cSC4AudioEventHandler::HandleAutomataMessages(cIGZMessage2* message) {
             timer_.Restart();
             // 32-bit multiply wraps on purpose, then the signed division the binary performs.
             const std::int32_t product =
-                static_cast<std::int32_t>(static_cast<std::uint32_t>(std::rand()) * 3000u);
+                static_cast<std::int32_t>(static_cast<std::uint32_t>(platform::CrtRand()) * 3000u);
             retriggerDelayMs_ = static_cast<std::uint32_t>(product / 0x7fff + 1000);
         }
         cISC4AutomatonAudio* automaton = nullptr;

@@ -4,6 +4,7 @@
 
 #include "fake_winmgr2.h"
 #include "sc4/WinCatalogView.h"
+#include "sc4/WinTertiaryMenuFrame.h"
 
 static int failures = 0;
 #define CHECK(c) do { if (!(c)) { std::printf("FAIL line %d: %s\n", __LINE__, #c); ++failures; } } while (0)
@@ -80,15 +81,11 @@ struct Callout final : cISC4WinCalloutBox {
     void SetConstraintRect(const cRZRect& r) override { constraint = r; }
     const cRZRect& GetConstraintRect() const override { return constraint; }
 };
-struct Parent final : cGZWin, ICatalogScrollTarget {
+// The real menu frame (the catalog's parent in the game), its EnableScrollArrow recorded.
+struct Parent final : sc4::cSC4WinTertiaryMenuFrame {
     bool up = false, down = false; int calls = 0;
-    using cGZWin::cGZWin;
-    bool QueryInterface(std::uint32_t iid, void** out) override {
-        if (iid == kCatalogViewScrollTargetIID) { *out = static_cast<ICatalogScrollTarget*>(this); cGZWin::AddRef(); return true; }
-        return cGZWin::QueryInterface(iid, out); }
-    std::uint32_t AddRef() override { return cGZWin::AddRef(); }
-    std::uint32_t Release() override { return cGZWin::Release(); }
-    void SetScrollButtonsEnabled(bool u, bool d) override { up = u; down = d; ++calls; }
+    using cSC4WinTertiaryMenuFrame::cSC4WinTertiaryMenuFrame;
+    void EnableScrollArrow(bool u, bool d) override { up = u; down = d; ++calls; cSC4WinTertiaryMenuFrame::EnableScrollArrow(u, d); }
 };
 struct Host final : ICatalogViewHost {
     std::vector<std::uint32_t> sounds;

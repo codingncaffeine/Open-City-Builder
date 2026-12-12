@@ -654,7 +654,7 @@ public:
     static bool StaticShutdown(void* unused = nullptr);                // 0x10073e9de
     bool Init();                                                       // 0x100739cb0 (city size + services)
     bool Shutdown();                                                   // 0x10073e5c6
-    void DoPostCityInit();                                             // 0x10073847e (view + first surface pass)
+    bool DoPostCityInit();                                             // 0x10073847e (view + first surface pass)
     bool DoMessage(cIGZMessage2* message);                             // 0x100737d3e (+ thunk 0x10073846c)
     bool DoMessageThunk(cIGZMessage2* message) { return DoMessage(message); }   // 0x10073846c (this - 8)
     void DoAnimationTick(std::uint32_t elapsedMs);                     // 0x10073759e

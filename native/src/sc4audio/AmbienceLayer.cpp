@@ -523,10 +523,10 @@ bool cSC4AudioAmbienceLayer::RemoveAmbienceLoop(std::uint32_t soundId) {   // @ 
 
 void cSC4AudioAmbienceLayer::LoadFreshnessScore() {   // @ 0x10040dd8e
     IAmbienceLayerHost* host = AmbienceLayerHost();
-    int n = static_cast<int>(scoreKeys_.size());
+    // Windows 0x004e6d29: the property is a list of 32-bit words read as group, instance pairs (a trailing odd word is ignored).
+    int n = static_cast<int>(scoreKeys_.size() / 2);
     for (int i = 0; i < n; ++i) {
-        std::uint64_t packed = static_cast<std::uint64_t>(scoreKeys_[i]);
-        cGZPersistResourceKey key{kScoreResourceType, static_cast<std::uint32_t>(packed), static_cast<std::uint32_t>(packed >> 32)};
+        cGZPersistResourceKey key{kScoreResourceType, scoreKeys_[2 * i], scoreKeys_[2 * i + 1]};
         if (!AddFreshnessScore(key) && host) {
             char buffer[160];
             std::snprintf(buffer, sizeof buffer, "Error : cSC4AudioAmbienceLayer::_LoadFreshnessScore : Failed to load freshness score %08x:%08x:%08x\n",

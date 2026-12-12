@@ -434,7 +434,6 @@ void Frame() {
     if (gAppWindow && gAppWindow->View3D() && !regionScreen) InvalidateTree(gMgr->GetMainWindow());
     gMgr->Pump();
     gMgr->Plot();
-    gGraphics->Services().Tick();
 }
 
 bool Boot() {
@@ -831,7 +830,6 @@ int main(int argc, char** argv) {
                 if (gAppWindow && gAppWindow->View3D()) InvalidateTree(gMgr->GetMainWindow());
                 gMgr->Pump();
                 gMgr->Plot();
-                gGraphics->Services().Tick();
                 gDriver->Present();
             }
             if (!interactive && ++frame >= 30) {

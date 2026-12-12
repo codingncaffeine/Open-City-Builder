@@ -1,3 +1,4 @@
+#include "platform/CrtRand.h"
 #include "platform/SimClock.h"
 #include "sc4/CellKey.h"
 #include "sc4/PropDeveloper.h"
@@ -58,7 +59,7 @@ std::uint32_t PropDeveloperSeed() {
 // rand() % (k + 1). A fresh shuffle every lights-on/off message.
 void ShuffleProps(std::vector<cISC4PropOccupant*>& props) {
     for (std::size_t k = 1; k < props.size(); ++k) {
-        const std::size_t j = static_cast<std::size_t>(std::rand()) % (k + 1);
+        const std::size_t j = static_cast<std::size_t>(platform::CrtRand()) % (k + 1);
         std::swap(props[k], props[j]);
     }
 }

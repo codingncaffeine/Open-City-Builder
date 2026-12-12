@@ -5,8 +5,6 @@
 // Known gaps (tracked in notes/ledger.csv):
 //  * Case-insensitive operations fold ASCII only. The original falls back to a UTF-16
 //    round-trip (ConvertStringEncoding + RZTolowerWImp/RZToupperWImp) at the first byte >= 0x7f.
-//  * Sprintf uses plain vsnprintf; the original also measures %s widths in UTF-8 glyphs
-//    (GetCharLength/GetGlyphCountFromString).
 #pragma once
 #include <cstddef>
 #include <cstdint>

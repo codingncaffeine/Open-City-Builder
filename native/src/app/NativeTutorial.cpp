@@ -432,9 +432,11 @@ bool NativeTutorialTaskRegion(std::int32_t rect[4]) {
     return true;
 }
 
-void NativeTutorialCatalogOpened(sc4::cISC4WinCatalogView* catalog) {
+bool NativeTutorialCatalogOpened(sc4::cISC4WinCatalogView* catalog) {   // Windows 0x007eb230..0x007eb24f
     cSC4TutorialSystem* tutorial = System();
-    if (tutorial && tutorial->IsTutorial()) tutorial->HandleCatalogMenu(catalog);
+    if (!tutorial || !tutorial->IsTutorial()) return false;
+    tutorial->HandleCatalogMenu(catalog);
+    return true;
 }
 
 void NativeTutorialAfterButton() {   // SL::spCity vslot 0x148 -> vslot 0x20 IsTutorial -> vslot 0x38 ShowUIHintsForUsers

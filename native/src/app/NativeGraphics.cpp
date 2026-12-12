@@ -6,6 +6,8 @@
 #include <vector>
 
 #include "gz/DrawContextRenderToBuffer.h"
+#include "gz/DrawSystem.h"
+#include "gz/GZFramework.h"
 
 namespace native {
 
@@ -64,6 +66,27 @@ gz::IDrawTargetBuffer* g_screenTarget = nullptr;
 std::vector<Buffer*> g_buffers;
 
 }  // namespace
+
+namespace {
+// The framework's draw system service (0xeb2ea3cb), looked up on each use: a cache released after the service shut down
+// finds none (the original's caches skip the call without a framework).
+template <typename F> void WithDrawSystem(F&& use) {
+    void* raw = nullptr;
+    cGZFramework* framework = cGZFramework::FrameWork();
+    if (!framework || !framework->GetSystemService(kGZSID_cGZDrawSystem, kGZIID_cIGZDrawSystem, &raw) || !raw) return;
+    auto* system = static_cast<cIGZDrawSystem*>(raw);
+    use(*system);
+    system->Release();
+}
+}  // namespace
+
+void DriverServices::RegisterBufferCache(cIGZBufferHardwareCache* cache) { WithDrawSystem([&](cIGZDrawSystem& s) { s.RegisterBufferCache(cache); }); }
+void DriverServices::UnregisterBufferCache(cIGZBufferHardwareCache* cache) { WithDrawSystem([&](cIGZDrawSystem& s) { s.UnregisterBufferCache(cache); }); }
+std::uint32_t DriverServices::BufferCacheClock() {
+    std::uint32_t clock = 0;
+    WithDrawSystem([&](cIGZDrawSystem& s) { clock = s.GetBufferCacheClock(); });
+    return clock;
+}
 
 const std::vector<Buffer*>& Buffer::All() { return g_buffers; }
 

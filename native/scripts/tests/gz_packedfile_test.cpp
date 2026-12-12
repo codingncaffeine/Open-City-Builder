@@ -266,6 +266,38 @@ int main(int argc, char** argv) {
         multi->Release();
     }
 
+    {   // the load order is cRZDirectory's (Windows 0x0091bd88): a folder's files, then its subfolders, depth first, each list in
+        // NTFS order (letters folded to upper case, so '_' sorts after them: "z___NAM" after "zz"); the last package wins
+        std::filesystem::path root = dir / "order";
+        for (const char* sub : {"a", "zz", "z___NAM"}) std::filesystem::create_directories(root / sub);
+        auto build = [&](const std::filesystem::path& file, std::uint8_t fill) {
+            auto* seg = NewSegment(file.string());
+            CHECK(seg->Open(true, true));
+            std::vector<std::uint8_t> data(16, fill);
+            CHECK(seg->WriteRecord({7, 7, 7}, data.data(), 16));
+            seg->Close();
+            seg->Shutdown();
+            seg->Release();
+        };
+        build(root / "b.dat", 0x01);
+        build(root / "zz.dat", 0x02);             // a root file: before every subfolder
+        build(root / "a" / "x.dat", 0x03);
+        build(root / "z___NAM" / "y.dat", 0x04);  // the last folder: its file wins
+        build(root / "zz" / "w.dat", 0x05);
+        auto* multi = new cGZPersistDBSegmentMultiPackedFiles();
+        multi->AddRef();
+        multi->Init();
+        cRZString rootStr(root.string().c_str());
+        multi->SetPath(rootStr);
+        CHECK(multi->Open(true, false));
+        std::vector<std::uint8_t> out(16);
+        std::uint32_t cap = 16;
+        CHECK(multi->ReadRecord({7, 7, 7}, out.data(), cap) == 16 && out[0] == 0x04);
+        multi->Close();
+        multi->Shutdown();
+        multi->Release();
+    }
+
     {   // cSCResFilterFixedGroupAndTypeId is the type-and-group filter: first field = first argument, second field = second
         cSCResFilterFixedGroupAndTypeId filter(0x6534284a, 0x89c2a517);
         cGZPersistResourceKey hit{0x6534284a, 0x89c2a517, 1}, wrongGroup{0x6534284a, 1, 1}, wrongType{1, 0x89c2a517, 1};

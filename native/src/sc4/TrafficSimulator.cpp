@@ -1,3 +1,4 @@
+#include "sc4/SC4Utilities.h"
 #include "sc4/TrafficSimulator.h"
 
 #include <algorithm>
@@ -1131,35 +1132,14 @@ void cSC4TrafficSimulator::UpdateMassTransitBudget() {
 
 // ---- trip capacity -----------------------------------------------------------------------------------------
 
+// The original's one pair of free helpers (sc4/SC4Utilities.cpp; Windows SetMaxTripCapacity 0x0070df7f calls SetTripCapacity
+// 0x0070de70).
 std::uint32_t cSC4TrafficSimulator::GetTripCapacity(const cISCPropertyHolder* holder, std::uint32_t index) {
-    cISCProperty* property = holder->GetProperty(kTripCapacityProperty);
-    if (!property) return 0;
-    cIGZVariant* value = property->GetPropertyValue();
-    if (value->GetType() == 0x8004) return value->RefUint16()[index];
-    return value->RefUint32()[index];
+    return sc4::GetTripCapacity(const_cast<cISCPropertyHolder*>(holder), index);
 }
 
 void cSC4TrafficSimulator::SetTripCapacity(cISCPropertyHolder* holder, std::uint32_t index, std::uint32_t valueToSet) {
-    cISCProperty* property = holder->GetProperty(kTripCapacityProperty);
-    if (!property) {
-        auto* created = new cSCProperty(kTripCapacityProperty);
-        std::uint16_t zeros[12] = {};
-        created->GetPropertyValue()->RefUint16(zeros, 12);
-        holder->AddProperty(created, false);   // the holder takes the only reference
-        property = created;
-    }
-    cIGZVariant* value = property->GetPropertyValue();
-    if (value->GetType() == 0x8004) {
-        std::uint16_t* narrow = const_cast<std::uint16_t*>(value->RefUint16());
-        if (valueToSet < 0xffff) {
-            narrow[index] = std::uint16_t(valueToSet);
-            return;
-        }
-        std::uint32_t widened[12];
-        for (int i = 0; i < 12; ++i) widened[i] = narrow[i];
-        value->RefUint32(widened, 12);
-    }
-    const_cast<std::uint32_t*>(value->RefUint32())[index] = valueToSet;
+    sc4::SetTripCapacity(holder, index, valueToSet);
 }
 
 // ---- neighbour geometry ------------------------------------------------------------------------------------

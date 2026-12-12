@@ -186,6 +186,8 @@ struct MeshSpec {
     cS3DVector3 boundsMax{1, 1, 1};
     // a real model resource stores the *packed* format id (the value the processor compares against)
     std::uint32_t format = std::uint32_t(nRZSimGL::PackStandardVertexFormat(int(s3d::kModelProcessorAcceptedFormat)));
+    // the port's model loader: format 10 (xyz, colour, uv; stride 0x18) converted from this file format
+    std::uint32_t sourceFormat = 0;
 };
 
 // The real mesh list, with its reference count visible to the test (the member is protected in the port).
@@ -234,12 +236,14 @@ struct MeshFixture {
 
         auto* array = new s3d::cS3DVertexArray();
         array->format = spec.format;
-        array->stride = 0x14;
+        array->sourceFormat = spec.sourceFormat;
+        const bool converted = spec.format == 10 && spec.sourceFormat != 0;
+        array->stride = converted ? 0x18 : 0x14;
         array->count = std::uint16_t(vertexCount);
         array->data.assign(std::size_t(array->count) * array->stride, 0);
         for (int v = 0; v < vertexCount; ++v) {
             std::memcpy(array->data.data() + std::size_t(v) * array->stride, &spec.positions[std::size_t(v) * 3], 12);
-            std::memcpy(array->data.data() + std::size_t(v) * array->stride + 12, &spec.uvs[std::size_t(v) * 2], 8);
+            std::memcpy(array->data.data() + std::size_t(v) * array->stride + (converted ? 0x10 : 12), &spec.uvs[std::size_t(v) * 2], 8);
         }
         array->boundsMin[0] = spec.boundsMin.x;
         array->boundsMin[1] = spec.boundsMin.y;
@@ -422,6 +426,38 @@ void TestSetModelReplacesModel() {
     CHECK(static_cast<TestMesh*>(first.mesh)->RefCount() == 1);
     CHECK(static_cast<TestMesh*>(second.mesh)->RefCount() == 1);
     CHECK(s3d::MeshRecordAt(*second.mesh, 0).vertexArray == secondOriginal);
+}
+
+// The port's loader-converted arrays (format 10 from the file format): accepted when the file was position + uv, the uv
+// read after the colour; a converted array from any other file format is refused like the original's.
+void TestSetModelConvertedArrays() {
+    const std::uint32_t accepted = std::uint32_t(nRZSimGL::PackStandardVertexFormat(int(s3d::kModelProcessorAcceptedFormat)));
+    {
+        MeshSpec spec = TriangleSpec();
+        spec.format = 10;
+        spec.sourceFormat = accepted;
+        MeshFixture fixture({spec});
+        FakeModel model;
+        model.mesh = fixture.mesh;
+        s3d::cS3DModelProcessor processor;
+        CHECK(processor.SetModel(&model));
+        const s3d::cS3DVertexArray* converted = s3d::MeshRecordAt(*fixture.mesh, 0).vertexArray;
+        CHECK(converted != fixture.originals[0] && converted->format == 10 && converted->stride == 0x18);
+        float uv[2] = {};
+        std::memcpy(uv, converted->data.data() + 0x18 + 0x10, 8);   // vertex 1
+        CHECK(uv[0] == spec.uvs[2] && uv[1] == spec.uvs[3]);
+    }
+    {
+        MeshSpec spec = TriangleSpec();
+        spec.format = 10;
+        spec.sourceFormat = std::uint32_t(nRZSimGL::PackStandardVertexFormat(10));   // the file had colours
+        MeshFixture fixture({spec});
+        FakeModel model;
+        model.mesh = fixture.mesh;
+        s3d::cS3DModelProcessor processor;
+        CHECK(!processor.SetModel(&model));
+        CHECK(s3d::MeshRecordAt(*fixture.mesh, 0).vertexArray == fixture.originals[0]);
+    }
 }
 
 void TestSetModelFailures() {
@@ -769,6 +805,7 @@ int main() {
     TestDestructorRestoresArrays();
     TestSetModelReplacesModel();
     TestSetModelFailures();
+    TestSetModelConvertedArrays();
     TestCreateVertexNormals();
     TestLightModel();
     TestSortMeshes();

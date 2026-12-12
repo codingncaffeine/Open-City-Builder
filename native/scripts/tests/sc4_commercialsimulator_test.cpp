@@ -3,23 +3,44 @@
 
 #include "rz/PortMemoryStreams.h"
 #include "rz/cRZMessage2Standard.h"
+#include "sc4/BuildingOccupant.h"
 #include "sc4/CommercialSimulator.h"
 
 static int failures = 0;
 #define CHECK(c) do { if (!(c)) { std::printf("FAIL line %d: %s\n", __LINE__, #c); ++failures; } } while (0)
 using namespace sc4;
 
-struct FakeChange final : ICommercialChange {
-    int kind = 3;
+// A building as the occupant message carries it (QueryInterface cISC4BuildingOccupant); its profile purpose decides.
+struct FakeBuilding final : cISC4BuildingOccupant {
+    BuildingProfile profile;
+    cRZString name;
+    float completion = 1.0f;
+    int releases = 0;
+    FakeBuilding() { profile.purpose = 3; }
     bool QueryInterface(std::uint32_t iid, void** out) override {
-        if (iid != kIIDNetworkChange) return false;
-        *out = this;
+        if (iid != kGZIID_cISC4BuildingOccupant) return false;
+        *out = static_cast<cISC4BuildingOccupant*>(this);
         return true;
     }
     std::uint32_t AddRef() override { return 1; }
     std::uint32_t Release() override { ++releases; return 1; }
-    const int* GetKind() override { return &kind; }
-    int releases = 0;
+    cISC4Occupant* AsOccupant() override { return nullptr; }
+    std::uint32_t GetBuildingType() const override { return 0; }
+    void SetBuildingType(std::uint32_t) override {}
+    std::int32_t GetBuildingAge() const override { return 0; }
+    void SetBuildingAge(std::int32_t) override {}
+    void SetBoundingBox(const float*, const float*) override {}
+    const float& GetCompletionPercent() override { return completion; }
+    void SetCompletionPercent(float) override {}
+    const BuildingProfile& GetBuildingProfile() const override { return profile; }
+    const cRZString& GetBuildingName() const override { return name; }
+    const cRZString& GetExemplarName() const override { return name; }
+    std::int32_t GetOrientation() const override { return 0; }
+    bool SetOrientation(std::int32_t) override { return false; }
+    bool IsLit() const override { return false; }
+    void SetLit(bool) override {}
+    void SetName(const cRZString&) override {}
+    bool GetName(cRZString&) override { return false; }
 };
 
 struct FakeHost final : ICommercialHost {
@@ -66,8 +87,8 @@ int main() {
     CHECK(sim->DoMessage(tick) && sim->State() == 3 && host.fills == (std::vector<int>{2, 3}));
     CHECK(sim->DoMessage(tick) && sim->State() == 3);
 
-    // a kind-3 change message sets the dirty flag; the next idle tick restarts the cycle
-    FakeChange change;
+    // a commercial building (profile purpose 3) inserted sets the dirty flag; the next idle tick restarts the cycle
+    FakeBuilding change;
     auto* msg = new cRZMessage2Standard();
     msg->AddRef();
     msg->SetType(kMessageCommercialChangeA);
@@ -75,7 +96,7 @@ int main() {
     msg->SetVoid1(&change);
     CHECK(sim->DoMessage(msg) && sim->IsDirty() && change.releases == 1);
     CHECK(sim->DoMessage(tick) && sim->State() == 0 && !sim->IsDirty());
-    change.kind = 1;
+    change.profile.purpose = 1;   // a residential building does not
     CHECK(sim->DoMessage(msg) && !sim->IsDirty());
 
     // stream header: version 1 then the flag byte (true unless clean and in state 3)

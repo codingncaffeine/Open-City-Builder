@@ -32,6 +32,8 @@
 #include "gz/WinSlider.h"
 #include "gz/WinText.h"
 #include "gz/GZCOMDirector.h"
+#include "gz/RZServices.h"
+#include "rz/LanguageManager.h"
 #include "gz/WinCtrlFactory.h"
 #include "sc4/Ordinance.h"
 #include "sc4/SubBudgetWindow.h"
@@ -151,28 +153,26 @@ private:
     NeighborsBudget neighbors_;
 };
 
-std::string Group(std::int64_t value) {
-    std::string digits = std::to_string(value < 0 ? -value : value), out;
-    for (std::size_t i = 0; i < digits.size(); ++i) {
-        if (i && (digits.size() - i) % 3 == 0) out += ',';
-        out += digits[i];
-    }
-    return out;
-}
-
-// RZ::LM() -> GetLanguageUtility(0): the English money / number format.
-class EnglishFormatter final : public sc4::ILanguageFormatter {
+// SC4MakeMoneyString (Windows 0x005f9ab0), SC4MakeFormattedMoneyString (0x005f9b50) and the number strings: the language
+// manager's utility for the current language, RZ::LM() -> GetLanguageUtility(0), formats them (its grouping, separators
+// and where the currency symbol goes).
+class LanguageFormatter final : public sc4::ILanguageFormatter {
 public:
     void FormatMoney(std::int64_t value, cIGZString& out, const cRZString& symbol) override {
-        out.AssignFromCString(((value < 0 ? "-" : "") + std::string(symbol.ToChar()) + Group(value)).c_str());
+        if (cIGZLanguageUtility* utility = Utility()) utility->MakeMoneyString(value, out, &symbol);
     }
     void FormatMoney(double value, cIGZString& out, const cIGZString& format, const cRZString& symbol) override {
-        char buffer[64];
-        const char* f = format.ToChar();
-        std::snprintf(buffer, sizeof buffer, (f && std::strchr(f, '%')) ? f : "%.0f", value < 0 ? -value : value);
-        out.AssignFromCString(((value < 0 ? "-" : "") + std::string(symbol.ToChar()) + buffer).c_str());
+        if (cIGZLanguageUtility* utility = Utility()) utility->MakeFormattedMoneyString(value, out, format, &symbol);
     }
-    void FormatNumber(std::int64_t value, cRZString& out) override { out = cRZString(((value < 0 ? "-" : "") + Group(value)).c_str()); }
+    void FormatNumber(std::int64_t value, cRZString& out) override {
+        if (cIGZLanguageUtility* utility = Utility()) utility->MakeNumberString(value, out);
+    }
+
+private:
+    static cIGZLanguageUtility* Utility() {
+        cIGZLanguageManager* manager = RZ::LM();
+        return manager ? manager->GetLanguageUtility(0) : nullptr;
+    }
 };
 
 class BudgetWindow final : public sc4::IBudgetUIWindow {
@@ -367,7 +367,7 @@ private:
 void SetBudgetViewWindow(cIGZWin* view) { g_view = view; }
 
 void InstallLanguageFormatter() {
-    static EnglishFormatter formatter;
+    static LanguageFormatter formatter;
     sc4::SetLanguageFormatter(&formatter);
 }
 

@@ -219,7 +219,10 @@ bool cHitIniFile::ProcessPackedDBSegmentEntry(std::uint32_t segmentId, const cRZ
 
 bool cHitIniFile::ProcessDBSegmentsEntryCreate(std::uint32_t segmentId, const cRZString& value) {
     Ref<cIHitDirectoryDBSegment> segment;
-    if (!host_->CreateInstance(ToUint(value), kGZIID_cIHitDirectoryDBSegment, segment.Out())) return false;
+    const bool created = host_->CreateInstance(ToUint(value), kGZIID_cIHitDirectoryDBSegment, segment.Out());
+    static const bool trace = std::getenv("SC4_HITDEBUG") != nullptr;
+    if (trace) std::fprintf(stderr, "hit: segment %08x create class '%s' -> %d\n", segmentId, value.ToChar(), int(created));
+    if (!created) return false;
     segment.ptr->SetOptions(true, true);
     segment.ptr->SetAllowTextAsKeys(allowTextAsKeys_);
     if (cIHitMan* hitMan = host_->HitManager()) hitMan->AddDBSegment(segmentId, segment.ptr->GetSegment());

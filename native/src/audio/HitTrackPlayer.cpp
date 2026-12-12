@@ -421,8 +421,9 @@ bool cHitTrackPlayer::UpdatePatch() {  // @ 0x10048082a
         }
         channelRegs_->SetRegisterValue(static_cast<std::int32_t>(kRegLoopFlag),
                                        GetRegisterValue(static_cast<std::int32_t>(kRegLoopFlag)), false);
-        SemRefresh();
     }
+    // Windows 0x0093bada: every path that keeps the patch ends in UpdateVolPan, then the pitch
+    UpdateVolPan();
     UpdatePitch();
     return true;
 }

@@ -2,6 +2,8 @@
 // SetActiveAutomaton / the script references), its popup and the popup's window procedure, the drive (ActivateSituation /
 // StartJoyride / InitiatePlayerDriveMode), the target choice, the per-tick checks and the result handlers. The i386
 // addresses of the Mac build are given per function; the field offsets in the comments are the 64-bit ones of the header.
+#include <cstdio>
+#include <cstdlib>
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -190,6 +192,7 @@ bool cSC4CitySituationManager::DoMessage(cIGZMessage2* message) {
             if (host) HandleRemoveOccupant(host->OccupantOfMessage(standard.GetVoid1()));
             return true;
         case kSituationMsgOccupantInserted:
+            if (std::getenv("SC4_SITDEBUG")) std::fprintf(stderr, "situations: occupant inserted, type %08x\n", unsigned(standard.GetData3()));
             if (host) HandleInsertOccupant(host->OccupantOfMessage(standard.GetVoid1()));
             return true;
         case kSituationMsgMissionActorSet: {

@@ -30,6 +30,14 @@ int main() {
     // Sprintf
     cRZString f; f.Sprintf("%u/%u/%4u", 7u, 4u, 2005u); assert(f.str() == "7/4/2005");
     f.Sprintf("%s-%d", "ab", 42); assert(f.str() == "ab-42");
+    // the original's formatter (Windows 0x0090f574): a %s precision and width count UTF-8 glyphs (\xc3\xa9 is one glyph)
+    f.Sprintf("[%-4s]", "\xc3\xa9"); assert(f.str() == "[\xc3\xa9   ]");
+    f.Sprintf("[%4s]", "\xc3\xa9" "a"); assert(f.str() == "[  \xc3\xa9" "a]");
+    f.Sprintf("[%.2s]", "\xc3\xa9" "ab"); assert(f.str() == "[\xc3\xa9" "a]");
+    f.Sprintf("[%*s|%-*.*s]", 3, "x", 4, 1, "yz"); assert(f.str() == "[  x|y   ]");
+    f.Sprintf("%5d|%-4x|%08.3f|%c|%lld|%I64u|%%|%s", -42, 255u, 3.14159, 'q', -5000000000ll, 7ull, static_cast<const char*>(nullptr));
+    assert(f.str() == "  -42|ff  |0003.142|q|-5000000000|7|%|(null)");
+    f.Sprintf("%lu %zu %ld", 4000000000ul, static_cast<std::size_t>(12), -7l); assert(f.str() == "4000000000 12 -7");
     // sub-strings
     cRZString m("0123456789");
     assert(m.Left(3).str() == "012" && m.Left(99).str() == "0123456789");

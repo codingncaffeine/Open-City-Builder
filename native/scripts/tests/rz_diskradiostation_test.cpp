@@ -32,6 +32,7 @@
 #include <sys/time.h>
 #include <unistd.h>
 
+#include "platform/CrtRand.h"
 #include "rz/DiskRadioStation.h"
 #include "rz/Radio.h"
 #include "rz/cRZString.h"
@@ -103,7 +104,7 @@ struct FakeRadio final : cIGZRadio {
 // The libc++ std::random_shuffle both the constructor and ShuffleCycle/ShufflePlayList use.
 std::vector<std::int32_t> ReferenceShuffle(std::vector<std::int32_t> values) {
     for (std::size_t i = 1; i < values.size(); ++i) {
-        const std::size_t j = static_cast<std::size_t>(std::rand()) % (i + 1);
+        const std::size_t j = static_cast<std::size_t>(platform::CrtRand()) % (i + 1);
         if (i != j) std::swap(values[i], values[j]);
     }
     return values;
@@ -256,7 +257,7 @@ int main() {
     // 2. Construction, QueryInterface and the reference count.
     // -------------------------------------------------------------------------------------------------------------
     {
-        std::srand(0);
+        platform::CrtSrand(0);
         auto* station = new cRZDiskRadioStation();
         CHECK_EQ(station->RefCount(), 0u);
         CHECK(station->IsOnTheAir());
@@ -458,7 +459,7 @@ int main() {
         for (int seed = 0; seed < 40; ++seed) {
             const std::string previousLast = previous.back().str();
             const std::vector<std::string> before = Sorted(station->MusicPlaylist());
-            std::srand(seed);
+            platform::CrtSrand(seed);
             CHECK(station->ShufflePlaylist(0));
             CHECK_EQ(Sorted(station->MusicPlaylist()), before);
             CHECK(station->MusicPlaylist().front().str() != previousLast);
@@ -675,11 +676,11 @@ int main() {
         int constructionSeed = 0;
         std::vector<std::int32_t> order;
         for (;; ++constructionSeed) {
-            std::srand(constructionSeed);
+            platform::CrtSrand(constructionSeed);
             order = ReferenceShuffle({0, 1, 2, 3});
             if (order[0] != kRZRadioCycleMusic && order[1] != kRZRadioCycleJingle) break;
         }
-        std::srand(constructionSeed);
+        platform::CrtSrand(constructionSeed);
         auto* station = new cRZDiskRadioStation();
         CHECK_EQ(station->CycleOrder(), order);
         station->SetRadio(&radio);
@@ -714,21 +715,21 @@ int main() {
 
         // After the delay the cycle order advances by one and (unless the jingle cycle is drawn) a selection plays.
         const std::int32_t nextCycle = order[1];
-        std::srand(0);
+        platform::CrtSrand(0);
         if (nextCycle == kRZRadioCycleDj) {
             int gateSeed = 0;
             for (;; ++gateSeed) {
-                std::srand(gateSeed);
-                if (std::rand() % 100 < static_cast<int>(kRZRadioDjPercent)) break;
+                platform::CrtSrand(gateSeed);
+                if (platform::CrtRand() % 100 < static_cast<int>(kRZRadioDjPercent)) break;
             }
-            std::srand(gateSeed);
+            platform::CrtSrand(gateSeed);
         } else if (nextCycle == kRZRadioCycleCommercial) {
             int gateSeed = 0;
             for (;; ++gateSeed) {
-                std::srand(gateSeed);
-                if (std::rand() % 100 < static_cast<int>(kRZRadioCommercialPercent)) break;
+                platform::CrtSrand(gateSeed);
+                if (platform::CrtRand() % 100 < static_cast<int>(kRZRadioCommercialPercent)) break;
             }
-            std::srand(gateSeed);
+            platform::CrtSrand(gateSeed);
         }
         g_ticks = 5001;
         radio.played.clear();
@@ -764,12 +765,12 @@ int main() {
         // without advancing, and it does advance when the draw is above 75.
         int musicFirstSeed = 0;
         for (;; ++musicFirstSeed) {
-            std::srand(musicFirstSeed);
+            platform::CrtSrand(musicFirstSeed);
             if (ReferenceShuffle({0, 1, 2, 3})[0] == kRZRadioCycleMusic) break;
         }
         Fixture fixture("rz_drs_repeat");
         fixture.WriteSolo();
-        std::srand(musicFirstSeed);
+        platform::CrtSrand(musicFirstSeed);
         auto* station = new cRZDiskRadioStation();
         station->SetRadio(&radio);
         WireDirectories(station, fixture.Station("Solo"), fixture.Commercials());
@@ -779,13 +780,13 @@ int main() {
         // Force a repeating draw (< 75) and check that the cycle index stays at 0.
         int repeatSeed = 0;
         for (;; ++repeatSeed) {
-            std::srand(repeatSeed);
-            if (std::rand() % 100 < static_cast<int>(kRZRadioMusicRepeatPercent)) break;
+            platform::CrtSrand(repeatSeed);
+            if (platform::CrtRand() % 100 < static_cast<int>(kRZRadioMusicRepeatPercent)) break;
         }
         g_ticks = 1000;
         CHECK(station->OnIdle());            // starts the timer
         g_ticks = 5001;
-        std::srand(repeatSeed);
+        platform::CrtSrand(repeatSeed);
         radio.played.clear();
         CHECK(station->OnIdle());
         CHECK_EQ(station->CycleIndex(), 0);
@@ -795,13 +796,13 @@ int main() {
         // A draw of 75 or more advances the cycle order instead.
         int advanceSeed = 0;
         for (;; ++advanceSeed) {
-            std::srand(advanceSeed);
-            if (std::rand() % 100 >= static_cast<int>(kRZRadioMusicRepeatPercent)) break;
+            platform::CrtSrand(advanceSeed);
+            if (platform::CrtRand() % 100 >= static_cast<int>(kRZRadioMusicRepeatPercent)) break;
         }
         g_ticks = 6000;
         CHECK(station->OnIdle());
         g_ticks = 11000;
-        std::srand(advanceSeed);
+        platform::CrtSrand(advanceSeed);
         CHECK(station->OnIdle());
         CHECK_EQ(station->CycleIndex(), 1);
         delete station;
@@ -812,18 +813,18 @@ int main() {
     //     was the music cycle, 0).
     // -------------------------------------------------------------------------------------------------------------
     {
-        std::srand(0);
+        platform::CrtSrand(0);
         auto* station = new cRZDiskRadioStation();
         std::vector<std::int32_t> previous = station->CycleOrder();
         for (int round = 0; round < 30; ++round) {
             const std::int32_t previousLast = previous.back();
-            std::srand(round);
+            platform::CrtSrand(round);
             std::vector<std::int32_t> expected = ReferenceShuffle(previous);
             if (previousLast != 0 && expected.front() == previousLast) {
                 expected.front() = expected.back();
                 expected.back() = previousLast;
             }
-            std::srand(round);
+            platform::CrtSrand(round);
             station->ShuffleCycle();
             CHECK_EQ(station->CycleOrder(), expected);
             std::vector<std::int32_t> sorted = station->CycleOrder();

@@ -16,6 +16,7 @@
 #pragma once
 #include "platform/Hook.h"
 #include <bitset>
+#include <memory>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -23,6 +24,8 @@
 #include <vector>
 
 #include "sc4/App.h"
+
+class cRZTextFile;
 
 namespace sc4 {
 
@@ -84,7 +87,10 @@ struct ConfigRuleServices {
     platform::Hook<"ConfigRuleServices::gatherInformation", void(ConfigInformation& info, cSC4RenderProperties* properties)> gatherInformation;
     platform::Hook<"ConfigRuleServices::dataDirectory", std::string()> dataDirectory;       // SL::DataDirectory, with its trailing separator
     platform::Hook<"ConfigRuleServices::userDataDirectory", std::string()> userDataDirectory;   // SL::UserDataDirectory, with its trailing separator
-    platform::Hook<"ConfigRuleServices::firstTime", bool()> firstTime;                  // the preference byte +0xf0c (video auto-configure): "prefsFirstTime"
+    platform::Hook<"ConfigRuleServices::firstTime", bool()> firstTime;
+    // the "-writeLog" switch's value (true when the switch is present)
+    platform::Hook<"ConfigRuleServices::writeLogSwitch", bool(std::string& value)> writeLogSwitch;
+    platform::Hook<"ConfigRuleServices::preferences", const std::uint8_t*()> preferences;   // cISC4App vslot 0x98 (null without an app)                  // the preference byte +0xf0c (video auto-configure): "prefsFirstTime"
 };
 ConfigRuleServices& GetConfigRuleServices();
 
@@ -103,6 +109,8 @@ bool ParseConfigRuleFiles(const std::vector<std::pair<std::string, bool>>& files
 
 class cSC4ConfigRuleManager final : public IVideoOptionStore {
 public:
+    cSC4ConfigRuleManager();
+    ~cSC4ConfigRuleManager();
     static constexpr std::uint32_t kCLSID = 0x0a1d8285, kIID = 0x0a1d8284;
 
     // IVideoOptionStore = cISC4ConfigRuleManager: vslots 0xc Init, 0x10 SetOptionsFromConfiguration, 0x18
@@ -132,6 +140,10 @@ public:
     std::vector<cSC4OptionGroup>& MutableGroups() { return groups_; }
     const std::vector<std::string>& Applied() const { return applied_; }   // dev: the rule names ApplyRules took, in order
     bool UsedFallbackRules() const { return fallback_; }
+    const std::string& LogPath() const { return logPath_; }   // the configuration log written by SetOptionsFromConfiguration
+
+    void LogConfigInfo();                                        // Windows 0x007cef40
+    void LogOptionsAndProperties();                              // Windows 0x007ce260
 
 private:
     std::vector<cSC4ConfigRule> rules_;          // +0xc
@@ -140,6 +152,9 @@ private:
     cSC4RenderProperties* properties_ = nullptr; // +0x40
     std::vector<std::string> applied_;
     bool fallback_ = false;
+    std::unique_ptr<cRZTextFile> log_;           // +0x6c: "<computer name>-config-log.txt"
+    std::string logPath_;
+    void LogLine(const char* format, ...);       // +0x58 Sprintf, then cRZTextFile::WriteLine (CRLF)
 };
 
 }  // namespace sc4

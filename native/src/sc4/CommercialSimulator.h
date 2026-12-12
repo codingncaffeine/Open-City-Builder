@@ -23,18 +23,13 @@ constexpr std::uint32_t kDeveloperTypeCommercialLow = 0x3320, kDeveloperTypeComm
 constexpr std::uint32_t kCommercialProximityGridLow = 0x89d5b788, kCommercialProximityGridHigh = 0x89d5b6ef;
 constexpr std::uint32_t kMessageCommercialChangeA = 0x99ef1142, kMessageCommercialChangeB = 0x99ef1143;
 constexpr std::uint32_t kMessageIdleTick = 0x66956814, kMessageIdleTickWithData = 0x6695681a;
-constexpr std::uint32_t kCommercialNetworkChangeTag = 0x278128a0, kIIDNetworkChange = 0x87dda3a9;
+constexpr std::uint32_t kCommercialNetworkChangeTag = 0x278128a0;   // data 3 of an occupant message: a building
 
 class cISC4CommercialSimulator : public cIGZUnknown {
 public:
     virtual cSC4SimGrid<std::uint8_t>* GetProximityMap(std::uint32_t developerType) const = 0;
 };
 
-// Payload of the 0x278128a0 message (QueryInterface 0x87dda3a9): the kind is 3 for a road/network change.
-class ICommercialChange : public cIGZUnknown {
-public:
-    virtual const int* GetKind() = 0;
-};
 
 class ICommercialHost {
 public:

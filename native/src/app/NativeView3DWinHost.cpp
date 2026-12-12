@@ -792,7 +792,7 @@ struct StubView3DWin final : IView3DWinHost {
     bool MayorModeTerraforming() override { return native::BuiltinModOn("mayorterraform"); }
     std::uint32_t SimulationFrameCounter() override { return {}; }
     bool FilterUiCommandMessage(cGZMessage& message) override { return native::NativeTutorialFilterUiCommand(message); }
-    void TutorialCatalogOpened(cISC4WinCatalogView* catalog) override { native::NativeTutorialCatalogOpened(catalog); }
+    bool TutorialCatalogOpened(cISC4WinCatalogView* catalog) override { return native::NativeTutorialCatalogOpened(catalog); }
     void AfterButtonActivated() override { native::NativeTutorialAfterButton(); }
     bool SignsAndLabelsVisible() override { return native::NativeSignsAndLabelsVisible(); }
     bool HandleUrl(cIGZString* link) override { return link && native::NativeHtmlLinkDoURL(*link); }
@@ -818,7 +818,9 @@ struct StubView3DWin final : IView3DWinHost {
         native::AddAutomataToItemList(manager, items);
     }
     void InvokeCatalogItemCommand(std::uint32_t, std::uint32_t, bool) override {}   // unused: the view's InvokeCatalogItemCommand is whole
-    void ExecuteAcceleratorCommand(std::uint32_t command) override { native::ExecuteGameCommand(command); }
+    void ExecuteAcceleratorCommand(std::uint32_t command, std::uint32_t p1, std::uint32_t p2, std::uint32_t p3) override {
+        native::ExecuteGameCommandWithParameters(command, p1, p2, p3);
+    }
     // cSC4View3DWin::Update24HourClockHover (i386 0x00523ce0): while the clock button 0xaa75ca06 is hovered (button flag 0x2000) its
     // tip 0xaa771fd7 shows, in front, with the hour as the language utility writes it (MakeTimeString(hour, -1, -1)) in 0xaa771fc7;
     // otherwise the tip is hidden. (The PC panel has these windows; Update24HourClock's 0x29ee06d8 / 0x6a64e353 are the Mac panel's.)
@@ -853,6 +855,7 @@ struct StubView3DWin final : IView3DWinHost {
     void OnView3DShutdown() override { SL::OnView3DShutdown(); }
     void OnView3DInit() override { native::CityViewInit(); }   // SL::OnView3DInit with the view's objects
     void GetCityName(cIGZString& out) override { if (cSC4City* city = LoadedCity()) city->GetCityName(out); }
+    bool CityEstablished() override { cSC4City* city = LoadedCity(); return city && city->GetEstablished(); }
     int VisualTimeMode() override { return native::NativeVisualTimeMode(); }   // SL::sp24HourClock vslot 0x30
     // cSC4View3DWin::Update24HourClock (i386 0x00524274): the HUD clock. The text window 0x29ee06d8 gets the language utility's
     // time string; the clock picture 0x6a64e353 shows the hour's 37x37 frame of the sheet {0x856ddbac, 0x46a006b0, 0x13d14ca3}

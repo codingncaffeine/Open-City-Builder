@@ -1675,12 +1675,32 @@ void cSC4View3DWin::InvokeTertiaryMenu(std::uint32_t menuId, cIGZWin* sender, st
     tertiaryState_ = state;
     // i386 0x0052a5fc: a running tutorial hears about the palette (spCity vslot 0x148 -> IsTutorial / HandleCatalogMenu) before
     // the remembered scroll and selection come back: it flashes and points at its step's item (the water pump, the small park).
-    host_->TutorialCatalogOpened(catalog);
+    const bool tutorial = host_->TutorialCatalogOpened(catalog);
     if (state) {
         catalog->SetScrollPosition(state->scroll);
         catalog->SetSelectedItemByID(state->selected);
+        // Windows 0x007eb27f..0x007eb2f5: outside a tutorial the remembered item runs again (its tool comes back) when it is enabled
+        // and belongs to the current view level; otherwise the selection is cleared.
+        if (!tutorial && state->selected != 0) {
+            if (cISC4CatalogItem* item = catalog->GetSelectedItem()) {
+                const std::uint32_t type = item->GetItemType(), id = item->GetItemID();
+                if (item->GetEnabled() && !IsCatalogItemInAnotherViewLevel(type, id)) InvokeCatalogItemCommand(type, id, false);
+                else catalog->SetSelectedItemByID(0);
+            }
+        }
     }
     frame->Release();
+}
+
+// Windows 0x007e5960: the view level a catalog item works in (the subway tool 0x299237bf: 2, the pipe tool 0x2992f72c: 3, every
+// other item: 1) differs from the current one.
+bool cSC4View3DWin::IsCatalogItemInAnotherViewLevel(std::uint32_t itemType, std::uint32_t id) const {
+    std::uint32_t level = 1;
+    if (itemType == 0x4a2b2467u) {
+        if (id == 0x299237bfu) level = 2;
+        else if (id == 0x2992f72cu) level = 3;
+    }
+    return level != viewLevel_;
 }
 
 // InvokeSecondaryMenu with a catalog (0x10078d762): the catalog palette in the secondary slot. The callout and the catalog are set up
@@ -3560,9 +3580,10 @@ bool cSC4View3DWin::DoMessage(cGZMessage& message) {                         // 
                 if (ProcessKeyUp(key, modifiers)) return true;
                 handled = false;
             }
-            std::uint32_t command = 0;
-            if (!keyAccelerator_ || !keyAccelerator_->TestForAccelerator(key, modifiers, handled, command)) return false;
-            if (host_) host_->ExecuteAcceleratorCommand(command);
+            cGZMessage accelerator;   // the command id and its three parameters (Windows: the message overload, vslot 0x24)
+            if (!keyAccelerator_ || !keyAccelerator_->TestForAccelerator(key, modifiers, handled, accelerator)) return false;
+            if (host_) host_->ExecuteAcceleratorCommand(accelerator.type, static_cast<std::uint32_t>(accelerator.param1),
+                                                        static_cast<std::uint32_t>(accelerator.param2), static_cast<std::uint32_t>(accelerator.param3));
             return true;
         }
     } else if (message.type == kMsgViewCheatCode) {          // 0x230e27ac
@@ -3847,7 +3868,14 @@ void cSC4View3DWin::DoPostCityInit() {
         if (simulatorToPause_) simulatorToPause_->AddRef();
     }
     if (host_) host_->PostCityInit();
+    // Windows 0x007ed11f: SetZoomLimits(0, 5), which caps the view at zoom 4 when the texture quality preference is the lowest
+    // (VirtualZoomLimit) and clamps the zoom the city opened at. The original calls it first, with its camera already set up
+    // by DoPreCityInit; here the host attaches the camera in PostCityInit, so the call follows it.
+    SetZoomLimits(0, 5);
     UpdateDayNightButtons();   // i386 0x0052bac8, after the clock took the preferred visual time mode
+    // Windows 0x007ed325: the panel buttons follow the loaded city, as on establishing and obliterating it.
+    if (host_ && host_->CityEstablished()) DoCityEstablished();
+    else DoCityObliterated();
     // i386 0x0052c100: the city situations tool joins the persistent tools (vslot 0x70 AddPersistentViewInputControl).
     auto* situations = new cSC4ViewInputControlCitySituations();
     situations->AddRef();

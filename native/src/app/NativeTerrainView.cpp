@@ -561,40 +561,36 @@ bool AttachTerrainView(sc4::cSC43DRender& render, sc4::cSTETerrain& terrain, gd:
         view = new sc4::cSTETerrainView3D(&host);
         view->AddRef();
     }
-    {   // the normals, cliffs, surface textures and colours are derived data (the file stores altitudes and flags only): compute
-        // them for the whole grid, in DoPostCityInit's order (0x10073847e: CalculateNormalsAndAssignCliffTextures, then
-        // AssignSurfaceTexturesAndColors)
-        sc4::TerrainRect all{0, 0, static_cast<std::int32_t>(terrain.CellCountX()), static_cast<std::int32_t>(terrain.CellCountZ())};
-        terrain.CalculateNormalsAndAssignCliffTextures(all);
-        terrain.AssignSurfaceTexturesAndColors(all);
-        if (std::getenv("SC4_DEBUG")) {
-            const auto& verts = terrain.Vertices();
-            for (std::size_t idx : {std::size_t(129 * 64 + 64), std::size_t(129 * 30 + 40), std::size_t(129 * 100 + 90)}) {
-                if (idx >= verts.size()) continue;   // a small city's grid (65 x 65) has fewer vertices
-                const auto& v = verts[idx];
-                std::fprintf(stderr, "terrain vertex %zu alt %.1f surface:", idx, v.altitude);
-                for (int k = 0; k < 0x12; ++k) std::fprintf(stderr, " %02x", v.surface[k]);
-                std::fprintf(stderr, "\n");
-            }
-        }
-    }
+    // DoPostCityInit (Windows 0x00749540, the renderer's 0x26d31ec1 handler 0x007cb0b0 calls it through terrain vslot 0xa0): the
+    // terrain takes its view (the original makes or reuses +0xe8; here the link to the view chosen above) and runs its own
+    // DoPostCityInit in the original's order: the zoom, the view's Init, the display on, the land simulator's catch-up
+    // (weather vslot 0x14), the normals and cliff textures, the surface textures and colors (they are derived data: the file
+    // stores altitudes and flags only), and the view's three overlay managers and wave system.
     g_selectionRender = &render;
-    const bool ok = view->Init(&terrain);
-    std::printf("city view: terrain view %s\n", ok ? "up" : "FAILED");
-    if (!ok) return false;
     g_terrainView = view;
     // A cell whose hidden-triangle flags change (a road, a lot texture or a foundation came or went) gets its two triangles
     // again: the original's terrain writes the view's index table itself (cSTETerrainView3D::SetTriangleIndicesForCell).
     terrain.SetCellChangedCallback([](std::uint32_t z, std::uint32_t x) {
         if (g_terrainView) g_terrainView->SetTriangleIndicesForCell(static_cast<int>(z), static_cast<int>(x));
     });
-    // DoPostCityInit's hook-up: the terrain gets its view and redisplays from here on (brushes, levelling, reconcile).
     static TerrainViewLink* link = nullptr;
     delete link;
     link = new TerrainViewLink(*view);
     if (g_retiredTerrainView) { g_retiredTerrainView->Release(); g_retiredTerrainView = nullptr; }
     terrain.SetView(link);
-    terrain.SetDisplayEnabled(true);
+    const bool ok = terrain.DoPostCityInit();
+    std::printf("city view: terrain view %s\n", ok ? "up" : "FAILED");
+    if (!ok) { g_terrainView = nullptr; return false; }
+    if (std::getenv("SC4_DEBUG")) {
+        const auto& verts = terrain.Vertices();
+        for (std::size_t idx : {std::size_t(129 * 64 + 64), std::size_t(129 * 30 + 40), std::size_t(129 * 100 + 90)}) {
+            if (idx >= verts.size()) continue;   // a small city's grid (65 x 65) has fewer vertices
+            const auto& v = verts[idx];
+            std::fprintf(stderr, "terrain vertex %zu alt %.1f surface:", idx, v.altitude);
+            for (int k = 0; k < 0x12; ++k) std::fprintf(stderr, " %02x", v.surface[k]);
+            std::fprintf(stderr, "\n");
+        }
+    }
     // AddViewObject's list ids: 2 = drawn before the static view (view pass 0: the terrain), 0 = after it (view pass 2: the water)
     render.AddViewObject(new PassObject(render, *view, 0), 2, 100);
     render.AddViewObject(new PassObject(render, *view, 1), 0, 100);

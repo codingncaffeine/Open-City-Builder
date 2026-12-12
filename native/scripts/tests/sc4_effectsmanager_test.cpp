@@ -72,7 +72,7 @@ public:
     int CellCountX() const override { return 8; }
     int CellCountZ() const override { return 6; }
     float TerrainHeight(float, float) override { return 0.0f; }
-    float WaterHeight(float, float) override { return 0.0f; }
+    float NearestGridHeight(float, float) override { return 0.0f; }
     void TerrainNormal(float, float, cS3DVector3& out) override { out = cS3DVector3{}; }
     float WaterLevel() const override { return 0.0f; }
     int refs = 0;

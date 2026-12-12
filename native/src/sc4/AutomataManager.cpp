@@ -319,7 +319,7 @@ bool cSC4AutomataManager::StaticInit() {
             g_host->RegisterCheat(kCheatNoCsi, "NoCSI");
             g_host->RegisterCheat(kCheatGhostModels, "Casper");
         }
-        ReadTuningParametersImpl();
+        ReadTuningParameters();   // Windows 0x00513a44
     }
     ++snStaticInstanceCount;
     return true;

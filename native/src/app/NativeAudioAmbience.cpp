@@ -21,10 +21,12 @@
 #include <unordered_map>
 #include <vector>
 
+#include "audio/FreshPlayer.h"
 #include "app/NativeCity.h"
 #include "app/NativeCitySystems.h"
 #include "app/NativeLotConstruction.h"
 #include "audio/AudioServices.h"
+#include "audio/interfaces/cIFreshPlayer.h"
 #include "gz/GZCOMDirector.h"
 #include "gz/GZFramework.h"
 #include "gz/RZServices.h"
@@ -406,6 +408,26 @@ void InstallAmbienceHosts() {
     sc4::SetAmbienceStateHost(&state);
     sc4::SetAmbienceWorld(&occupants);
     sc4::SetAmbienceCellWorld(&cells);
+}
+
+// Kit: the ambience manager's layers and their freshness scores (loaded = a player made for it, playing = its player plays).
+void NativeAmbienceReport() {
+    SC4Audio::cSC4AudioAmbienceManager* manager = GetSC4AudioCOMDirector() ? GetSC4AudioCOMDirector()->AmbienceManager() : nullptr;
+    if (!manager) { std::printf("ambience: no manager\n"); return; }
+    std::size_t scores = 0, active = 0, playing = 0, cells = 0, cellsPlaying = 0;
+    for (SC4Audio::cSC4AudioAmbienceLayer* layer : manager->Layers()) {
+        for (const SC4Audio::tFreshnessScore& score : layer->Scores()) {
+            ++scores;
+            active += score.active ? 1 : 0;
+            if (score.player && static_cast<cIFreshPlayer*>(score.player)->IsPlaying()) ++playing;
+            if (auto* player = score.player ? dynamic_cast<cFreshPlayer*>(static_cast<cIFreshPlayer*>(score.player)) : nullptr) {
+                cells += static_cast<std::size_t>(player->NumCellsBusy());
+                cellsPlaying += static_cast<std::size_t>(player->NumCellsPlaying());
+            }
+        }
+    }
+    std::printf("ambience: layers %zu scores %zu active %zu playing %zu cells busy %zu playing %zu\n", manager->LayerCount(), scores, active,
+                playing, cells, cellsPlaying);
 }
 
 }  // namespace native

@@ -748,7 +748,8 @@ public:
     virtual void PlayUISound(std::uint32_t sound) { (void)sound; }      // SL::spSS vslot 0x50(1, sound, 0, 0, 0) (AddRef / Release around it)
     virtual bool SignsAndLabelsVisible() { return true; }               // SL::spPropDeveloper vslot 0x50 AreSignsAndLabelsVisible
     // SL::spCity vslot 0x290 (tutorial system) vslot 0x40 (running) -> vslot 0x78(catalog): the tutorial follows an opened catalog
-    virtual void TutorialCatalogOpened(cISC4WinCatalogView* catalog) { (void)catalog; }
+    // true while a tutorial runs (it takes the palette: no remembered item is run again)
+    virtual bool TutorialCatalogOpened(cISC4WinCatalogView* catalog) { (void)catalog; return false; }
     // SL::spVehicleManager / spAircraftManager / spWatercraftManager (0 / 1 / 2): the earned-vehicle catalogs' source
     virtual cIGZUnknown* VehicleCatalogManager(int which) { (void)which; return nullptr; }
     // AddBuildingsToItemList (0x100791d86) / AddAutomataToItemList (0x100790e52): the native host builds both lists.
@@ -795,7 +796,9 @@ public:
     virtual void ProcessCheatCode(std::uint32_t id, const char* cmdLine) = 0;   // @ 0x10078526a (takes a cRZCmdLine)
     virtual void InvokeCatalogItemCommand(std::uint32_t item, std::uint32_t param, bool flag) = 0;   // @ 0x10078410a
     // spCommandServer vslot 0x28 + three empty parameters + vslot 0x98 ExecuteCommand (0x100784f1e).
-    virtual void ExecuteAcceleratorCommand(std::uint32_t command) = 0;
+    // Windows 0x007f3f58..0x007f3ff5: the command with the accelerator's three parameters appended (uint32 variants) to a set
+    // from the command server (vslot 0x14), executed with no output set.
+    virtual void ExecuteAcceleratorCommand(std::uint32_t command, std::uint32_t param1, std::uint32_t param2, std::uint32_t param3) = 0;
     virtual void Update24HourClockHover() = 0;                        // @ 0x1007858a2
     // Writes the frame counter into the draw context's native colour 1 (draw context +0x1c).
     virtual void SetDrawContextFrameMarker(void* drawContext, std::uint32_t frame) = 0;
@@ -805,6 +808,7 @@ public:
     virtual void OnView3DInit() = 0;                                  // SL::OnView3DInit (DoPreCityInit, after the model maker)
     // --- the panel refresh functions (UpdateCityName / UpdatePopulation / UpdateDayNightButtons / RemoveGUI)
     virtual void GetCityName(cIGZString& out) = 0;                    // SL::spCity vslot 0x60 (0x100787032)
+    virtual bool CityEstablished() { return false; }                  // the city's GetEstablished (Windows 0x007ed32a: SL::spCity vslot 0x58)
     virtual int VisualTimeMode() = 0;                                 // SL::sp24HourClock vslot 0x30 (0x10078aa70)
     virtual int CityPopulation() = 0;                                 // SL::spResidentialSim vslot 0x80 (0x100787fca)
     virtual std::int64_t CityFunds() = 0;                             // SL::spCity vslot 0x1a0 -> vslot 0x30 (0x1007887f6)
@@ -948,6 +952,7 @@ public:
     // @ 0x10078d1be: a tool palette beside `sender`'s button `alignId`, filled with `catalog`'s items.
     void InvokeTertiaryMenu(std::uint32_t menuId, cIGZWin* sender, std::uint32_t alignId, class cISC4WinCatalogView* catalog,
                             std::uint32_t backgroundImage, CatalogState* state);
+    bool IsCatalogItemInAnotherViewLevel(std::uint32_t itemType, std::uint32_t id) const;   // Windows 0x007e5960
     // @ 0x10078d762: the same in the secondary slot (another frame image and anchor; the catalog shows at most six rows).
     void InvokeSecondaryMenu(std::uint32_t menuId, cIGZWin* sender, std::uint32_t alignId, class cISC4WinCatalogView* catalog,
                              std::uint32_t backgroundImage, CatalogState* state);

@@ -11,6 +11,7 @@
 #include <unistd.h>
 #include <unordered_set>
 
+#include "platform/CrtRand.h"
 #include "gz/CommandParameterSet.h"
 #include "rz/cRZMessage2Standard.h"
 #include "rz/cRZString.h"
@@ -654,7 +655,7 @@ int main() {
         // (RandomDoubleRangeUniform), then for a seed that lands (flat ground, score 0.6 >= 0.3) one RandomDoubleUniform
         // (accepted for any u: 0.3 u < 0.7 * 0.5), then the new occupant's orientation (RandomSint32RangeUniform(0, 4)).
         s->Random().Seed(12345);
-        std::srand(1);
+        platform::CrtSrand(1);
         cRZRandom expect(12345);
         float seedX[2], seedZ[2];
         std::uint32_t orientation[2];

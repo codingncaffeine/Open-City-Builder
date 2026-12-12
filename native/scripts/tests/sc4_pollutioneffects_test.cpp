@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <vector>
 
+#include "platform/CrtRand.h"
 #include "rz/cRZMessage2Standard.h"
 #include "sc4/PollutionSimulator.h"
 #include "sc4/cSC4SimGrid.h"
@@ -119,12 +120,12 @@ int main() {
     CHECK(sim->EffectsVisible());
 
     // a clean city: no effects, worst values 0; the pass makes exactly one rand() call (the block iterator's reset)
-    std::srand(77);
+    platform::CrtSrand(77);
     sim->UpdatePollutionVisualEffect();
-    const int afterPass = std::rand();
-    std::srand(77);
-    std::rand();
-    CHECK(afterPass == std::rand());
+    const int afterPass = platform::CrtRand();
+    platform::CrtSrand(77);
+    platform::CrtRand();
+    CHECK(afterPass == platform::CrtRand());
     CHECK(host.made.empty());
     int x = -1, z = -1, v = -1;
     sim->GetWorstAirTract(x, z, v);

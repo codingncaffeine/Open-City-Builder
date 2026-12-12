@@ -74,7 +74,8 @@ bool cRZTextFile::ReadLine(cIGZString& out) {
 
 bool cRZTextFile::WriteLine(const void* data, std::uint32_t bytes) {
     if (!Write(data, bytes)) return false;
-    static const char narrow[] = "\n";
-    static const char wide[] = {'\n', 0};
-    return textMode_ == 2 ? Write(wide, 2) : Write(narrow, 1);
+    // Windows 0x009306de: CR LF (UTF-16 CR LF in a wide file)
+    static const char narrow[] = {'\r', '\n'};
+    static const char wide[] = {'\r', 0, '\n', 0};
+    return textMode_ == 2 ? Write(wide, 4) : Write(narrow, 2);
 }

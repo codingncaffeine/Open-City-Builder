@@ -38,6 +38,7 @@
 #include "sc4/SeaportDeveloper.h"
 #include "sc4/TrafficSimulator.h"
 #include "sc4/cSC4City.h"
+#include "sc4/cSTETerrain.h"
 #include "sc4/cSC4Demand.h"
 #include "sc4/cSC4ZoneManager.h"
 
@@ -75,6 +76,16 @@ void LocalAtCell(const char* name, double value, int x, int z) {
     if (H()->CreateAdviceSubject(&subject) && subject) subject->SetLocation(static_cast<float>(x), static_cast<float>(z));
     H()->SetLocal(name, value, subject);
     if (subject) subject->Release();
+}
+// SL::spTerrain: the city's terrain component.
+cSTETerrain* Terrain() {
+    cSC4City* city = HostCity();
+    cIGZUnknown* object = city ? city->GetComponent(CityComponent::Terrain) : nullptr;
+    void* serializable = nullptr;
+    if (!object || !object->QueryInterface(0xab953253, &serializable) || !serializable) return nullptr;
+    auto* terrain = static_cast<cSTETerrain*>(static_cast<cIGZSerializable*>(serializable));
+    static_cast<cIGZSerializable*>(serializable)->Release();
+    return terrain;
 }
 void LocalNone(const char* name, double value) { H()->SetLocal(name, value, nullptr); }
 // A subject naming an object (subject vslot 0x1c SetObject with the object's QueryInterface(1)); none without one.
@@ -163,9 +174,37 @@ void CityPlanning() {
         cities.clear();
         neighbors->GetAdjacentCities(cities, false);
         G("g_num_cities_adjacent", static_cast<double>(cities.size()));
+        cities.clear();
+        neighbors->GetAllConnectedCities(cities, false);   // GOG 0x00412530: neighbors vslot 0x58
+        G("g_num_cities_connected_indirectly", static_cast<double>(cities.size()));
     }
     if (auto* seaports = Comp<cSC4SeaportDeveloper>(CityComponent::SeaportDeveloper)) G("g_city_has_sea", seaports->CityHasSea() ? 1.0 : 0.0);
+    // GOG 0x00412530: the extrapolated growth per demand node, the regional city's (app vslot 0x90) GetExtrapolatedPopulation
+    // (vslot 0x44) less its GetPopulation(purpose) (vslot 0x24), and the sum per zone family.
+    if (auto* region = dynamic_cast<cSC4RegionalCity*>(NativeCurrentRegionalCity())) {
+        auto extrap = [&](const char* name, std::uint32_t node) {
+            const int delta = region->GetExtrapolatedPopulation(node) - region->GetPopulation(node);
+            G(name, delta);
+            return delta;
+        };
+        int r = extrap("g_r1_demand_extrap", 0x1010);
+        r += extrap("g_r2_demand_extrap", 0x1020);
+        r += extrap("g_r3_demand_extrap", 0x1030);
+        G("g_r_demand_extrap", r);
+        int c = extrap("g_cs1_demand_extrap", 0x3110);
+        c += extrap("g_cs2_demand_extrap", 0x3120);
+        c += extrap("g_cs3_demand_extrap", 0x3130);
+        c += extrap("g_co2_demand_extrap", 0x3320);
+        c += extrap("g_co3_demand_extrap", 0x3330);
+        G("g_c_demand_extrap", c);
+        int i = extrap("g_ir_demand_extrap", 0x4100);
+        i += extrap("g_id_demand_extrap", 0x4200);
+        i += extrap("g_im_demand_extrap", 0x4300);
+        i += extrap("g_ih_demand_extrap", 0x4400);
+        G("g_i_demand_extrap", i);
+    }
     if (cSC4City* city = HostCity()) G("g_city_tile_size", city->SizeX() * city->SizeZ());
+    if (cSTETerrain* terrain = Terrain()) G("g_water_tile_count", terrain->NumberOfWaterVertices());   // spTerrain vslot 0xd8 (+0xe4)
 }
 
 // ---- HQ occupant variables (7.5)

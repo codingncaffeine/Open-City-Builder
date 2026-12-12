@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <vector>
 
+#include "platform/CrtRand.h"
 #include "app/NativeCity.h"
 #include "app/NativeEffects.h"
 #include "gz/cIGZIStream.h"
@@ -465,7 +466,7 @@ public:
         if (Trace()) std::fprintf(stderr, "landfill: effect %s -> %s\n", name, effect ? "made" : "none");
         return effect ? new VisualEffectView(effect) : nullptr;
     }
-    int Rand() override { return std::rand(); }
+    int Rand() override { return platform::CrtRand(); }
 private:
     std::vector<ILandfillOccupantRef*> List(int x, int z, std::uint32_t type) {   // occupant manager i386 0xa0 by type
         std::vector<ILandfillOccupantRef*> out;

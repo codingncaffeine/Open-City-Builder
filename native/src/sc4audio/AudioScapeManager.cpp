@@ -1,4 +1,5 @@
 // cSC4AudioScapeManager — see AudioScapeManager.h for the recovered layout, quirks and safety deviations.
+#include <cstdio>
 #include "sc4audio/AudioScapeManager.h"
 
 #include <cfloat>
@@ -446,6 +447,8 @@ void cSC4AudioScapeManager::_UpdateLayerGroup(tLayer* layer, tSoundDef* soundDef
 // @ 0x1003f12d6: the 4-argument form inserts an instance without a one-off sound (sound id 0, flag false).
 bool cSC4AudioScapeManager::InsertInstance(std::uint32_t layerId, std::uint32_t instanceId,
                                            const cS3DVector3& position, float radius) {
+    static const bool trace = std::getenv("SC4_SCAPEDEBUG") != nullptr;
+    if (trace) std::fprintf(stderr, "scape: insert layer %08x instance %08x at %.0f %.0f %.0f\n", layerId, instanceId, position.x, position.y, position.z);
     return InsertInstance(layerId, 0, false, instanceId, position, radius);
 }
 

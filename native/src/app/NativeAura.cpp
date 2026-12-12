@@ -190,10 +190,11 @@ public:
 
 class LandValueApi final : public IAuraLandValueApi {
 public:
-    // SL::spLandValueSim vslot 0x28 GetLandValue(x, z): the mayor rating's land-value curve (asked when the tuning has the curve)
+    // SL::spLandValueSim vslot 0x14 on Windows (0x0068cfc6 -> 0x006bd700) is GetLandValueType(x, z), the land value class 1..3
+    // (the Mac build's vslot 0x28 at the same index is GetLandValue: MSVC lays this vtable out differently; Windows wins)
     int LandValueAtCell(int cellX, int cellZ) override {
         auto* sim = Comp<sc4::cSC4LandValueSimulator>(CityComponent::LandValueSimulator);
-        return sim ? sim->GetLandValue(cellX, cellZ) : 0;
+        return sim ? sim->GetLandValueType(cellX, cellZ) : 0;
     }
 };
 

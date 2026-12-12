@@ -1,3 +1,4 @@
+#include <cstdio>
 #include "html/HTMLElements.h"
 
 #include <algorithm>
@@ -369,6 +370,8 @@ void cHTMLIMG::DrawGivenScreenRect(const cRZRect& screen, cHTMLDrawContext& cont
 }
 
 bool cHTMLIMG::RenderOneLine(cHTMLDrawContext& context) {
+    static const bool trace = std::getenv("SC4_HTMLDEBUG") != nullptr;
+    if (trace) std::fprintf(stderr, "html: img drawn %dx%d\n", int(width), int(height));
     cRZRect screen;
     screen.left = context.drawX;
     int bottomOffset = height;

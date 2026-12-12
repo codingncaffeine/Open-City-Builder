@@ -257,6 +257,9 @@ public:
     virtual cIGZUnknown* ViewUtilities() = 0;
     // SL::spViewUtilities: +0x14 zoom, +0x18 rotation, +0x24 rotation angle, +0x15c viewport units per world unit.
     virtual int ViewZoom() = 0;
+    // cRZAutoCursor(0xf) (Windows 0x00891d9a / 0x00891dca): the window manager's cursor manager shows the wait cursor
+    // (PushAutoCursor) and puts the previous one back (PopAutoCursor).
+    virtual void BusyCursor(bool /*begin*/) {}
     virtual int ViewRotation() = 0;
     virtual float ViewRotationAngle() = 0;
     virtual float ViewportUnitsPerWorldUnit() = 0;

@@ -25,19 +25,19 @@ namespace native {
 class DriverServices final : public ISimGLDrawServices {
 public:
     explicit DriverServices(gd::cIGZGDriver* driver) : driver_(driver) {}
-    void RegisterBufferCache(cIGZBufferHardwareCache*) override {}
-    void UnregisterBufferCache(cIGZBufferHardwareCache*) override {}
+    // The GL texture caches register with the draw system service, which flushes those unused for more than four of its
+    // clock steps (cGZDrawSystem::OnTick); BufferCacheClock is that clock.
+    void RegisterBufferCache(cIGZBufferHardwareCache* cache) override;
+    void UnregisterBufferCache(cIGZBufferHardwareCache* cache) override;
     gd::cIGZGDriver* GetGDriver() override { return driver_; }
     void DriverStateChanged() override {}
     void ScreenDirty() override {}
     bool TranslucencyAllowed() override { return true; }
     float TranslucencyThreshold() override { return 0.5f; }
-    std::uint32_t BufferCacheClock() override { return clock_; }
-    void Tick() { ++clock_; }
+    std::uint32_t BufferCacheClock() override;
 
 private:
     gd::cIGZGDriver* driver_;
-    std::uint32_t clock_ = 0;
 };
 
 // An IWinBuffer over a cGZBuffer (XRGB8888) with its own draw context. The screen buffer's context draws through the driver;

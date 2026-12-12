@@ -233,7 +233,15 @@ struct FakeAccelerator final : cIGZWinKeyAccelerator {
         if (found) command = 0x4242;
         return found;
     }
-    bool TestForAccelerator(std::uint32_t, std::uint32_t, bool, cGZMessage&) override { return false; }
+    // The view asks the message overload (Windows 0x007f3f4d): the command and its three parameters.
+    bool TestForAccelerator(std::uint32_t key, std::uint32_t modifiers, bool keyDown, cGZMessage& result) override {
+        lastKey = key;
+        lastModifiers = modifiers;
+        lastDown = keyDown;
+        ++tests;
+        if (found) result = cGZMessage{0x4242, 7, 8, 9};
+        return found;
+    }
     int GetKeysForAccelerator(std::uint32_t, std::uint32_t*, std::uint32_t&) override { return 0; }
     bool ProcessAccelerator(const cGZMessage&) override { return false; }
     int tests = 0;
@@ -1110,8 +1118,10 @@ struct FakeHost final : IView3DWinHost {
     void RequestSaveCity(bool announce, bool alternate) override { ++saves; lastSaveAnnounce = announce; lastSaveAlternate = alternate; }
     bool lastRegionAsk = true;
     void RequestGoToRegionView(bool ask) override { ++regionRequests; lastRegionAsk = ask; }
-    void ExecuteAcceleratorCommand(std::uint32_t command) override {
+    std::uint32_t lastAcceleratorParams[3] = {};
+    void ExecuteAcceleratorCommand(std::uint32_t command, std::uint32_t p1, std::uint32_t p2, std::uint32_t p3) override {
         ++acceleratorCommands; lastAcceleratorCommand = command;
+        lastAcceleratorParams[0] = p1; lastAcceleratorParams[1] = p2; lastAcceleratorParams[2] = p3;
     }
     void Update24HourClockHover() override { ++hoverUpdates; }
     void SetDrawContextFrameMarker(void* context, std::uint32_t frame) override {
@@ -1862,6 +1872,8 @@ int main() {
         CHECK(host.accelerator.lastModifiers == 0x2u);
         CHECK(host.accelerator.lastDown);
         CHECK(host.acceleratorCommands == 1);
+        CHECK(host.lastAcceleratorCommand == 0x4242);            // with the accelerator's three parameters
+        CHECK(host.lastAcceleratorParams[0] == 7 && host.lastAcceleratorParams[1] == 8 && host.lastAcceleratorParams[2] == 9);
         host.accelerator.found = false;
         CHECK(!view->DoMessage(message));
         // Sub-type 4 is not a key the view takes (i386 0x0052b718): no accelerator test, the window answers.

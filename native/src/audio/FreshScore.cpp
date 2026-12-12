@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <cstdlib>
 #include "audio/FreshScore.h"
 
 #include <cctype>
@@ -66,8 +68,16 @@ bool ScanCellLine(const char* line, bool version7, CellFields& f) {
 bool cFreshScore::ParseScore(cRZString& text) {
     auto nextLine = [&text]() { return text.SplitToken("\n"); };
 
+    static const bool trace = std::getenv("SC4_FRESHDEBUG") != nullptr;
+    if (trace) {
+        std::string head(text.ToChar(), std::min<std::size_t>(text.Strlen(), 40));
+        for (char& c : head) if (static_cast<unsigned char>(c) < 0x20) c = '.';
+        std::fprintf(stderr, "fresh: score text %u bytes: '%s'\n", unsigned(text.Strlen()), head.c_str());
+    }
     if (!text.BeginsWith("version", 7)) return true;
-    nextLine();                                   // the "version" label line
+    // Windows 0x0094606f..0x009460c8: split at "version" itself, then the rest of that line is the number ("version 7\r\n":
+    // " 7\r"); the Mac reading (a label line, then the number on the next line) rejected every score of the game's data
+    text.SplitToken("version");
     cRZString versionLine = nextLine();           // its value
     const std::uint32_t version = RZ::ConvertToUint(versionLine.ToChar());
     if (version != 7 && version != 5 && version != 6) return true;
@@ -123,6 +133,8 @@ bool cFreshScore::ParseScore(cRZString& text) {
 
             // The file name is stored as written; "NONE" (any case) means the cell is absent.
             cRZString name(f.name);
+            static const bool trace = std::getenv("SC4_FRESHDEBUG") != nullptr;
+            if (trace) std::fprintf(stderr, "fresh: cell %d,%d line '%.80s' name '%s'\n", row, col, line.ToChar(), f.name);
             cell->SetFilename(name);
             cRZString upper(f.name);
             upper.MakeUpper();

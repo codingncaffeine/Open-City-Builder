@@ -114,6 +114,7 @@
 #include "gz/cGZInputMessages.h"
 #include "gz/DrawFontRenderer.h"
 #include "gz/GZFont.h"
+#include "gz/DrawSystem.h"
 #include "gz/GZFramework.h"
 #include "app/NativeRenderProperties.h"
 #include "gz/Cursor.h"
@@ -1129,6 +1130,10 @@ void Frame() {
     platform::FixedStepFrame();
     if (platform::DetTraceOn()) { static std::uint64_t frame = 0; platform::DetTrace("frame", ++frame); }
     gLaps.Start();
+    {   // the framework tick of the draw system (priority 1500000, ahead of the others): its clock ages the GL buffer caches
+        static const std::uint32_t kIds[] = {kGZSID_cGZDrawSystem};
+        if (cGZFramework* framework = cGZFramework::FrameWork()) framework->TickServices(kIds, 1);
+    }
     native::PumpToolTicks(16);
     native::TickLighting();
     native::TickAutomata();
@@ -1195,7 +1200,6 @@ void Frame() {
         }
         sc4::gFlashLitAlphaThisFrame = 0.0f;
     }
-    gGraphics->Services().Tick();
     gLaps.Lap("gfx");
     gLaps.End(gDriver ? gDriver->DrawCalls() : 0, gAppWindow ? gAppWindow->View3D() : nullptr, (gButtons & SDL_BUTTON_RMASK) != 0);
 }
@@ -1798,6 +1802,20 @@ void RunInputScript(const std::string& all) {
     }
 }
 
+// A real SDL left click in window points through the live event path: the pointer moved there, pressed, released.
+void SdlClick(float x, float y) {
+    SDL_Event e{};
+    e.type = SDL_EVENT_MOUSE_MOTION; e.motion.windowID = SDL_GetWindowID(gWindow); e.motion.x = x; e.motion.y = y;
+    SDL_PushEvent(&e); PumpEvents(); Frame(); Nap();
+    for (const SDL_EventType type : {SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP}) {
+        SDL_Event b{};
+        b.type = type; b.button.windowID = SDL_GetWindowID(gWindow); b.button.button = SDL_BUTTON_LEFT;
+        b.button.down = type == SDL_EVENT_MOUSE_BUTTON_DOWN; b.button.clicks = 1; b.button.x = x; b.button.y = y;
+        SDL_PushEvent(&b); PumpEvents(); Frame(); Nap();
+    }
+    for (int i = 0; i < 5; ++i) { PumpEvents(); Frame(); Nap(); }
+}
+
 // A synthetic double click (the SC4_CLICK variable and the scenario `click` command).
 void DoubleClick(int cx, int cy) {
     gMgr->GZWinMsgPost_Mouse(kGZMsgMouseMove, cx, cy, 0);
@@ -1929,16 +1947,22 @@ int RunScenario(const std::string& path) {
             SDL_PushEvent(&e); PumpEvents(); Frame(); Nap();
         } else if (command == "sdlclick") {   // sdlclick X Y: a real SDL left click in window points, through the live event path
             float x = 0, y = 0; words >> x >> y;
-            SDL_Event e{};
-            e.type = SDL_EVENT_MOUSE_MOTION; e.motion.windowID = SDL_GetWindowID(gWindow); e.motion.x = x; e.motion.y = y;
-            SDL_PushEvent(&e); PumpEvents(); Frame(); Nap();
-            for (const SDL_EventType type : {SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP}) {
-                SDL_Event b{};
-                b.type = type; b.button.windowID = SDL_GetWindowID(gWindow); b.button.button = SDL_BUTTON_LEFT;
-                b.button.down = type == SDL_EVENT_MOUSE_BUTTON_DOWN; b.button.clicks = 1; b.button.x = x; b.button.y = y;
-                SDL_PushEvent(&b); PumpEvents(); Frame(); Nap();
-            }
-            for (int i = 0; i < 5; ++i) { PumpEvents(); Frame(); Nap(); }
+            SdlClick(x, y);
+        } else if (command == "sdlregion") {   // sdlregion @X,Z: a real SDL left click on that region tile (the centroid of the window
+            // points the region view's hit test answers with it, every 4th point), through the live event path
+            std::string at; words >> at;
+            int tileX = -1, tileZ = -1;
+            std::sscanf(at.c_str(), "@%d,%d", &tileX, &tileZ);
+            auto* screen = gAppWindow ? dynamic_cast<sc4::cSC4WinRegionScreen*>(gAppWindow->CurrentScreen()) : nullptr;
+            long sumX = 0, sumY = 0, hits = 0;
+            if (screen && screen->View())
+                for (int y = 0; y < int(screen->GetH()); y += 4)
+                    for (int x = 0; x < int(screen->GetW()); x += 4)
+                        if (sc4::RegionViewCity* city = screen->View()->GetCityAtPoint(x, y); city && city->x == tileX && city->z == tileZ)
+                            sumX += x, sumY += y, ++hits;
+            if (!hits) { std::printf("sdlregion %d,%d: %s\n", tileX, tileZ, screen ? "tile not on screen" : "no region screen"); continue; }
+            std::printf("sdlregion %d,%d: click at %ld,%ld\n", tileX, tileZ, sumX / hits, sumY / hits);
+            SdlClick(float(sumX / hits), float(sumY / hits));
         } else if (command == "sdlhold") {   // sdlhold X Y MS: the left button pressed at a window point, held for MS ms of frames, released
             float x = 0, y = 0;
             int ms = 0;
@@ -1955,6 +1979,52 @@ int RunScenario(const std::string& path) {
                     const double end = ScriptNowMs() + ms;
                     while (ScriptNowMs() < end) { Frame(); Nap(); }
                 }
+            }
+        } else if (command == "sdldrag") {   // sdldrag X0 Y0 X1 Y1: a real SDL left-button drag (window points) as tools/obinput.c's
+            // `drag` gives the original: pressed at the start, 30 moves 30 ms apart to the end, released 100 ms later
+            float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+            words >> x0 >> y0 >> x1 >> y1;
+            const auto push = [&](SDL_EventType type, float px, float py) {
+                SDL_Event e{};
+                e.type = type;
+                if (type == SDL_EVENT_MOUSE_MOTION) {
+                    e.motion.windowID = SDL_GetWindowID(gWindow); e.motion.x = px; e.motion.y = py;
+                    e.motion.state = (gButtons & SDL_BUTTON_LMASK) ? SDL_BUTTON_LMASK : 0;
+                } else {
+                    e.button.windowID = SDL_GetWindowID(gWindow); e.button.button = SDL_BUTTON_LEFT;
+                    e.button.down = type == SDL_EVENT_MOUSE_BUTTON_DOWN; e.button.clicks = 1; e.button.x = px; e.button.y = py;
+                }
+                SDL_PushEvent(&e);
+            };
+            const auto hold = [&](double ms) { const double end = ScriptNowMs() + ms; do { PumpEvents(); Frame(); Nap(); } while (ScriptNowMs() < end); };
+            push(SDL_EVENT_MOUSE_MOTION, x0, y0); hold(80);
+            push(SDL_EVENT_MOUSE_BUTTON_DOWN, x0, y0);
+            for (int step = 1; step <= 30; ++step) { hold(30); push(SDL_EVENT_MOUSE_MOTION, x0 + (x1 - x0) * step / 30, y0 + (y1 - y0) * step / 30); }
+            hold(100);
+            push(SDL_EVENT_MOUSE_BUTTON_UP, x1, y1);
+            for (int i = 0; i < 5; ++i) { PumpEvents(); Frame(); Nap(); }
+        } else if (command == "focuswin") {   // focuswin: the window with the keyboard focus (id, class) and its parents
+            cIGZWin* w = gMgr ? gMgr->GZGetFocus() : nullptr;
+            std::printf("focuswin:");
+            for (int depth = 0; w && depth < 8; ++depth, w = w->GetParentWin())
+                std::printf(" %08x(%s)", w->GetID(), typeid(*w).name());
+            std::printf("\n");
+        } else if (command == "focus") {   // focus 0|1: the window loses / gains the keyboard focus, as an SDL window event through HandleEvent
+            int gained = 1; words >> gained;
+            SDL_Event e{};
+            e.type = gained ? SDL_EVENT_WINDOW_FOCUS_GAINED : SDL_EVENT_WINDOW_FOCUS_LOST;
+            e.window.windowID = SDL_GetWindowID(gWindow);
+            SDL_PushEvent(&e); PumpEvents(); Frame(); Nap();
+            std::printf("focus %d\n", gained ? 1 : 0);
+        } else if (command == "drawsystem") {   // drawsystem: the framework's draw system service, its cache clock, its GL buffer caches (resident ones hold textures)
+            void* raw = nullptr;
+            cGZFramework* framework = cGZFramework::FrameWork();
+            if (framework && framework->GetSystemService(kGZSID_cGZDrawSystem, kGZIID_cIGZDrawSystem, &raw) && raw) {
+                auto* system = static_cast<cGZDrawSystem*>(static_cast<cIGZDrawSystem*>(raw));
+                std::printf("drawsystem: clock %u caches %zu resident %zu\n", system->GetBufferCacheClock(), system->CacheCount(), system->ResidentCacheCount());
+                system->Release();
+            } else {
+                std::printf("drawsystem: no service\n");
             }
         } else if (command == "disasters") {   // disasters: the disaster menu's items (exemplar ids with their effect and manager)
             native::NativeDisasterMenuReport();
@@ -2550,13 +2620,20 @@ int RunScenario(const std::string& path) {
                 std::printf("dispatchat %u %d,%d = %.0f,%.0f: id %u\n", type, px, py, hit[0], hit[2], native::NativeDispatchAt(type, hit[0], hit[2]));
             else
                 std::printf("dispatchat %u %d,%d: no ground\n", type, px, py);
+        } else if (command == "occupantcount") {   // occupantcount TYPEHEX: the occupant manager's count beside the automata managers'
+            std::string hex;
+            words >> hex;
+            const auto type = static_cast<std::uint32_t>(std::strtoul(hex.c_str(), nullptr, 16));
+            int inManager = 0, inAutomata = 0;
+            native::NativeOccupantCensus(type, inManager, inAutomata);
+            std::printf("occupantcount %08x: occupant manager %d, automata managers %d\n", type, inManager, inAutomata);
         } else if (command == "dispatchfigure") {   // dispatchfigure N [DX DZ]: police to the Nth crime figure (group 0x4102), offset by DX,DZ
             int n = 0;
             float dx = 0.0f, dz = 0.0f;
             words >> n >> dx >> dz;
             const float lo[3] = {-3.4e38f, -3.4e38f, -3.4e38f}, hi[3] = {3.4e38f, 3.4e38f, 3.4e38f};
             std::vector<sc4::cISC4Occupant*> all;
-            native::NativePedestriansInBox(lo, hi, all);
+            native::NativeOccupantsInBox(lo, hi, 0x496e5783u, -1, all);   // the pedestrians, from the occupant manager
             int seen = 0;
             bool sent = false;
             for (sc4::cISC4Occupant* o : all) {
@@ -3243,6 +3320,8 @@ int RunScenario(const std::string& path) {
             }
             std::printf("type \"%s\"\n", text.c_str());
             for (int i = 0; i < 5; ++i) { PumpEvents(); Frame(); Nap(); }
+        } else if (command == "ambience") {   // ambience: the ambience layers' freshness scores (loaded, started, playing)
+            native::NativeAmbienceReport();
         } else if (command == "audio") {   // audio: the radio's station and song, the sound manager's sounds, the listener
             native::NativeAudioReport();
         } else if (command == "sound") {   // sound HEXID: starts a game sound by id, as a button or a tool does
@@ -3858,7 +3937,6 @@ int main(int argc, char** argv) {
         if (gAppWindow && gAppWindow->View3D() && native::StartAnimationTicks()) native::TickAnimation();
         gMgr->Pump();
         gMgr->Plot();
-        gGraphics->Services().Tick();
         Present();
         // debug: SC4_MODALINPUT="FRAME:X:Y,..." clicks inside the dialog at those frames of it (FRAME:type:TEXT, FRAME:key:VK type,
         // FRAME:shot:NAME photographs it, FRAME:sdlclick:X:Y clicks through SDL's event path in window points); SC4_MODALFRAMES its length (30)

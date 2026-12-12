@@ -1,11 +1,16 @@
 #include "sc4/ConfigRuleManager.h"
 
 #include <cstdio>
+#include <cctype>
+#include <cstdarg>
 #include <cstdlib>
+#include <ctime>
 #include <utility>
 
 #include "rz/PathUtils.h"
+#include "rz/cRZDate.h"
 #include "rz/cRZString.h"
+#include "rz/cRZTextFile.h"
 #include "sc4/RenderProperties.h"
 #include "sc4/SCResParser.h"
 
@@ -179,7 +184,8 @@ public:
         std::vector<int> at;
         nSCRes::FindNonSwitchIndices(at, args, 0);
         if (at.empty()) {
-            if (!p->result.rules.empty()) rule.name = p->result.rules.back().name;   // an unnamed rule is logged under its predecessor's
+            // Windows: an unnamed rule is logged as its predecessor's name plus '>' ("Fast card>", "Fast card>>")
+            if (!p->result.rules.empty()) rule.name = p->result.rules.back().name + ">";
         } else {
             rule.name = Arg(args, at, 0);
         }
@@ -378,12 +384,111 @@ void cSC4ConfigRuleManager::SetFallbackRules() {
     }
 }
 
-// i386 0x00510576. The "-writeLog" switch's configuration log is a developer aid and is not written.
-void cSC4ConfigRuleManager::SetOptionsFromConfiguration() { ApplyRules(); }
+cSC4ConfigRuleManager::cSC4ConfigRuleManager() = default;
+cSC4ConfigRuleManager::~cSC4ConfigRuleManager() = default;
+
+void cSC4ConfigRuleManager::LogLine(const char* format, ...) {
+    if (!log_ || !log_->IsOpen()) return;
+    char line[1024];
+    va_list args;
+    va_start(args, format);
+    const int n = std::vsnprintf(line, sizeof line, format, args);
+    va_end(args);
+    log_->WriteLine(line, static_cast<std::uint32_t>(n < 0 ? 0 : n < int(sizeof line) ? n : int(sizeof line) - 1));
+}
+
+// Windows 0x007d18e0: unless "-writeLog:off", the configuration log "<computer name>-config-log.txt" in the application
+// folder (here the user data folder: an installed game folder is read-only on Linux) is written (machine information, the rules applied, the options and render properties) and closed; a folder the
+// file cannot be created in leaves the log closed and every line unwritten, as the original's failed open does.
+void cSC4ConfigRuleManager::SetOptionsFromConfiguration() {
+    const ConfigRuleServices& services = GetConfigRuleServices();
+    std::string value;
+    if (services.writeLogSwitch && services.writeLogSwitch(value)) {
+        for (char& c : value) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        if (value == "off") { ApplyRules(); return; }
+    }
+    const std::string folder = services.userDataDirectory ? services.userDataDirectory() : std::string();
+    if (folder.empty()) { ApplyRules(); return; }   // no platform folder (unit tests): no log
+    logPath_ = folder + info_.strings[kConfigComputerName] + "-config-log.txt";
+    log_ = std::make_unique<cRZTextFile>(logPath_.c_str());
+    log_->Open(2, 1, 1);
+    LogConfigInfo();
+    ApplyRules();
+    LogOptionsAndProperties();
+    if (log_->IsOpen()) log_->Close();
+}
+
+namespace {
+const char* const kFlagNames[kConfigFlagCount] = {"hardwareDriver", "DXT", "fullscreen", "MMX", "FPU", "backingStore", "forcedFSAA"};
+const char* const kStringNames[kConfigStringCount] = {"userName", "appName", "version", "osVersion", "computerName", "CPU",
+    "sglDriverName", "sglDriverVersion", "driverName", "driverVersion", "cardName", "cardVersion", "cardIdentity",
+    "soundDriverName", "soundCardName", "buildType"};
+const char* const kNumberNames[kConfigNumberCount] = {"cpuSpeed", "memory", "freeMemory", "screenWidth", "screenHeight",
+    "screenBPP", "videoMemory", "textureMemory", "textureStages", "bogoFPS", "bogoMPPS"};
+}  // namespace
+
+// Windows 0x007cef40.
+void cSC4ConfigRuleManager::LogConfigInfo() {
+    if (!log_ || !log_->IsOpen()) return;
+    const std::time_t now = std::time(nullptr);
+    std::tm local{};
+    localtime_r(&now, &local);
+    LogLine("Log generated on %s, %02d:%02d", cRZDate().DateString(0).c_str(), local.tm_hour, local.tm_min);
+    LogLine("");
+    LogLine("Flags");
+    LogLine("-----");
+    for (int i = 0; i < kConfigFlagCount; ++i) LogLine("%s = %s", kFlagNames[i], info_.flags.test(static_cast<std::size_t>(i)) ? "true" : "false");
+    LogLine("");
+    LogLine("Strings");
+    LogLine("-------");
+    for (int i = 0; i < kConfigStringCount; ++i) LogLine("%s = %s", kStringNames[i], info_.strings[static_cast<std::size_t>(i)].c_str());
+    LogLine("");
+    LogLine("Numbers");
+    LogLine("-------");
+    for (int i = 0; i < kConfigNumberCount; ++i) LogLine("%s = %g", kNumberNames[i], static_cast<double>(info_.numbers[static_cast<std::size_t>(i)]));
+    LogLine("");
+}
+
+// Windows 0x007ce260: each Graphic Options group's current setting (the preference byte) and automatic one, then every
+// render property.
+void cSC4ConfigRuleManager::LogOptionsAndProperties() {
+    if (!log_ || !log_->IsOpen()) return;
+    LogLine("Options");
+    LogLine("-------");
+    const ConfigRuleServices& services = GetConfigRuleServices();
+    if (const std::uint8_t* prefs = services.preferences ? services.preferences() : nullptr) {
+        static const struct { const char* label; int group; std::size_t offset; } kOptions[] = {
+            {"Visual Effects       ", 0, 0xf0d}, {"Cars/Sims            ", 1, 0xf0e}, {"Shadows              ", 2, 0xf0f},
+            {"Atmospheric effects  ", 4, 0xf11}, {"Water effects        ", 5, 0xf12}, {"Software/Hardware    ", 6, 0xf13},
+            {"Cursor               ", 7, 0xf14}, {"VariableSpeedAutomata ", 10, 0xf18}, {"Translucent UI       ", 8, 0xf15},
+            {"Graphic Detail       ", 9, 0xf16}, {"Building Load Speed  ", 15, 0xf28}, {"Texture Quality      ", 3, 0xf10}};
+        for (const auto& o : kOptions)
+            LogLine("%scurrent: %3d recommended: %3d", o.label, prefs[o.offset], GetOptionGroupAutoSetting(o.group));
+    }
+    LogLine("");
+    LogLine("Properties");
+    LogLine("-------");
+    if (properties_) {
+        for (std::uint32_t i = 0; i < properties_->NumBoolProperties(); ++i)
+            LogLine("%s = %s", properties_->NameFromBoolPropertyID(i), properties_->BoolValue(i) ? "true" : "false");
+        LogLine("");
+        for (std::int32_t i = 0; i < properties_->NumIntProperties(); ++i)
+            LogLine("%s = %d", properties_->NameFromIntPropertyID(static_cast<std::uint32_t>(i)), properties_->IntValue(static_cast<std::uint32_t>(i)));
+        LogLine("");
+        for (std::int32_t i = 0; i < properties_->NumFloatProperties(); ++i)
+            LogLine("%s = %g", properties_->NameFromFloatPropertyID(static_cast<std::uint32_t>(i)), static_cast<double>(properties_->FloatValue(static_cast<std::uint32_t>(i))));
+    } else {
+        LogLine("");
+        LogLine("");
+    }
+    LogLine("");
+}
 
 // i386 0x0050fd20.
 void cSC4ConfigRuleManager::ApplyRules() {
     applied_.clear();
+    LogLine("Rules");
+    LogLine("-----");
     std::vector<int> levels;   // the depth of each full rule that applied and is still open
     std::size_t i = 0;
     while (i < rules_.size()) {
@@ -400,9 +505,11 @@ void cSC4ConfigRuleManager::ApplyRules() {
             continue;
         }
         applied_.push_back(rule.name);
+        LogLine("applying %s", rule.name.c_str());
         rule.properties.Apply(properties_);
         for (const auto& [group, setting] : rule.options) {
             if (group < 0) continue;
+            LogLine("  option %d = %d", group, setting);
             if (groups_.size() <= static_cast<std::size_t>(group)) groups_.resize(static_cast<std::size_t>(group) + 1);
             groups_[static_cast<std::size_t>(group)].autoSetting = setting;
         }
@@ -411,6 +518,7 @@ void cSC4ConfigRuleManager::ApplyRules() {
         if (!rule.partial) levels.push_back(rule.depth);
         ++i;
     }
+    LogLine("");
     if (std::getenv("SC4_CONFIGDEBUG")) {
         for (const std::string& name : applied_) std::fprintf(stderr, "config rules: applied %s\n", name.c_str());
         for (std::size_t g = 0; g < groups_.size(); ++g)

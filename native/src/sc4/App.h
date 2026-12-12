@@ -100,8 +100,6 @@ struct AppStartupHooks {
     // PostFrameWorkInit: the network command generator (-NetCommandGenerator:on); the command layer itself
     // (sc4/CommandSystemSupport.h) is made by PostFrameWorkInit
     std::function<cIGZUnknown*()> createNetCommandGenerator;
-    // RZ::GS() vslot 0x60: true lowers the framework's debug level from 2 to 1
-    std::function<bool()> graphicsWantsQuietLog;
     // creates a 32x32 buffer of the graphics system's colour type and initialises the alpha blitter with it
     std::function<void()> initializeAlphaSystem;
     // cWinSC4App::cWinSC4App(app): the application window, added to the main window

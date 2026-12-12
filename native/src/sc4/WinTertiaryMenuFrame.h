@@ -16,8 +16,7 @@
 // [16] 0x80 GZOnMouseExit, [17] 0x88 GZOnMouseDownL, [18] 0x90 GZOnMouseUpL.  The cGZWin half answers the same
 // window methods through non-virtual thunks, and QueryInterface(0x8a25ce2c) hands out the interface at +0.
 //
-// The iid is the "parent scroll buttons" interface cSC4WinCatalogView queries (see WinCatalogView.h's
-// ICatalogScrollTarget, a partial view of the same vtable: its EnableScrollArrow is vslot 0x38).
+// The iid is the interface cSC4WinCatalogView asks its parent for, to set the scroll arrows (EnableScrollArrow).
 //
 // Layout (the cGZWin part is 0x150 bytes, so the fields start at +0x158):
 //   +0x158 background bitmap (cIGZBuffer, one reference)        +0x160 the composed scratch buffer (cIGZBuffer)

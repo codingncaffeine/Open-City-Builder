@@ -1,4 +1,5 @@
 #include "sc4/CommercialSimulator.h"
+#include "sc4/BuildingOccupant.h"
 
 #include "gz/cIGZIStream.h"
 #include "gz/cIGZOStream.h"
@@ -120,10 +121,12 @@ bool cSC4CommercialSimulator::DoMessage(cIGZMessage2* message) {
         if (payload->GetData3() == kCommercialNetworkChangeTag) {
             auto* object = static_cast<cIGZUnknown*>(payload->GetVoid1());
             void* raw = nullptr;
-            if (object->QueryInterface(kIIDNetworkChange, &raw)) {
-                auto* change = static_cast<ICommercialChange*>(raw);
-                if (*change->GetKind() == 3) dirty_ = true;
-                change->Release();
+            // Windows 0x0069ef2a..0x0069ef45: a building (cISC4BuildingOccupant) whose profile purpose (vslot 0x2c
+            // GetBuildingProfile, +0) is 3, commercial, came or went
+            if (object->QueryInterface(kGZIID_cISC4BuildingOccupant, &raw) && raw) {
+                auto* building = static_cast<cISC4BuildingOccupant*>(raw);
+                if (building->GetBuildingProfile().purpose == 3) dirty_ = true;
+                building->Release();
             }
         }
     } else if (type == kMessageIdleTick || type == kMessageIdleTickWithData) {

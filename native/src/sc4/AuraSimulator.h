@@ -298,7 +298,7 @@ public:
 
 class IAuraLandValueApi : public IAuraService {
 public:
-    virtual int LandValueAtCell(int cellX, int cellZ) = 0;               // vslot 0x28
+    virtual int LandValueAtCell(int cellX, int cellZ) = 0;               // the land value class 1..3 (Windows vslot 0x14 GetLandValueType)
 };
 
 class IAuraHistoryApi : public IAuraService {

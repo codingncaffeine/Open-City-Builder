@@ -66,7 +66,7 @@ sc4::cSC4CrimeSimulator* NativeCrimeSimulator();   // app/NativeCrime.cpp
 sc4::IDispatchVehicleView* NativeCreateDispatchVehicleView();
 bool NativeAddDispatchVehicleViewLayer(sc4::IDispatchVehicleView* view);
 bool NativeRemoveDispatchVehicleViewLayer(sc4::IDispatchVehicleView* view);
-void NativePedestriansInBox(const float* lo, const float* hi, std::vector<sc4::cISC4Occupant*>& out);   // app/NativeTrafficAutomata.cpp
+void NativeOccupantsInBox(const float* lo, const float* hi, std::uint32_t type, int count, std::vector<sc4::cISC4Occupant*>& out);   // app/NativeTrafficNetworkMap.cpp
 
 // app/NativeRiotPolice.cpp: the figures of the patrol cars' host
 bool NativeDisasterOngoing();
@@ -627,7 +627,7 @@ public:
             std::fprintf(stderr, "arrest: crime figure near %.0f,%.0f -> %s\n", at[0], at[2], found ? "found" : "none");
             const float lo[3] = {at[0] - 60.0f, -3.4e38f, at[2] - 60.0f}, hi[3] = {at[0] + 60.0f, 3.4e38f, at[2] + 60.0f};
             std::vector<cISC4Occupant*> near;
-            NativePedestriansInBox(lo, hi, near);
+            NativeOccupantsInBox(lo, hi, 0x496e5783u, -1, near);   // the pedestrians (kPedestrianOccupantType)
             for (cISC4Occupant* o : near) {
                 float p[3] = {};
                 o->GetPosition(p);

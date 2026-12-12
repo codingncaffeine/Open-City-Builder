@@ -1,4 +1,6 @@
 #include "app/NativeKeyboard.h"
+#include "rz/cRZVariant.h"
+#include "gz/CommandParameterSet.h"
 
 #include <SDL3/SDL.h>
 #include <cstdio>
@@ -43,6 +45,21 @@ std::uint32_t ExecuteGameCommand(std::uint32_t command) {
     if (std::getenv("SC4_KEYDEBUG"))
         std::printf("keys: command %08x -> status %u (server %p, dispatcher %p)\n", command, status, static_cast<void*>(server),
                     server ? static_cast<void*>(server->GetCommandDispatcher()) : nullptr);
+    return status;
+}
+
+std::uint32_t ExecuteGameCommandWithParameters(std::uint32_t command, std::uint32_t p1, std::uint32_t p2, std::uint32_t p3) {
+    cIGZCommandServer* server = GameCommandServer();
+    if (!server) return 2;
+    cIGZCommandParameterSet* params = nullptr;
+    server->CreateCommandParameterSet(&params);
+    if (params) {
+        for (std::uint32_t value : {p1, p2, p3}) params->AppendParameter(cRZVariant(value));
+    }
+    const std::uint32_t status = server->ExecuteCommand(command, params, nullptr);
+    if (std::getenv("SC4_KEYDEBUG"))
+        std::printf("keys: command %08x (%08x %08x %08x) -> status %u\n", command, p1, p2, p3, status);
+    if (params) params->Release();
     return status;
 }
 

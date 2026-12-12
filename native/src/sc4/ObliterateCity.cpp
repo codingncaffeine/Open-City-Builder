@@ -1,4 +1,5 @@
 // cSC4ObliterateCity (PC 0x0049C790..0x0049D820; spec OpenSC4 region-city-dialogs.md section 5). See the header.
+#include "platform/CrtRand.h"
 #include "sc4/ObliterateCity.h"
 
 #include <algorithm>
@@ -115,7 +116,7 @@ bool cSC4ObliterateCity::Init() {
     blocks_.clear();
     for (int bz = 0; bz <= maxZ_ / size; ++bz)
         for (int bx = 0; bx <= maxX_ / size; ++bx) blocks_.push_back({bx, bz});
-    std::mt19937 random(static_cast<std::uint32_t>(std::rand()));
+    std::mt19937 random(static_cast<std::uint32_t>(platform::CrtRand()));
     std::shuffle(blocks_.begin(), blocks_.end(), random);
     next_ = 0;
     sceneUs_ = 0;

@@ -379,8 +379,9 @@ bool cSC4TrafficSimulator::DoMessage(cIGZMessage2* raw) {
         case 0xea0d163e: RemoveNeighborConnection(int(message->GetData1()), int(message->GetData2()), int(message->GetData3())); return true;
         case 0x99ef1142:
         case 0x99ef1143: {
-            networkChanged_ = true;
+            // Windows 0x00724301: only a network piece (type 0xc772bf98) counts; the flag (+0x91c) is set on its way out (0x00724556)
             if (message->GetData3() != 0xc772bf98) return true;
+            networkChanged_ = true;
             auto* occupant = dynamic_cast<cSC4NetworkOccupant*>(static_cast<cISC4Occupant*>(message->GetVoid1()));
             if (occupant) DoNetworkOccupantChanged(occupant, type == 0x99ef1142);
             return true;

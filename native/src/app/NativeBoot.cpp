@@ -17,6 +17,11 @@
 #include "app/NativeBoot.h"
 #include "app/NativeAudioDirector.h"
 #include "gz/FileSystem.h"
+#include "gz/RZServices.h"
+#include "gz/DrawSystem.h"
+#include "gz/GZFramework.h"
+#include "gz/GZCOMDirector.h"
+#include "gz/Buffer.h"
 #include "app/NativeAppServices.h"
 #include "gz/cGZDBSerialRecordAsIGZFile.h"
 #include "gz/CommandServer.h"
@@ -188,6 +193,17 @@ bool RunBoot(bool verbose, bool keepAlive, gd::cIGZGDriver* driver, const std::f
     InstallConfigRuleServices(
         [] { return ConfigMetrics{std::uint32_t(g_screenW), std::uint32_t(g_screenH), 32}; }, [] { return s_driver; },
         [] { return s_app && s_app->Preferences().data()[sc4::prefs::kVideoAutoConfigure] != 0; });
+    {   // the configuration log (cSC4ConfigRuleManager::SetOptionsFromConfiguration, Windows 0x007d18e0)
+        sc4::ConfigRuleServices& config = sc4::GetConfigRuleServices();
+        config.writeLogSwitch = [](std::string& value) {
+            cIGZFrameWork* framework = RZGetFrameWork();
+            cRZString text;
+            if (!framework || !framework->CommandLine() || !framework->CommandLine()->IsSwitchPresent(cRZString("writeLog"), text, true)) return false;
+            value.assign(text.ToChar(), text.Strlen());
+            return true;
+        };
+        config.preferences = []() -> const std::uint8_t* { return s_app ? s_app->Preferences().data() : nullptr; };
+    }
     graphics.driver = driver;
     app->StartupHooks().graphicSystem = [&] { return &graphics; };
     app->StartupHooks().createVideoOptionStore = [&] { return &options; };
@@ -199,7 +215,12 @@ bool RunBoot(bool verbose, bool keepAlive, gd::cIGZGDriver* driver, const std::f
     app->StartupHooks().messageBox = [](const std::string& text, const std::string&) { std::printf("  alert: %s\n", text.c_str()); };
     app->StartupHooks().initializeManager = [](const char* name, cIGZUnknown*) { std::printf("  init %s\n", name); };
     app->StartupHooks().fileSystemDirectories = [&](sc4::FileSystemDirectories& d) {
-        d.appDirectory = bundle + "/MacOS/"; d.cdAppDirectory = bundle + "/MacOS/"; d.dataDirectory = bundle + "/GameData/"; d.cdDataDirectory = bundle + "/GameData/";
+        d.appDirectory = bundle + "/MacOS/"; d.dataDirectory = bundle + "/GameData/";
+        // The CD directories come from the file system service, as cSC4App::PreFrameWorkInit (Windows 0x00452360) reads them:
+        // without a game disc its search (Windows 0x00890e98) leaves them empty.
+        cIGZFileSystem* files = RZ::FS();
+        d.cdAppDirectory = files ? files->CDAppDirectory() : "";
+        d.cdDataDirectory = files ? files->CDDataDirectory() : "";
         return true;
     };
     app->StartupHooks().bundleGameDataDirectory = [&] { return bundle + "/GameData"; };
@@ -232,6 +253,17 @@ bool RunBoot(bool verbose, bool keepAlive, gd::cIGZGDriver* driver, const std::f
         SetFileSystemHost(&files);
         app->SetServiceFactory("cGZFileSystem", []() -> cIGZUnknown* { return static_cast<cIGZFileSystem*>(new cGZFileSystem()); });
     }
+    // The draw system (cGZDrawSystem, service 0xeb2ea3cb), which cGZDrawCOMDirector::OnStart adds to the framework: the framework
+    // ticks it (RZGetFramework() vslots 0x48 / 0x50) and its buffers come from the graphic system's vslot 0x20 (a fresh cGZBuffer).
+    {
+        static struct final : IDrawSystemHost {
+            void AddTickClient(cIGZSystemService* service) override { if (cGZFramework* f = cGZFramework::FrameWork()) f->AddToTick(service); }
+            void RemoveTickClient(cIGZSystemService* service) override { if (cGZFramework* f = cGZFramework::FrameWork()) f->RemoveFromTick(service); }
+            bool CreateBuffer(cIGZBuffer** out) override { auto* buffer = new cGZBuffer(); buffer->AddRef(); *out = buffer; return true; }
+        } drawSystem;
+        SetDrawSystemHost(&drawSystem);
+        gz::RegisterDirectorMaker("cGZDrawSystem", []() -> cIGZUnknown* { return static_cast<cIGZDrawSystem*>(new cGZDrawSystem()); });
+    }
     // The framework command server (0xeb903a32): the keyboard shortcuts and the cheat code dialog run commands through it,
     // and its dispatcher sends each one as a message on message server 2 to the windows that listen for it.
     app->SetServiceFactory("cGZCommandServer", []() -> cIGZUnknown* { return static_cast<cIGZCommandServer*>(new cGZCommandServer()); });
@@ -263,6 +295,15 @@ bool RunBoot(bool verbose, bool keepAlive, gd::cIGZGDriver* driver, const std::f
             auto* log = static_cast<nGZLog::cIService*>(found);
             if (auto* service = dynamic_cast<nGZLog::cService*>(log)) service->Init();
             log->Release();
+        }
+    }
+    // The draw system (priority 1500000, added by cGZDrawCOMDirector::OnStart) starts next: its Init joins the framework's tick.
+    {
+        void* found = nullptr;
+        if (framework->GetSystemService(kGZSID_cGZDrawSystem, kGZIID_cIGZSystemService, &found) && found) {
+            auto* drawSystem = static_cast<cIGZSystemService*>(found);
+            drawSystem->Init();
+            drawSystem->Release();
         }
     }
     AudioPreAppInit(*framework);   // the framework's PreAppInit for the sound services, when the audio director was added

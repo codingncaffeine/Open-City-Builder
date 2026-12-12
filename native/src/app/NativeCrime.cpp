@@ -39,7 +39,6 @@
 
 namespace native {
 void NativeStartArson(sc4::cISC4Occupant* building);   // app/NativeDisasters.cpp
-void NativePedestriansInBox(const float* lo, const float* hi, std::vector<sc4::cISC4Occupant*>& out);   // app/NativeTrafficAutomata.cpp
 
 namespace {
 using namespace sc4;
@@ -339,10 +338,6 @@ public:
         OccupantList list;
         manager->GetOccupantsByBBox(list, min, max, static_cast<std::uint32_t>(0), 0xffffffffu);
         for (cISC4Occupant* occupant : list) out.push_back(new CrimeOccupant(occupant));   // the list's reference stays with the view
-        // The native automata are not in the occupant manager: the crime figures (pedestrians) come from their manager.
-        std::vector<cISC4Occupant*> figures;
-        NativePedestriansInBox(min, max, figures);
-        for (cISC4Occupant* occupant : figures) out.push_back(new CrimeOccupant(occupant));
         return out;
     }
     void ReleaseOccupants(std::vector<ICrimeOccupant*>& list) override {

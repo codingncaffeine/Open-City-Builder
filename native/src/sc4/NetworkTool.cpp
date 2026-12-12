@@ -276,10 +276,10 @@ bool cSC4NetworkTool::Shutdown() {
         host->UnregisterMessage(static_cast<cIGZMessageTarget2*>(this), kNetworkToolMessageZoomRotation);  // +0x30
     }
     possibleBridges_.clear();  // *(this+0x440) = *(this+0x438)
-    // The original calls vtable slot +0x88 (ClearOccupantHighlights 0x1001901a6) and +0x80 (ClearCellPreviews
-    // 0x10018803e) here; both exist now (ClearOccupantHighlights is empty) but are not called from Shutdown.
+    ClearOccupantHighlights();  // Windows 0x00626d85 vslot 0x44 (Mac +0x88)
     anchors_.clear();  // *(this+0x218) = *(this+0x210)
     cells_.clear();    // *(this+0xc0) = *(this+0xb8)
+    ClearCellPreviews();        // Windows 0x00626dea vslot 0x40 (Mac +0x80): the derived tool's own (power line, underground)
     if (occupantManager_ != nullptr) {
         occupantManager_->Release();
         occupantManager_ = nullptr;

@@ -23,6 +23,7 @@
 #include <string>
 #include <vector>
 
+#include "sc4/UIHTMLHook.h"
 #include "app/NativeCity.h"
 #include "app/NativeAudio.h"
 #include "app/NativeGraphics.h"
@@ -87,18 +88,15 @@ cGZBuffer* NewPixels(int w, int h) {
 }
 
 // "sc4://HTML/<group>/<instance>" (hex, any case) -> the UI picture resource.
+// Any sc4:// URL names a game resource the way cSC4UIHTMLHook::KeyFromURL reads it (Windows: the UI HTML hook): "sc4://html/I" and
+// "sc4://image/I" (the two named groups), or "sc4://ANY/GROUP/INSTANCE..." with the instance read as hex up to the first
+// non-hex character ("sc4://image/46a006b0/ec1392ab_tutorial_icon_RouteQuerySequence.png", the tutorial's pictures).
 bool ParseResourceUrl(const std::string& url, std::uint32_t& group, std::uint32_t& instance) {
-    static const char kPrefix[] = "sc4://html/";
-    if (url.size() <= sizeof kPrefix - 1) return false;
-    for (std::size_t i = 0; i + 1 < sizeof kPrefix; ++i)
-        if (char(std::tolower(static_cast<unsigned char>(url[i]))) != kPrefix[i]) return false;
-    const char* p = url.c_str() + sizeof kPrefix - 1;
-    char* end = nullptr;
-    group = std::uint32_t(std::strtoul(p, &end, 16));
-    if (end == p || *end != '/') return false;
-    p = end + 1;
-    instance = std::uint32_t(std::strtoul(p, &end, 16));
-    return end != p;
+    cGZPersistResourceKey key{};
+    if (!sc4::cSC4UIHTMLHook::KeyFromURL(url, key)) return false;
+    group = key.group;
+    instance = key.instance;
+    return true;
 }
 
 class ImageDecoder final : public html::IHtmlImageDecoder {

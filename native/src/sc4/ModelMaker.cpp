@@ -871,6 +871,11 @@ void cSC4ModelMaker::DoZoomAndRotationChange(int oldZoom, int oldRotation, int z
     }
     unloadPending_ = true;
     if (!occupantManager_) return;
+    // Windows 0x00495b68: the wait cursor for the rest of the change (cRZAutoCursor(0xf), popped as it goes out of scope)
+    struct WaitCursor {
+        WaitCursor() { if (g_host) g_host->BusyCursor(true); }
+        ~WaitCursor() { if (g_host) g_host->BusyCursor(false); }
+    } waitCursor;
     currentZoom_ = zoom;
     currentRotation_ = rotation;
     previousZoom_ = oldZoom;

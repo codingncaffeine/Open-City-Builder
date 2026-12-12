@@ -52,6 +52,7 @@
 #include "rz/COMDirectors.h"
 #include "rz/Radio.h"
 #include "rz/cRZSysServPtr.h"
+#include "sc4/NetworkOccupant.h"
 #include "sc4/App.h"
 #include "sc4/AudioAEMSSoundBank.h"
 #include "sc4/AudioPreferencesWinProc.h"
@@ -161,9 +162,9 @@ public:
             segment->Release();
         }
         if (!read && !LoadResourceBytes(key.type, key.group, key.instance, bytes)) return false;
-        char text[64];
-        std::snprintf(text, sizeof text, "%08x-%08x-%08x", key.type, key.group, key.instance);
-        name = text;
+        // The block's file name is the record file's GetPath, which for a database record is an empty string (Windows
+        // 0x00970c22 returns a static empty cRZString): blocks loaded from records have no name.
+        name.clear();
         return true;
     }
     bool GetDefaultSndPlayerClassId(bool positional3D, std::uint32_t& classId) override {
@@ -401,16 +402,17 @@ public:
     // message server 2 (cGZCanvasW32 takes the 0x04fa845b service); the platform layer sends the canvas's mouse messages there.
     cIGZMessageServer2* MouseMessageServer() override { return SL::spMS2; }
     // A network occupant (it answers 0xa821ef94) by its occupant view's position.
+    // Windows 0x004eecfa: QueryInterface(cISC4NetworkOccupant 0xa821ef94) on the message's object, then its position. The port's
+    // network pieces do not answer that QI (the class stands for the interface, as in the occupant filters): a network piece is
+    // one that is a cSC4NetworkOccupant. Before, the QI always failed and no construction sound was ever placed.
     bool NetworkOccupantPosition(cIGZUnknown* networkOccupant, float* xyz) override {
-        void* network = nullptr;
-        if (!networkOccupant || !networkOccupant->QueryInterface(sc4audio::kGZIID_cISC4NetworkOccupantAudio, &network) || !network) return false;
-        static_cast<cIGZUnknown*>(network)->Release();
         void* raw = nullptr;
-        if (!networkOccupant->QueryInterface(sc4audio::kGZIID_cISC4OccupantAudio, &raw) || !raw) return false;
+        if (!networkOccupant || !networkOccupant->QueryInterface(sc4audio::kGZIID_cISC4OccupantAudio, &raw) || !raw) return false;
         auto* occupant = static_cast<sc4::cISC4Occupant*>(raw);
-        occupant->GetPosition(xyz);
+        const bool network = dynamic_cast<sc4::cSC4NetworkOccupant*>(occupant) != nullptr;
+        if (network) occupant->GetPosition(xyz);
         occupant->Release();
-        return true;
+        return network;
     }
     bool IterateOccupants(OccupantCallback callback, void* context, sc4::cISC4OccupantFilter* filter) override {
         sc4::cISC4OccupantManager* occupants = Occupants();

@@ -1,6 +1,8 @@
 // cSC4CitySituationManager — see sc4/CitySituationManager.h for the object layout and the quirks kept.
 // The functions are grouped the way the original's symbol order groups them: lifetime, the situation value store the
 // query windows read, the message routing, the tracking/target helpers, the coverage build and the script bridge.
+#include <cstdio>
+#include <cstdlib>
 #include "platform/SimClock.h"
 #include "sc4/CitySituationManager.h"
 
@@ -771,11 +773,14 @@ void cSC4CitySituationManager::HandleRemoveAutomaton(ISituationAutomaton* automa
 // @ 0x1006d9c1c: an occupant that may not be a situation automaton (property 0x029244db) and that answers
 // QueryInterface(0xa9b40f05) is fed to HandleInsertAutomaton as the automaton it is.
 void cSC4CitySituationManager::HandleInsertOccupant(ISituationOccupant* occupant) {
-    if (!occupant) return;
+    static const bool trace = std::getenv("SC4_SITDEBUG") != nullptr;
+    if (!occupant) { if (trace) std::fprintf(stderr, "situations: inserted occupant without a view\n"); return; }
     if (ISituationPropertyHolder* holder = occupant->PropertyHolder()) {
-        if (holder->HasProperty(kPropertyNoSituationAutomaton)) return;
+        if (holder->HasProperty(kPropertyNoSituationAutomaton)) { if (trace) std::fprintf(stderr, "situations: inserted occupant excluded\n"); return; }
     }
-    if (ISituationAutomaton* automaton = occupant->AsAutomaton()) HandleInsertAutomaton(automaton);
+    ISituationAutomaton* automaton = occupant->AsAutomaton();
+    if (trace) std::fprintf(stderr, "situations: inserted occupant, automaton %d\n", automaton != nullptr);
+    if (automaton) HandleInsertAutomaton(automaton);
 }
 
 // ------------------------------------------------------------------------------- situation tracks (trigger/untrigger)

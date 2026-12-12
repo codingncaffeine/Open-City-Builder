@@ -1,6 +1,8 @@
 #include "rz/cRZString.h"
 
+#include <cctype>
 #include <cstdarg>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <vector>
@@ -102,22 +104,119 @@ std::size_t cRZString::ReverseFindChars(const char* s, std::size_t pos, bool cas
     return hay.rfind(needle, pos);
 }
 
-// cRZString::Sprintf(char const*, ...) @ 0x1000189c2 — see header note on glyph widths.
+namespace {
+// UTF-8 glyphs, as the original's GetGlyphCountFromString with code page -2 (Windows 0x009107d8): every byte that is not a
+// continuation byte (below 0x80 or above 0xbf) starts one.
+std::size_t Utf8Glyphs(const char* text, std::size_t size) {
+    std::size_t glyphs = 0;
+    for (std::size_t i = 0; i < size; ++i) {
+        const auto b = static_cast<unsigned char>(text[i]);
+        glyphs += (b < 0x80 || b > 0xbf) ? 1 : 0;
+    }
+    return glyphs;
+}
+// The bytes of the first `glyphs` glyphs: each character is its lead byte and its UTF-8 follow bytes (at most what is left).
+std::size_t Utf8PrefixForGlyphs(const char* text, std::size_t size, std::size_t glyphs) {
+    std::size_t at = 0;
+    for (std::size_t g = 0; g < glyphs && at < size; ++g) {
+        const auto b = static_cast<unsigned char>(text[at]);
+        std::size_t follow = 0;
+        if (b > 0x80) {
+            if (static_cast<unsigned char>(b + 0x3e) <= 0x1d) follow = 1;
+            else if ((b & 0xf0) == 0xe0) follow = 2;
+            else if ((b & 0xf8) == 0xf0) follow = 3;
+            else if ((b & 0xfc) == 0xf8) follow = 4;
+            else if ((b & 0xfe) == 0xfc) follow = 5;
+        }
+        at += 1 + follow;
+    }
+    return at < size ? at : size;
+}
+}  // namespace
+
+// cRZString::Sprintf(char const*, ...) @ 0x1000189c2 (Windows 0x0090f574): the original's own formatter. Numbers, characters
+// and pointers come out as printf makes them; a %s string's precision and width count UTF-8 glyphs, not bytes (precision:
+// the first N glyphs, width: padded to N glyphs).
 cIGZString* cRZString::Sprintf(const char* format, ...) {
     va_list ap;
     va_start(ap, format);
-    va_list copy;
-    va_copy(copy, ap);
-    const int needed = std::vsnprintf(nullptr, 0, format, copy);
-    va_end(copy);
-    if (needed < 0) {
-        str_.clear();
-    } else {
-        str_.resize(static_cast<std::size_t>(needed));
-        // writes needed+1 bytes including the terminator, which std::string guarantees room for
-        std::vsnprintf(str_.data(), str_.size() + 1, format, ap);
+    std::string out;
+    const char* f = format ? format : "";
+    char piece[512];
+    while (*f) {
+        if (*f != '%') { out += *f++; continue; }
+        const char* start = f++;
+        if (*f == '%') { out += '%'; ++f; continue; }
+        std::string spec = "%";
+        bool left = false;
+        while (*f && std::strchr("-+ #0", *f)) { left |= *f == '-'; spec += *f++; }
+        int width = -1;
+        if (*f == '*') { width = va_arg(ap, int); if (width < 0) { left = true; spec += '-'; width = -width; } spec += std::to_string(width); ++f; }
+        else if (std::isdigit(static_cast<unsigned char>(*f))) { width = 0; while (std::isdigit(static_cast<unsigned char>(*f))) { width = width * 10 + (*f - '0'); spec += *f++; } }
+        int precision = -1;
+        if (*f == '.') {
+            ++f; precision = 0;
+            if (*f == '*') { precision = va_arg(ap, int); ++f; }
+            else while (std::isdigit(static_cast<unsigned char>(*f))) precision = precision * 10 + (*f++ - '0');
+            if (precision >= 0) spec += "." + std::to_string(precision);
+        }
+        enum { kInt, kLong, kLongLong, kSize, kIntMax, kPtrDiff, kLongDouble } size = kInt;
+        if (f[0] == 'I' && f[1] == '6' && f[2] == '4') { size = kLongLong; f += 3; }
+        else if (f[0] == 'I' && f[1] == '3' && f[2] == '2') { f += 3; }
+        else if (f[0] == 'h') { f += f[1] == 'h' ? 2 : 1; }
+        else if (f[0] == 'l') { if (f[1] == 'l') { size = kLongLong; f += 2; } else { size = kLong; ++f; } }
+        else if (f[0] == 'q') { size = kLongLong; ++f; }
+        else if (f[0] == 'z') { size = kSize; ++f; }
+        else if (f[0] == 'j') { size = kIntMax; ++f; }
+        else if (f[0] == 't') { size = kPtrDiff; ++f; }
+        else if (f[0] == 'L') { size = kLongDouble; ++f; }
+        const char conversion = *f;
+        if (!conversion) { out.append(start); break; }
+        ++f;
+        int n = 0;
+        switch (conversion) {
+            case 's': {
+                const char* text = va_arg(ap, const char*);
+                if (!text) text = "(null)";
+                std::size_t length = std::strlen(text);
+                if (precision >= 0) length = Utf8PrefixForGlyphs(text, length, static_cast<std::size_t>(precision));
+                const std::size_t glyphs = Utf8Glyphs(text, length);
+                const std::size_t pad = width > 0 && static_cast<std::size_t>(width) > glyphs ? static_cast<std::size_t>(width) - glyphs : 0;
+                if (!left) out.append(pad, ' ');
+                out.append(text, length);
+                if (left) out.append(pad, ' ');
+                continue;
+            }
+            case 'd': case 'i': {
+                const std::string full = spec + (size == kLongLong || size == kIntMax ? "lld" : size == kLong ? "ld" : size == kSize || size == kPtrDiff ? "td" : "d");
+                if (size == kLongLong || size == kIntMax) n = std::snprintf(piece, sizeof piece, full.c_str(), static_cast<long long>(va_arg(ap, long long)));
+                else if (size == kLong) n = std::snprintf(piece, sizeof piece, full.c_str(), va_arg(ap, long));
+                else if (size == kSize || size == kPtrDiff) n = std::snprintf(piece, sizeof piece, full.c_str(), va_arg(ap, std::ptrdiff_t));
+                else n = std::snprintf(piece, sizeof piece, full.c_str(), va_arg(ap, int));
+                break;
+            }
+            case 'u': case 'o': case 'x': case 'X': {
+                const char* length = size == kLongLong || size == kIntMax ? "ll" : size == kLong ? "l" : size == kSize || size == kPtrDiff ? "z" : "";
+                const std::string full = spec + length + conversion;
+                if (size == kLongLong || size == kIntMax) n = std::snprintf(piece, sizeof piece, full.c_str(), va_arg(ap, unsigned long long));
+                else if (size == kLong) n = std::snprintf(piece, sizeof piece, full.c_str(), va_arg(ap, unsigned long));
+                else if (size == kSize || size == kPtrDiff) n = std::snprintf(piece, sizeof piece, full.c_str(), va_arg(ap, std::size_t));
+                else n = std::snprintf(piece, sizeof piece, full.c_str(), va_arg(ap, unsigned int));
+                break;
+            }
+            case 'c': n = std::snprintf(piece, sizeof piece, (spec + "c").c_str(), va_arg(ap, int)); break;
+            case 'e': case 'E': case 'f': case 'F': case 'g': case 'G': case 'a': case 'A':
+                if (size == kLongDouble) n = std::snprintf(piece, sizeof piece, (spec + "L" + conversion).c_str(), va_arg(ap, long double));
+                else n = std::snprintf(piece, sizeof piece, (spec + conversion).c_str(), va_arg(ap, double));
+                break;
+            case 'p': n = std::snprintf(piece, sizeof piece, (spec + "p").c_str(), va_arg(ap, void*)); break;
+            case 'n': (void)va_arg(ap, int*); continue;   // nothing is written back
+            default: out.append(start, static_cast<std::size_t>(f - start)); continue;
+        }
+        if (n > 0) out.append(piece, static_cast<std::size_t>(n) < sizeof piece ? static_cast<std::size_t>(n) : sizeof piece - 1);
     }
     va_end(ap);
+    str_ = std::move(out);
     return this;
 }
 

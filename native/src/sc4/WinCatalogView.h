@@ -16,18 +16,13 @@
 namespace sc4 {
 
 constexpr std::uint32_t kGZIID_cISC4WinCatalogView = 0x49d98264;
-constexpr std::uint32_t kCatalogViewScrollTargetIID = 0x8a25ce2c;   // the parent's scroll buttons interface
+constexpr std::uint32_t kCatalogViewScrollTargetIID = 0x8a25ce2c;   // the parent menu frame (cISC4WinTertiaryMenuFrame) and its scroll arrows
 constexpr std::uint32_t kCatalogMsgFlashTick = 0xaa5187a4;          // posted by the flash timer
 constexpr std::uint32_t kCatalogMsgScroll = 0xca35e4ba;             // param1 = rows to scroll
 constexpr std::uint32_t kCatalogMsgItemChosen = 0x49d993d4;         // command: type, id
 constexpr std::uint32_t kCatalogSoundScroll = 0x2a5c322b, kCatalogSoundDisabled = 0xaa62c9d5;
 constexpr std::uint32_t kCatalogDefaultFontStyle = 0x68963c4c;
 
-// The parent window's scroll arrows (QueryInterface(0x8a25ce2c) on the parent; vslot 0x38).
-class ICatalogScrollTarget : public cIGZUnknown {
-public:
-    virtual void SetScrollButtonsEnabled(bool up, bool down) = 0;   // vslot 0x38
-};
 
 class ICatalogViewHost {
 public:

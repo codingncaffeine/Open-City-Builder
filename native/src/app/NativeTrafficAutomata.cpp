@@ -334,40 +334,6 @@ private:
     int visible_[4] = {0, 0, -1, -1};
 } g_networkApi;
 
-// The pedestrians inside a box, from their manager's list (the native automata are not in the occupant manager); at most
-// `count` (a negative count: all of them), one reference each for the caller.
-void PedestriansInBox(const float* lo, const float* hi, int count, std::vector<cISC4Occupant*>& out) {
-    auto* manager = Component<cSC4AutomataManager>(CityComponent::PedestrianManager);
-    if (!manager) return;
-    for (IAutomataAutomaton* view : manager->Automata()) {
-        if (count >= 0 && static_cast<int>(out.size()) >= count) break;
-        auto* pedestrian = view ? dynamic_cast<cSC4Pedestrian*>(AutomatonOf(view)) : nullptr;
-        if (!pedestrian) continue;
-        float p[3] = {0.0f, 0.0f, 0.0f};
-        pedestrian->GetPosition(p);
-        if (p[0] < lo[0] || p[0] > hi[0] || p[1] < lo[1] || p[1] > hi[1] || p[2] < lo[2] || p[2] > hi[2]) continue;
-        pedestrian->AddRef();
-        out.push_back(pedestrian->AsOccupant());
-    }
-}
-
-// The vehicles of a box come from the vehicle manager the same way (the occupant manager's box test: bounding boxes overlap,
-// strictly; at most `count`, negative = all); the references go to the caller.
-void VehiclesInBox(const float* lo, const float* hi, int count, std::vector<cISC4Occupant*>& out) {
-    auto* manager = Component<cSC4TrafficAutomataManager>(CityComponent::VehicleManager);
-    if (!manager) return;
-    for (IAutomataAutomaton* view : manager->Automata()) {
-        if (count >= 0 && static_cast<int>(out.size()) >= count) break;
-        auto* vehicle = view ? dynamic_cast<cSC4Vehicle*>(AutomatonOf(view)) : nullptr;
-        if (!vehicle) continue;
-        float a[3] = {0.0f, 0.0f, 0.0f}, b[3] = {0.0f, 0.0f, 0.0f};
-        vehicle->GetBoundingBox(a, b);
-        if (!(a[0] < hi[0] && lo[0] < b[0] && a[1] < hi[1] && lo[1] < b[1] && a[2] < hi[2] && lo[2] < b[2])) continue;
-        vehicle->AddRef();
-        out.push_back(static_cast<cISC4Occupant*>(vehicle));
-    }
-}
-
 // The vehicles' city services (sc4::IVehicleHost). The tuning comes from the automata managers' globals (AutomataTuning(), the
 // original's sTuningParams at 0x100b21880: +0x04/+0x08 speed range, +0x1ac/+0x1b0 path offsets, +0x158 network speeds,
 // +0x138 curve factor, +0x1b4/+0x1b8 turn limits). The services the native game does not have yet (player drive, accidents,
@@ -547,23 +513,10 @@ public:
         if (auto* manager = Component<cSC4TrafficAutomataManager>(CityComponent::VehicleManager)) manager->CreateAccident(o, type, duration);
         return nullptr;
     }
-    // The pedestrians and vehicles of a box come from their managers (the native automata are not in the occupant manager);
-    // the references go to the caller.
+    // SL::spOccupantManager vslot 0x90 GetOccupantsByBBox(list, lo, hi, type, count); the references go to the caller. The
+    // automata are in the occupant manager as in the original (cSC4Automaton::PlaceInOccupantManager).
     void OccupantsInBox(const float* lo, const float* hi, std::uint32_t type, int count, std::vector<cISC4Occupant*>& out) override {
-        if (type == kPedestrianOccupantType) {
-            PedestriansInBox(lo, hi, count, out);
-        } else if (type == kVehicleOccupantType) {
-            VehiclesInBox(lo, hi, count, out);
-        } else if (cSC4City* city = HostCity()) {   // SL::spOccupantManager vslot 0x90 GetOccupantsByBBox(list, lo, hi, type, count)
-            void* raw = nullptr;
-            cIGZUnknown* object = city->GetComponent(CityComponent::OccupantManager);
-            if (!object || !object->QueryInterface(kGZIID_cISC4OccupantManager, &raw) || !raw) return;
-            auto* occupants = static_cast<cISC4OccupantManager*>(raw);
-            OccupantList list;
-            if (occupants->GetOccupantsByBBox(list, lo, hi, type, static_cast<std::uint32_t>(count)))
-                out.insert(out.end(), list.begin(), list.end());   // the list's references go to the caller
-            occupants->Release();
-        }
+        NativeOccupantsInBox(lo, hi, type, count, out);
     }
     bool DisasterOngoing() override { return NativeDisasterOngoing(); }
     bool CheckRailAccident(int cellX, int cellZ) override {
@@ -589,14 +542,9 @@ private:
 class PedestrianHost final : public TrafficHostOf<IPedestrianHost> {
 public:
     PedestrianHost() : TrafficHostOf<IPedestrianHost>(CityComponent::PedestrianManager) {}
-    // The occupant manager's box query (slot 0x120); the references go to the caller. The native automata are not in the
-    // occupant manager, so the pedestrians of a box (the only type the pedestrian asks for) come from their manager's list.
+    // The occupant manager's box query (slot 0x120); the references go to the caller.
     void OccupantsInBox(const float* lo, const float* hi, std::uint32_t type, int count, std::vector<cISC4Occupant*>& out) override {
-        if (type != kPedestrianOccupantType) {
-            NativeOccupantsInBox(lo, hi, type, count, out);
-            return;
-        }
-        PedestriansInBox(lo, hi, count, out);
+        NativeOccupantsInBox(lo, hi, type, count, out);
     }
     // The arsonist's ignite state (Mac i386 0x000b2670): the city's disaster layer, its fire manager (0x621cda33, interface
     // 0x49b43f57), IgniteOccupant(the controller's building), then SetCause(2), the same call as an arson crime.
@@ -623,7 +571,25 @@ PedestrianHost g_pedestrians;
 }  // namespace
 
 // The pedestrians inside a box for the other hosts (the crime simulator's figures are pedestrians); one reference each.
-void NativePedestriansInBox(const float* lo, const float* hi, std::vector<cISC4Occupant*>& out) { PedestriansInBox(lo, hi, -1, out); }
+// The occupant manager's count of a type over the whole city, beside the count the pedestrian and vehicle managers keep
+// (the scenario command occupantcount).
+void NativeOccupantCensus(std::uint32_t type, int& inOccupantManager, int& inAutomataManagers) {
+    const float lo[3] = {-3.4e38f, -3.4e38f, -3.4e38f}, hi[3] = {3.4e38f, 3.4e38f, 3.4e38f};
+    std::vector<cISC4Occupant*> found;
+    NativeOccupantsInBox(lo, hi, type, -1, found);
+    inOccupantManager = static_cast<int>(found.size());
+    for (cISC4Occupant* o : found) o->Release();
+    inAutomataManagers = 0;
+    for (CityComponent c : {CityComponent::PedestrianManager, CityComponent::VehicleManager}) {
+        auto* manager = c == CityComponent::PedestrianManager ? static_cast<cSC4AutomataManager*>(Component<cSC4AutomataManager>(c))
+                                                             : static_cast<cSC4AutomataManager*>(Component<cSC4TrafficAutomataManager>(c));
+        if (!manager) continue;
+        for (IAutomataAutomaton* view : manager->Automata()) {
+            cSC4Automaton* automaton = view ? AutomatonOf(view) : nullptr;
+            if (automaton && automaton->GetType() == type) ++inAutomataManagers;
+        }
+    }
+}
 
 sc4::ITrafficAutomatonHost* NativeVehicleTrafficHost() { return &g_vehicles; }
 sc4::IVehicleHost* NativeVehicleHost() { return &g_vehicleHost; }

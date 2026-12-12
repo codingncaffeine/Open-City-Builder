@@ -1,5 +1,6 @@
 #include "sc4/Submenus.h"
 #include "sc4/WinCatalogView.h"
+#include "sc4/WinTertiaryMenuFrame.h"
 
 namespace sc4 {
 
@@ -208,10 +209,11 @@ void cSC4WinCatalogView::SetScrollPosition(int position) {
     }
     if (cIGZWin* parent = GetParentWin()) {
         void* target = nullptr;
-        if (parent->QueryInterface(kCatalogViewScrollTargetIID, &target)) {
-            auto* buttons = static_cast<ICatalogScrollTarget*>(target);
-            buttons->SetScrollButtonsEnabled(clampedHigh > 0, clamped < count_ - visible);
-            buttons->Release();
+        if (parent->QueryInterface(kCatalogViewScrollTargetIID, &target) && target) {
+            // Windows 0x0079a6c8..0x0079a6f8: the parent menu frame's EnableScrollArrow (interface vslot 0x1c)
+            auto* frame = static_cast<cISC4WinTertiaryMenuFrame*>(target);
+            frame->EnableScrollArrow(clampedHigh > 0, clamped < count_ - visible);
+            frame->Release();
         }
     }
 }

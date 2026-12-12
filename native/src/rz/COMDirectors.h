@@ -241,6 +241,7 @@ public:
 class cGZDrawCOMDirector : public cRZCOMDllDirector {
 public:
     cGZDrawCOMDirector();
+    bool OnStart(cIGZCOM* com) override;   // Windows 0x00825bf0
     std::uint32_t GetDirectorID() const override { return 0xb2ea939; }
 };
 

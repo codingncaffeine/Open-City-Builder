@@ -261,3 +261,78 @@ terrain view host.
 | `0x00762360` | cSTEWaterWave::RectIntersectsTheBoundRectOfCurrentProducers |
 | `0x007623b0` | cSTEWaterWave::GetMeanWaveOrientation |
 | `0x007623d0` | cSTEWaterWave::AddProducer |
+
+## 12. The debug level drop during a display-mode switch (part of a ported function)
+
+What it is: a block of `cSC4App::PostFrameWorkInit` (`0x004534ad`..`0x004534da`). When the Windows graphic system has a
+DirectDraw display-mode switch pending (`cGZGraphicSystemW32` byte `+0xa2`, set at `0x00990a60` when the current mode
+differs from the desired one; read through graphic system vslot `0x30`), a framework debug level of 2 is lowered to 1
+(`cGZFramework::SetDebugLevel`, `0x0087948c`).
+
+Why not ported: the port's graphic system runs on SDL and never switches the display mode, so the condition cannot hold.
+The debug level only changes how much the framework logs.
+
+To bring it back: give the port's graphic system a pending-mode-switch flag and run the block after the command support
+objects in `cSC4App::PostFrameWorkInit`.
+
+## 13. The vertex-buffer extension draw paths (2 functions)
+
+What they are: `cSC4ParticlesEffect::RenderActiveParticlesVB` (`0x005b4b90`) and
+`cSTETerrainView3D::DrawTextureLessTerrainSurfaceWithVertBufExtension` (`0x007521c0`). When the DirectX 7 driver offers its
+vertex-buffer extension (`cIGZGDriverVertexBufferExtension`, the driver's primitive manager) and the render property
+"use vertex buffers" is on, particles (`cSC4ParticlesEffect::Update` `0x005b8759`) and the terrain's texture-less pass
+(`cSTETerrainView3D::DrawTerrainSurface` `0x0075bdd4`) stream their vertices through it.
+
+Why not ported: the port's graphics driver is OpenGL and has no such extension, so both take their other path
+(`RenderActiveParticles`, `DrawTextureLessTerrainSurface`), which draws the same triangles with the same colors and
+textures. Only how the vertices reach the GPU differs.
+
+To bring it back: give the OpenGL driver a vertex-buffer extension object and return it from the effects manager's and the
+terrain view's hosts (`VertexBufferExtension`); both callers already choose the path from it.
+
+## 14. Time-sliced trip path searches (part of the traffic simulator's search phases)
+
+What it is: retail's two trip search phases (`0x0071d020`, `0x0071d440`) can suspend a path search when its work time runs out and
+resume it on the next call (the trip in progress at `+0x838`). After a network change (`DoConnectionsChanged` sets `+0x888`) the
+next phase resets both path finders (`cSC4PathFinder::Reset`, `0x006d6e80`: the resume flag `+0xc4`) so nothing resumes on the
+old network.
+
+Why not ported: the port's search phase runs every path search to its end (work time 0, `sc4/TrafficCycle.cpp` SearchPhase) and
+budgets the day by the number of trips instead, so no search is ever suspended and there is nothing to reset. The trips found
+are the same; only how the work is split across calls differs.
+
+To bring it back: give SearchPhase a work time, keep the trip in progress between calls, and reset the path finders on the
+first call after DoConnectionsChanged.
+
+## 15. Loose sound file folders (the sound system's directory segments)
+
+What it is: the sound system's INI (in `Sound.dat`) creates two directory segments, class `0xa079ce1b` over
+`<data folder>\Sound\HitLists\` and `<data folder>\Sound\TLO\` (`cHitIniFile::ProcessDBSegmentsEntryCreate`, Windows `0x009362c9`,
+then `cHitMan::AddDBSegment`, `0x00938b50`). Loose sound files placed there would be found by their keys.
+
+Why not ported: the port has no directory segment class, so the two entries are skipped. The GOG and Steam installs have no
+`Sound` folder at all, so in retail both segments are empty: the sounds come from `Sound.dat` in either build.
+
+To bring it back: port the directory segment class (a folder walked into keys by the file map the INI's directory-files entries
+fill) and register it with the COM directory under `0xa079ce1b`.
+
+## 16. Platform and container layers the port's own code stands in for (phase 18, 2026-12-12)
+
+Each of these Windows functions ran in a retail coverage run and has no counterpart call in the port, because the layer around
+it is the port's own. None changes what the game shows or simulates.
+
+| Windows | What retail does there | What the port does instead |
+|---|---|---|
+| `cGZCanvasW32` (`0x0098bd80` SetArea, `0x0098c690` ForceFullSystemRedraw, `0x0098cc30` / `0x0098cc40` GetW / GetH, `0x00989ce0` cGZCanvasMessage::Create) | the Win32 window: size, repaint, canvas messages | the SDL platform layer owns the window and posts the canvas, mouse and key messages itself |
+| `cGZDrawContextAsBuffer` (`0x0082abf0`, `0x0082ace0`, `0x0082b750`, `0x0082b760`) and the bitmap resource factory's `cGZPersistBufferResource` (`0x0090b9e7`, `0x00977309`, `0x009780dc`, `0x00978183`) | software buffers at the game's fixed resolution | D10: the graphics host's buffers at the frame's resolution; bitmaps decode into them through `cSLBuffer`'s host |
+| `cGZDefaultAllocator` (`0x0093057f`, `0x00930589`) | storage of the `cGZArray<>` template | `std::vector` |
+| `cRZIniFile::SectionExists` from `cGZGraphicSystem::LoadAllDrivers` (`0x009904d0`) | probes the graphics ini for driver DLL sections | one built-in SimGL driver over OpenGL |
+| `cSC4UIHTMLHook::TestURL` from `cGZWWWSystem::LoadDocument` (`0x008f833d`) | the WWW system asks each URL hook for its scheme | the HTML window resolves `sc4://` URLs itself (`cSC4UIHTMLHook::KeyFromURL`) |
+| `cGZPersistBinaryResource::SetData` (`0x00983d90`), `cGZPersistResourceManager::GetPrivateResource` (`0x00972d60`) | the binary resource factory; uncached record reads | the hosts read raw record bytes through the platform resource reader |
+| `cGZLua5::QueryInterface` (`0x008b8cf0`), `cSC4App::QueryInterface` (`0x00449250`), `cRZVariant::QueryInterface` (`0x00914e56`), `cSCProperty::SetPropertyValue` (`0x005fd7f0`) | COM lookups of objects the caller already holds; exemplar properties set after creation | direct references (the Lua state, `SL::spSC4`); typed property getters; properties built with their values |
+| `cGZDBSerialRecordAsIGZFile::SeekToRelativePosition` from `cRZIniFile::GetFileLine` (`0x0091ca15`) | byte-by-byte ini line reads with a one-byte seek back after CR | the port's ini reader parses the text whole |
+| `0x00a04d88` (named `cSC4WinSnapshotTaker::TakeSnapshot` by the Mac pairing; it is in the MSVC CRT's number formatting) | CRT floating-point formatting | the platform C library |
+
+One deliberate difference in a ported function: the configuration log `<computer name>-config-log.txt`
+(`cSC4ConfigRuleManager::SetOptionsFromConfiguration`, `0x007d18e0`) goes to the user data folder, since Windows' folder (the
+game's `Apps` folder) is usually read-only in a Linux install.

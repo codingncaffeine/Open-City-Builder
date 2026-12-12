@@ -174,8 +174,9 @@ def names():
 
 
 def plain(name):
-    """a name without its argument list and qualifiers: Class::Method"""
-    return name.partition('(')[0].strip()
+    """a name without its argument list and qualifiers: Class::Method. "(anonymous namespace)::" is dropped first: its
+    parenthesis used to cut every anonymous-namespace function to nothing, so the port's coverage never listed them."""
+    return name.replace('(anonymous namespace)::', '').partition('(')[0].strip()
 
 
 def class_of(name):

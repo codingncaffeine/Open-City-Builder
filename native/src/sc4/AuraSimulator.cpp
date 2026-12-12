@@ -713,7 +713,8 @@ std::int8_t cSC4AuraSimulator::GetLotBaseAura(cSC4Lot* lot) {
             landValue = landValueSim->LandValueAtCell(cellX, cellZ);
         }
     }
-    const float adjustment = landValueCurve_->GetOutputValue(static_cast<float>(landValue - occupantWealth));
+    // Windows 0x0068cfa9..0x0068cfd2: (GetLandValueType - 2) - (occupant wealth - 2) into the land-value curve
+    const float adjustment = landValueCurve_->GetOutputValue(static_cast<float>((landValue - 2) - (occupantWealth - 2)));
     int result = static_cast<int>(static_cast<std::int8_t>(value)) + static_cast<int>(adjustment);
     if (result <= -0x80) result = -0x7f;
     if (result >= 0x7f) result = 0x7f;

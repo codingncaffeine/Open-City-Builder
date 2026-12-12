@@ -13,6 +13,7 @@
 #include "app/NativeEffects.h"
 #include "app/NativeWinMgr.h"
 #include "app/NativeEffectComponents.h"
+#include "sc4/SeaportDeveloper.h"
 #include "sc4/NetworkOccupant.h"
 
 #include <cstdio>
@@ -486,10 +487,7 @@ public:
     int CellCountX() const override { sc4::cSTETerrain* t = CityTerrain(); return t ? static_cast<int>(t->CellCountX()) : 64; }
     int CellCountZ() const override { sc4::cSTETerrain* t = CityTerrain(); return t ? static_cast<int>(t->CellCountZ()) : 64; }
     float TerrainHeight(float x, float z) override { sc4::cSTETerrain* t = CityTerrain(); return t ? t->GetAltitude(x, z) : 0.0f; }
-    float WaterHeight(float x, float z) override {
-        sc4::cSTETerrain* t = CityTerrain();
-        return t ? std::max(t->GetAltitude(x, z), t->GetSeaLevel()) : 0.0f;
-    }
+    float NearestGridHeight(float x, float z) override { sc4::cSTETerrain* t = CityTerrain(); return t ? t->GetAltitudeAtNearestGrid(x, z) : 0.0f; }
     void TerrainNormal(float x, float z, cS3DVector3& out) override {
         sc4::cSTETerrain* t = CityTerrain();
         if (!t) { out = cS3DVector3{0, 1, 0}; return; }
@@ -506,11 +504,19 @@ ParticlesTerrainHost g_terrain;
 // ---- the city's cell map (land / water) for land-only and water-only emission ----
 class CellsHost final : public IParticlesCityCells {
 public:
+    // Windows 0x005b7323..0x005b7341 (cSC4ParticlesEffect::DoHeightBasedEmit): the city's seaport developer (city vslot 0x130)
+    // GetCellSeaAccess(x, z), the sea access byte of the cell (0x80 open sea; the low bits the other water). The port's host
+    // used to guess it from the terrain height (1 under the sea level, else 0), so sea-only emitters never emitted in the city.
     unsigned CellFlags(int x, int z) override {
-        sc4::cSTETerrain* t = CityTerrain();
-        if (!t || x < 0 || z < 0 || x >= static_cast<int>(t->CellCountX()) || z >= static_cast<int>(t->CellCountZ())) return 0x80;
-        const float cx = (static_cast<float>(x) + 0.5f) * 16.0f, cz = (static_cast<float>(z) + 0.5f) * 16.0f;
-        return t->GetAltitude(cx, cz) < t->GetSeaLevel() ? 1u : 0u;
+        sc4::cSC4City* city = HostCity();
+        cIGZUnknown* object = city ? city->GetComponent(sc4::CityComponent::SeaportDeveloper) : nullptr;
+        void* raw = nullptr;
+        if (!object || !object->QueryInterface(0xe4fda3d4, &raw) || !raw) return 0;   // cIGZSerializable
+        auto* serializable = static_cast<cIGZSerializable*>(raw);
+        auto* seaports = dynamic_cast<sc4::cSC4SeaportDeveloper*>(serializable);
+        const unsigned access = seaports ? seaports->GetCellSeaAccess(static_cast<std::uint32_t>(x), static_cast<std::uint32_t>(z)) : 0u;
+        serializable->Release();
+        return access;
     }
 };
 class CityHost final : public IParticlesCity {

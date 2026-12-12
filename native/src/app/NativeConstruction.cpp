@@ -274,12 +274,10 @@ public:
         *out = new Prop(prop);
         return true;
     }
-    // The lot developer's AddLotProp: the prop is initialised and goes into the occupant manager.
+    // The prop manager's AddLotProp (Windows 0x004a20c0, from CreateDustClouds 0x005cbcfc / CreateSparks 0x005ced60): unless
+    // already in the occupant manager, the prop is initialised, inserted and given lot-prop usage (2). Its lot is not read.
     void AddLotProp(IConstructionLot*, cISC4Occupant* occupant) override {
-        cISC4OccupantManager* occupants = Occupants();
-        if (!occupant || !occupants) return;
-        if (!occupant->IsInitialized()) occupant->Init();
-        occupants->InsertOccupant(occupant, 0);
+        if (cSC4PropManager* props = Props(); props && occupant) props->AddLotProp(nullptr, occupant);
     }
     void RemoveProp(cISC4Occupant* occupant) override { if (cISC4OccupantManager* o = Occupants(); o && occupant) o->RemoveOccupant(occupant, true, 0); }
     void RemoveAutomaton(IConstructionAutomaton* automaton) override {

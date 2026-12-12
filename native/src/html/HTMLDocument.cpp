@@ -1375,6 +1375,8 @@ bool cHTMLDocument::ParseIMG(cHTMLContainerElement& parent) {
     auto* img = new cHTMLIMG();
     std::string url;
     if (baseUrl_ && services_.resolveUrl) url = services_.resolveUrl(value.str(), baseUrl_->str());
+    static const bool trace = std::getenv("SC4_HTMLDEBUG") != nullptr;
+    if (trace) std::fprintf(stderr, "html: img src '%s' -> '%s'\n", value.ToChar(), url.c_str());
     if (FindAttribute("ALT", value, false)) img->source = std::make_unique<cRZString>(value);
     if (FindAttribute("WIDTH", value, true)) img->width = static_cast<std::int32_t>(RZ::ConvertToUint(value.ToChar()));
     if (FindAttribute("HEIGHT", value, true)) img->height = static_cast<std::int32_t>(RZ::ConvertToUint(value.ToChar()));
@@ -1739,6 +1741,8 @@ void cHTMLDocument::RequestImage(IHtmlBitmapReceiver* requester, const cRZString
     if (it == images_.end()) {
         images_[url.str()].pending.push_back(requester);
         if (web_) images_[url.str()].jobId = web_->StartJob(url.str(), this);
+        static const bool trace = std::getenv("SC4_HTMLDEBUG") != nullptr;
+        if (trace) std::fprintf(stderr, "html: image request '%s' (web %d, job %d)\n", url.ToChar(), web_ != nullptr, int(images_[url.str()].jobId));
         return;
     }
     if (it->second.bitmap == nullptr) {
@@ -1766,6 +1770,8 @@ void cHTMLDocument::ResourceHasBeenDownloaded(const tDownloadedJob& job) {
         }
     }
     LoadFromImageFile(path, it->second.bitmap);
+    static const bool trace = std::getenv("SC4_HTMLDEBUG") != nullptr;
+    if (trace) std::fprintf(stderr, "html: image '%s' downloaded (%zu bytes, file %d): bitmap %d\n", job.url.c_str(), job.data.size(), int(job.isFile), it->second.bitmap != nullptr);
     if (temporary && !path.empty()) {
         cRZFile file{cRZString(path.c_str())};
         file.Remove();

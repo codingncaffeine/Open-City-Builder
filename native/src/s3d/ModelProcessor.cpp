@@ -1,6 +1,8 @@
 // cS3DModelProcessor — recovered from the x86_64 disassembly (otool -arch x86_64 -tV): the assignment operator at
 // 0x100108e06 and the body of the class at 0x100165910..0x10016667e. The class has no virtual functions: the
 // constructor writes no vtable pointer, and every call site addresses it statically.
+#include <cstdio>
+#include <cstdlib>
 #include "s3d/ModelProcessor.h"
 
 #include <cmath>
@@ -18,6 +20,7 @@ namespace {
 
 // The colour the processor writes into the diffuse byte of every converted vertex (0x100165f71: 0xffffffff).
 constexpr std::uint32_t kOpaqueWhite = 0xffffffffu;
+bool ProcDebug() { static const bool on = std::getenv("SC4_PROCDEBUG") != nullptr; return on; }   // the processor trace
 // Bytes of the source vertex the copy loop moves: xyz (12) and the two texture coordinates (8) at +0xc.
 constexpr int kSourcePositionBytes = 0xc;
 constexpr int kSourceTextureOffset = 0xc;
@@ -107,6 +110,7 @@ bool cS3DModelProcessor::SetModel(cIS3DModelInstance* model) {   // @ 0x100165b5
         cRZAutoRefCount<cIS3DModelInstanceAnimated> animated =
             gz::GZCOM_Interface<cIS3DModelInstanceAnimated>(model, kGZIID_cIS3DModelInstanceAnimated);
         if (animated && animated->GetFrameCount() >= 2) {
+            if (ProcDebug()) std::fprintf(stderr, "model processor: animated (%d frames)\n", animated->GetFrameCount());
             cIS3DModelInstance* previous = model_;
             model_ = nullptr;
             if (previous) previous->Release();
@@ -126,6 +130,7 @@ bool cS3DModelProcessor::SetModel(cIS3DModelInstance* model) {   // @ 0x100165b5
         }
     }
     if (!mesh_ || mesh_->MeshCount() == 0) {   // 0x100165da0 / 0x100165df7
+        if (ProcDebug()) std::fprintf(stderr, "model processor: no mesh (%p)\n", static_cast<void*>(mesh_));
         cIS3DModelInstance* previousModel = model_;
         model_ = nullptr;
         if (previousModel) previousModel->Release();
@@ -140,8 +145,10 @@ bool cS3DModelProcessor::SetModel(cIS3DModelInstance* model) {   // @ 0x100165b5
     // Every mesh must already be in the accepted standard format (0x100165db4).
     for (int i = 0; i < mesh_->MeshCount(); ++i) {
         const ModelProcessorMesh& record = MeshRecordAt(*mesh_, unsigned(i));
-        if (static_cast<std::int32_t>(record.vertexArray->format) !=
-            nRZSimGL::PackStandardVertexFormat(kModelProcessorAcceptedFormat)) {
+        if (!ModelProcessorAcceptsArray(*record.vertexArray, nRZSimGL::PackStandardVertexFormat(kModelProcessorAcceptedFormat))) {
+            if (ProcDebug())
+                std::fprintf(stderr, "model processor: mesh %d format %08x, accepted %08x\n", i, static_cast<unsigned>(record.vertexArray->format),
+                             static_cast<unsigned>(nRZSimGL::PackStandardVertexFormat(kModelProcessorAcceptedFormat)));
             cS3DMeshAndMaterial* previousMesh = mesh_;
             mesh_ = nullptr;
             previousMesh->Release();
@@ -174,12 +181,13 @@ bool cS3DModelProcessor::SetModel(cIS3DModelInstance* model) {   // @ 0x100165b5
         const std::uint8_t* sourceData = source->data.data();
         const std::size_t sourceStride = source->stride;
         std::uint8_t* destData = converted->data.data();
+        const int textureOffset = source->format == 10u ? kModelProcessorTextureOffset : kSourceTextureOffset;   // port: converted layout
         for (std::uint16_t vertex = 0; vertex < source->count; ++vertex) {
             const std::uint8_t* in = sourceData + std::size_t(vertex) * sourceStride;
             std::uint8_t* out = destData + std::size_t(vertex) * kModelProcessorVertexStride;
             std::memcpy(out, in, kSourcePositionBytes);   // the position is copied, not converted
             std::memcpy(out + kModelProcessorColourOffset, &kOpaqueWhite, sizeof kOpaqueWhite);
-            std::memcpy(out + kModelProcessorTextureOffset, in + kSourceTextureOffset, kSourceTextureBytes);
+            std::memcpy(out + kModelProcessorTextureOffset, in + textureOffset, kSourceTextureBytes);
         }
         AssignMeshVertexArray(record.vertexArray, converted);
     }
@@ -212,12 +220,12 @@ void cS3DModelProcessor::LightModel(sc4::cISC4LightingManager* lighting, bool fl
     }
 
     for (std::size_t i = 0; i < vertexArrays_.size(); ++i) {   // 0x100166127
-        if (static_cast<std::int32_t>(vertexArrays_[i]->format) !=
-            nRZSimGL::PackStandardVertexFormat(kModelProcessorAcceptedFormat))
+        if (!ModelProcessorAcceptsArray(*vertexArrays_[i], nRZSimGL::PackStandardVertexFormat(kModelProcessorAcceptedFormat)))
             continue;
         // The colours go into the converted copy the mesh record holds (0x100166149 reads *Mesh(i)).
         cS3DVertexArray* converted = MeshRecordAt(*mesh_, unsigned(i)).vertexArray;
         std::vector<cS3DVector3>& normals = normals_[i];
+        if (ProcDebug()) std::fprintf(stderr, "model processor: lit mesh %zu (%zu vertices)\n", i, normals.size());
         lighting->GetVertexColors(int(normals.size()), normals.data(), kModelProcessorNormalStride,
                                   converted->data.data() + kModelProcessorColourOffset, kModelProcessorVertexStride,
                                   rotation);

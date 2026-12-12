@@ -13,6 +13,7 @@
 #include "app/NativeAudio.h"
 #include "app/NativeCityView.h"
 #include "app/NativeZoneTool.h"
+#include "sc4/SurfaceWater.h"
 #include "sc4/AutoHelpers.h"
 #include "sc4/BudgetSimulator.h"
 #include "sc4/NetworkTool.h"
@@ -499,10 +500,12 @@ public:
     void GetIntersectionPieces(sc4::cSC4NetworkOccupant* occupant, std::vector<sc4::cSC4NetworkOccupant*>& out) override {
         NetworkIntersectionPieces(occupant, out);
     }
+    // Windows 0x00633534: SL::spSurfaceWater vslot 0x28 AltitudeAtWhichFloodingWillOccur at the corner (the highest water
+    // surface of the vertex and its water-covered neighbors, never below the sea level).
     float WaterSurfaceAtVertex(std::int32_t x, std::int32_t z) override {
-        sc4::cSTETerrain* t = Terrain();
-        if (!t || !t->IsWaterVertex(static_cast<std::uint32_t>(x), static_cast<std::uint32_t>(z))) return -3.4e38f;
-        return t->GetWaterLevel(static_cast<std::int32_t>(z * (static_cast<std::int32_t>(t->CellCountX()) + 1) + x));
+        cIGZUnknown* object = CurrentCity() ? CurrentCity()->GetComponent(sc4::CityComponent::SurfaceWater) : nullptr;
+        auto* water = object ? dynamic_cast<sc4::cSTESurfaceWater*>(object) : nullptr;
+        return water ? water->AltitudeAtWhichFloodingWillOccur(x, z) : -3.4e38f;
     }
     int NetworkTypeKind(std::uint32_t type) override { return type < 13 ? kTypeKinds[type] : 0; }
     int InsertNetworkOccupant(sc4::cSC4NetworkOccupant* occupant, std::uint32_t data) override {

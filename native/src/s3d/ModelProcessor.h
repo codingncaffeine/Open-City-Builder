@@ -89,6 +89,9 @@ public:
     float boundsMin[3] = {1.0f, 1.0f, 1.0f};                               // +0x20
     float boundsMax[3] = {0.0f, 0.0f, 0.0f};                               // +0x2c
     std::uint16_t refCount = 0;                                            // +0x38
+    // Port (in the original's padding): the file's vertex format, packed, when the loader converted the vertices to
+    // V3F_C4UB_T2F (format 10, stride 0x18; app/NativeModelMaker.cpp); 0 for an array that keeps its file layout.
+    std::uint32_t sourceFormat = 0;                                        // +0x3c
 };
 static_assert(sizeof(cS3DVertexArray) == 0x40, "the original vertex array is 0x40 bytes");
 
@@ -125,6 +128,13 @@ inline void AssignMeshVertexArray(cS3DVertexArray*& slot, cS3DVertexArray* value
     cS3DVertexArray* previous = slot;
     slot = value;
     if (previous) previous->Release();
+}
+
+// The processor's input test (Windows / Mac: the array is in PackStandardVertexFormat(2), position + uv): a loader-converted
+// array (format 10) qualifies by its file format; its uv then sits after the colour.
+inline bool ModelProcessorAcceptsArray(const cS3DVertexArray& array, int packedAccepted) {
+    if (static_cast<std::int32_t>(array.format) == packedAccepted) return true;
+    return array.format == 10u && static_cast<std::int32_t>(array.sourceFormat) == packedAccepted;
 }
 
 class cS3DModelProcessor {

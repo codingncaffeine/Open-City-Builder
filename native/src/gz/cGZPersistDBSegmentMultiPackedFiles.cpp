@@ -29,9 +29,33 @@ bool WildcardMatch(const char* pattern, const char* text) {
     return *text == '\0';
 }
 
-std::string Lower(std::string s) {
-    for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    return s;
+// NTFS collation (FindFirstFile's order on the GOG build): ASCII letters folded to upper case, ties broken on the raw bytes.
+bool NtfsBefore(const std::string& a, const std::string& b) {
+    const std::size_t n = std::min(a.size(), b.size());
+    for (std::size_t i = 0; i < n; ++i) {
+        const int ca = std::toupper(static_cast<unsigned char>(a[i])), cb = std::toupper(static_cast<unsigned char>(b[i]));
+        if (ca != cb) return ca < cb;
+    }
+    if (a.size() != b.size()) return a.size() < b.size();
+    return a < b;
+}
+
+// cRZDirectory's recursive listing (Windows 0x0091bd88): a folder's matching files in name order (0x0091b36e, flag 8), then
+// each subfolder (flag 4, "." and ".." left out) the same way, depth first.
+void CollectFiles(const std::filesystem::path& folder, const char* filter, std::vector<std::string>& out) {
+    std::vector<std::filesystem::path> files, folders;
+    std::error_code ec;
+    for (std::filesystem::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+        if (it->is_directory(ec)) folders.push_back(it->path());
+        else if (it->is_regular_file(ec) && WildcardMatch(filter, it->path().filename().string().c_str())) files.push_back(it->path());
+    }
+    const auto byName = [](const std::filesystem::path& a, const std::filesystem::path& b) {
+        return NtfsBefore(a.filename().string(), b.filename().string());
+    };
+    std::sort(files.begin(), files.end(), byName);
+    std::sort(folders.begin(), folders.end(), byName);
+    for (const auto& f : files) out.push_back(f.string());
+    for (const auto& d : folders) CollectFiles(d, filter, out);
 }
 
 }  // namespace
@@ -76,15 +100,7 @@ bool cGZPersistDBSegmentMultiPackedFiles::Open(bool read, bool write) {
     if (rootPath_.Strlen() == 0) return false;
 
     std::vector<std::string> files;
-    std::error_code ec;
-    for (std::filesystem::recursive_directory_iterator it(rootPath_.ToChar(), ec), end; !ec && it != end;
-         it.increment(ec)) {
-        if (!it->is_regular_file(ec)) continue;
-        if (WildcardMatch(filter_.ToChar(), it->path().filename().string().c_str()))
-            files.push_back(it->path().string());
-    }
-    std::sort(files.begin(), files.end(),
-              [](const std::string& a, const std::string& b) { return Lower(a) < Lower(b); });
+    CollectFiles(rootPath_.ToChar(), filter_.ToChar(), files);
 
     bool any = false;
     for (const std::string& file : files) {
