@@ -1,5 +1,6 @@
 #include "s3d/ModelInstance.h"
 #include "platform/LiveCount.h"
+#include "s3d/ModelProcessor.h"
 
 namespace s3d {
 
@@ -55,6 +56,8 @@ cS3DModelInstance::cS3DModelInstance() { OCB_LIVE_INC("cS3DModelInstance"); }   
 
 cS3DModelInstance::~cS3DModelInstance() {   // @ 0x1000d8b10
     OCB_LIVE_DEC("cS3DModelInstance");
+    if (countedVertexArrays_)
+        for (MeshRecord& record : Meshes()) AssignMeshVertexArray(reinterpret_cast<ModelProcessorMesh*>(record.data())->vertexArray, nullptr);
     if (resModel_) {
         cIS3DResModel* model = resModel_;
         resModel_ = nullptr;

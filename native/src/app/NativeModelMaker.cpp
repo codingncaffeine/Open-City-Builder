@@ -278,12 +278,14 @@ public:
         for (std::size_t i = 0; i < meshes_.size(); ++i) {
             s3d::MeshRecord mesh{};
             std::memcpy(mesh.data(), &meshes_[i], sizeof(SC4Mesh));
+            reinterpret_cast<s3d::cS3DVertexArray*>(const_cast<SC4MeshVertexGroup*>(meshes_[i].vertices))->AddRef();   // the record's count
             instance->Meshes().push_back(mesh);
             s3d::MaterialRecord material{};
             std::memcpy(material.data(), &materials_[i], sizeof(s3d::cS3DMaterial));
             instance->Materials().push_back(material);
         }
         instance->SetModelResource(this);
+        instance->SetCountedVertexArrays(true);
         ++g_instances;
     }
     void ComputeBounds(cS3DBoundingBox& out) override { out = bounds_; }
@@ -296,7 +298,13 @@ public:
         const std::vector<SC4Mesh>& meshes = frameMeshes_[static_cast<std::size_t>(frame)];
         if (concrete->Meshes().size() != meshes.size()) return false;
         for (std::size_t i = 0; i < meshes.size(); ++i) {
+            // the vertex array field is counted (cRZAutoRefCount): take the frame's array, drop the one it replaces
+            auto*& slot = reinterpret_cast<s3d::ModelProcessorMesh*>(concrete->Meshes()[i].data())->vertexArray;
+            s3d::cS3DVertexArray* frameArray = reinterpret_cast<s3d::cS3DVertexArray*>(const_cast<SC4MeshVertexGroup*>(meshes[i].vertices));
+            s3d::cS3DVertexArray* keep = slot;
             std::memcpy(concrete->Meshes()[i].data(), &meshes[i], sizeof(SC4Mesh));
+            slot = keep;                                       // the counted field changes only through the assignment
+            s3d::AssignMeshVertexArray(slot, frameArray);
             std::memcpy(concrete->Materials()[i].data(), &frameMaterials_[static_cast<std::size_t>(frame)][i], sizeof(s3d::cS3DMaterial));
         }
         return true;

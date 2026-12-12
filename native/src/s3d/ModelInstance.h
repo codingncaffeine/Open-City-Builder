@@ -161,6 +161,10 @@ public:
 
     void RecalculateBounds();                                      // @ 0x1000d8ee0
     void SetModelResource(cIS3DResModel* resource);                // @ 0x1000d91ea
+    // Port: the mesh records' vertex arrays (+0) are counted cS3DVertexArrays, as the original's cRZAutoRefCount fields
+    // (the model resources of app/NativeModelMaker.cpp fill them that way); the destructor releases them.
+    void SetCountedVertexArrays(bool counted) { countedVertexArrays_ = counted; }
+    bool CountedVertexArrays() const { return countedVertexArrays_; }
 
 private:
     cIGZUnknown* owner_ = nullptr;           // +0x40
@@ -173,6 +177,7 @@ private:
     std::uint16_t properties_ = 2;           // +0xc2
     [[maybe_unused]] bool flag_c4_ = true, flag_c5_ = false;   // +0xc4, +0xc5
     bool boundsDirty_ = true;                // +0xc6
+    bool countedVertexArrays_ = false;       // port
 };
 
 }  // namespace s3d

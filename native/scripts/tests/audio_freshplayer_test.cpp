@@ -92,7 +92,7 @@ public:
 
 // 3x3 score, all cells always-start (probability 20), version 7.
 std::string MakeScore(bool discrete) {
-    std::string s = "version\n7\nheader\n";
+    std::string s = "version 7\nheader\n";
     s += "\t1024\t" + std::string(discrete ? "1" : "0") + "\t0\t3\t3\t3\t120\t8\t1\t1\t1\t1\t0\t0\n";
     s += "cells\n";
     for (int r = 0; r < 3; ++r) {
