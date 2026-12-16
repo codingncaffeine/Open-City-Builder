@@ -489,7 +489,12 @@ void InstallCityServices(cSC4App& app) {
             if (candidate == currentPath || !std::filesystem::exists(candidate)) { out = cRZString(candidate.c_str()); return; }
         }
     };
-    hooks.notify = [](const std::string& title, const std::string& text) { std::printf("notify: %s - %s\n", title.c_str(), text.c_str()); };
+    // cSC4App's load and save messages (load failed, save failed, saving disabled, city saved): the original shows each in
+    // nSC4UI::GenericNotificationDialog (RequestLoadCity 0x00456910, RequestSaveCity 0x00455ae0)
+    hooks.notify = [](const std::string& title, const std::string& text) {
+        std::printf("notify: %s - %s\n", title.c_str(), text.c_str());
+        nSC4UI::GenericNotificationDialog(cRZString(title.c_str()), cRZString(text.c_str()));
+    };
     hooks.loadText = [](std::uint32_t group, std::uint32_t instance) {
         cRZString text;
         return LoadLocalizedString(group, instance, text) ? std::string(text.ToChar()) : std::string();

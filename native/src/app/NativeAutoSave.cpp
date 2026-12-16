@@ -17,6 +17,8 @@
 #include "rz/cRZString.h"
 #include "sc4/App.h"
 #include "sc4/ISC4City.h"
+#include "sc4/SC4UI.h"
+#include "sc4/SLString.h"
 #include "sc4/Simulator.h"
 
 namespace native {
@@ -155,6 +157,21 @@ std::vector<std::string> AutoSavesBeyond(const std::string& folder, const std::s
 }
 
 namespace {
+bool gFailureShown = false;   // a failed autosave was reported; reset by the next one that works and by a new city
+
+// A failed autosave tells the player once, in the game's own save-failure message ("Save" / "Error saving city.") with the
+// autosave's name, as the original reports a failed save; later failures stay quiet until an autosave works again.
+void ReportFailedAutoSave(const std::string& target) {
+    if (gFailureShown) return;
+    gFailureShown = true;
+    constexpr std::uint32_t kUITextGroup = 0x6a231eaa;
+    sc4::cSLString title(kUITextGroup, 0x2a56cda8, true), text(kUITextGroup, 0x4a56ce71, true);
+    const std::string name = " (" + std::filesystem::path(target).filename().string() + ")";
+    text.AppendChars(name.c_str(), static_cast<std::uint32_t>(name.size()));
+    std::printf("autosave: failure shown: %s - %s\n", title.ToChar(), text.ToChar());
+    nSC4UI::GenericNotificationDialog(title, text);
+}
+
 // The save: the folder made, the city written into its new file, the oldest beyond kAutoSaveKeep removed.
 bool SaveAutoSave(cSC4App* app, cISC4City* city) {
     cRZString path;
@@ -181,6 +198,8 @@ bool SaveAutoSave(cSC4App* app, cISC4City* city) {
     if (saved)
         for (const std::string& old : AutoSavesBeyond(folder, cityFile, kAutoSaveKeep)) std::filesystem::remove(old, error);
     if (std::getenv("SC4_DEBUG")) std::printf("autosave: %s %s\n", saved ? "saved" : "not saved", target.c_str());
+    if (saved) gFailureShown = false;
+    else ReportFailedAutoSave(target);
     return saved;
 }
 }  // namespace
@@ -195,6 +214,7 @@ void TickAutoSave(double nowMs, bool mouseHeld) {
     if (current != city) {   // a new city (or none) starts its own count
         city = current;
         played = 0;
+        gFailureShown = false;
         if (current && std::getenv("SC4_DEBUG"))
             std::printf("autosave: a new city: count from 0, every %.0f ms\n",
                         std::getenv("SC4_AUTOSAVEMS") ? std::atof(std::getenv("SC4_AUTOSAVEMS")) : Settings().minutes * 60000.0);
@@ -210,8 +230,12 @@ void TickAutoSave(double nowMs, bool mouseHeld) {
     const double interval = testInterval ? std::atof(testInterval) : Settings().minutes * 60000.0;
     if (played < interval || mouseHeld) return;
     played = 0;
+    static bool saving = false;   // the failure message runs a modal loop: no second autosave from inside it
+    if (saving) return;
+    saving = true;
     if (std::getenv("SC4_DEBUG")) CityStateReport("autosave");   // the state the file holds (the reload kit compares)
     SaveAutoSave(app, current);
+    saving = false;
 }
 
 }  // namespace native
