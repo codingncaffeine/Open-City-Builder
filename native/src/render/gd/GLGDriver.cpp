@@ -204,8 +204,10 @@ const DebugSwitches& Debug() {
 
 // A stream buffer the draws append to: the game hands every draw its vertices (and the shader its state) from client memory,
 // as Direct3D 7's DrawPrimitive did. With ARB_buffer_storage it is one persistently mapped ring in four quarters, each guarded
-// by a fence placed when the writer leaves it and waited on when it comes round again; without it, glBufferSubData appends
-// and the buffer is orphaned when it wraps (the driver gives it fresh storage, so nothing in flight is overwritten).
+// by a fence placed when the writer leaves it and waited on when it comes round again. Without it (Apple's OpenGL 4.1), each
+// append maps only its own range unsynchronized and the buffer is orphaned when it wraps: between two orphanings the appends
+// never overlap, so no queued draw reads a range being written. glBufferSubData into a buffer that queued draws still read
+// makes some drivers (Apple's) flush and wait on every call; it stays as the fallback when the map fails.
 class StreamRing {
 public:
     void Create(GLenum target, std::size_t size) {
@@ -213,12 +215,18 @@ public:
         size_ = size;
         glGenBuffers(1, &name_);
         glBindBuffer(target_, name_);
-        if (epoxy_has_gl_extension("GL_ARB_buffer_storage")) {
+        if (epoxy_has_gl_extension("GL_ARB_buffer_storage") && !std::getenv("SC4_GDNOSTORAGE")) {
             const GLbitfield flags = GL_MAP_WRITE_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT;
             glBufferStorage(target_, GLsizeiptr(size_), nullptr, flags);
             mapped_ = static_cast<std::uint8_t*>(glMapBufferRange(target_, 0, GLsizeiptr(size_), flags));
+            if (!mapped_) {   // immutable storage cannot be orphaned or written by glBufferSubData: start again with a plain buffer
+                glDeleteBuffers(1, &name_);
+                glGenBuffers(1, &name_);
+                glBindBuffer(target_, name_);
+            }
         }
         if (!mapped_) glBufferData(target_, GLsizeiptr(size_), nullptr, GL_STREAM_DRAW);
+        if (std::getenv("SC4_DEBUG")) std::printf("gl: stream ring %#x: %s\n", unsigned(target_), mapped_ ? "persistent map" : "range maps");
     }
     GLuint Name() const { return name_; }
     // Copies `bytes` to an offset that is a multiple of `align` and returns the offset; the buffer must be bound to its target
@@ -235,12 +243,20 @@ public:
             Enter((at + bytes - 1) / quarter, false);
         }
         if (mapped_) std::memcpy(mapped_ + at, data, bytes);
-        else glBufferSubData(target_, GLintptr(at), GLsizeiptr(bytes), data);
+        else if (!WriteUnsynchronized(at, data, bytes)) glBufferSubData(target_, GLintptr(at), GLsizeiptr(bytes), data);
         pos_ = at + bytes;
         return at;
     }
 
 private:
+    bool WriteUnsynchronized(std::size_t at, const void* data, std::size_t bytes) {
+        const GLbitfield flags = GL_MAP_WRITE_BIT | GL_MAP_UNSYNCHRONIZED_BIT | GL_MAP_INVALIDATE_RANGE_BIT;
+        void* range = glMapBufferRange(target_, GLintptr(at), GLsizeiptr(bytes), flags);
+        if (!range) return false;
+        std::memcpy(range, data, bytes);
+        return glUnmapBuffer(target_) == GL_TRUE;   // false: the store was lost, so the caller writes the range again
+    }
+
     // The writer leaves the quarters before `next` (fencing the one it was in) and waits for `next` to be free.
     void Enter(std::size_t next, bool wrapped) {
         if (fences_[segment_]) glDeleteSync(fences_[segment_]);
