@@ -82,6 +82,9 @@ public:
     bool SetBuffering(std::uint32_t readSize, std::uint32_t writeSize) override;
 
     int LastError() const { return lastError_; }
+    // True once a write since Open failed or came up short (a full disk), including the drain and close in Close(). Close keeps
+    // the original's answer (true when the file was open), so a caller that must know the bytes reached the disk asks this.
+    bool WriteFailed() const { return writeFailed_; }
 
     // --- static helpers (all take paths as cIGZString) ---
     static bool FileCreate(const cIGZString& path, bool truncate);
@@ -125,4 +128,5 @@ private:
     std::vector<std::uint8_t> writeBuffer_;
     int writeFileOffset_ = 0;
     int writeFill_ = 0;
+    bool writeFailed_ = false;
 };

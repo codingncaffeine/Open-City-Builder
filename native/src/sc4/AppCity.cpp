@@ -692,7 +692,8 @@ bool cSC4App::SaveCityTo(const cRZString& path, bool alternate, const cRZString*
             }
             if (debug) std::printf("save: class objects %s\n", success ? "written" : "FAILED");
             platform::PerfScope lapClose("city: save: segment close");
-            segment->Close();
+            if (!segment->Close()) success = false;   // the original ignores this: a failed write would replace the city
+            if (debug) std::printf("save: segment close %s\n", success ? "done" : "FAILED");
             segment->Shutdown();
         } else {
             if (debug) std::printf("save: temp segment could not be opened\n");
@@ -731,7 +732,7 @@ bool cSC4App::SaveCityTo(const cRZString& path, bool alternate, const cRZString*
             if (backupPath.Strlen() != 0) cRZFile::Rename(backupPath, savePath);
             success = false;
         }
-        if (pathDiffers && cRZFile::FileExists(path)) cRZFile::Remove(path);
+        if (success && pathDiffers && cRZFile::FileExists(path)) cRZFile::Remove(path);   // the original removed it after a failed rename too
     }
     if (tempPath.Strlen() != 0) cRZFile::Remove(tempPath);
     if (std::getenv("SC4_DEBUG")) std::printf("save: %s %s\n", savePath.ToChar(), success ? "done" : "FAILED");

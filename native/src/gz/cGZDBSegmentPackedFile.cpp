@@ -94,6 +94,7 @@ bool cGZDBSegmentPackedFile::Open(bool read, bool write) {
     if (!read && !write) return false;
     if (!initialized_) return false;
     openFlags_ = write ? 3u : (read ? 1u : 0u);
+    recordWriteFailed_ = false;
     file_.SetPath(path_);
     if (!file_.Open(static_cast<int>(openFlags_), write ? 3 : 2, 1)) {
         openFlags_ = 0;
@@ -137,6 +138,8 @@ bool cGZDBSegmentPackedFile::Close() {
         holes_.clear();
         compressed_.clear();
         file_.Close();
+        // the original drops these; a save must not replace the city with a file that lost a record or its last bytes
+        if ((openFlags_ & 2) && (recordWriteFailed_ || file_.WriteFailed())) ok = false;
         openFlags_ = 0;
     }
     return ok;
@@ -680,7 +683,7 @@ bool cGZDBSegmentPackedFile::DoCloseRecord(cIGZPersistDBRecord* view) {
     for (auto it = range.first; it != range.second; ++it) {
         cGZPersistDBSerialRecord* record = it->second;
         if (static_cast<cIGZPersistDBRecord*>(record) != view) continue;
-        if (view->GetAccessFlags() & 2) WriteRecordInternal(record, key);
+        if ((view->GetAccessFlags() & 2) && !WriteRecordInternal(record, key)) recordWriteFailed_ = true;
         precompressed_.erase(record);
         openRecords_.erase(it);
         record->DoPostClose();

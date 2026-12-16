@@ -157,6 +157,7 @@ bool cRZFile::Open(int access, int creation, int shareFlags) {
     fdPosition_ = position_ = static_cast<int>(::lseek(fd_, 0, SEEK_CUR));
     readWindowOffset_ = readWindowCount_ = 0;
     writeFileOffset_ = writeFill_ = 0;
+    writeFailed_ = false;
     return true;
 }
 
@@ -165,7 +166,10 @@ bool cRZFile::Close() {
     FlushWriteBuffer();
     readWindowOffset_ = readWindowCount_ = 0;
     writeFileOffset_ = 0;
-    if (::close(fd_) == -1) NoteErrno();
+    if (::close(fd_) == -1) {
+        NoteErrno();
+        if (access_ & 2) writeFailed_ = true;   // a deferred write error can surface only here (NFS, some FUSE file systems)
+    }
     fdPosition_ = 0;
     fd_ = -1;
     access_ = creation_ = shareFlags_ = 0;
@@ -175,13 +179,23 @@ bool cRZFile::Close() {
 
 bool cRZFile::FlushWriteBuffer() {
     if (writeFill_ == 0) return true;
-    bool ok;
-    ssize_t n = ::write(fd_, writeBuffer_.data(), static_cast<std::size_t>(writeFill_));
-    if (static_cast<int>(n) == writeFill_) {
-        fdPosition_ += static_cast<int>(n);
-        ok = true;
+    // WriteFile writes all of it or fails; POSIX write may stop short (a signal, a nearly full disk), so the rest is written again
+    bool ok = true;
+    int done = 0;
+    while (done < writeFill_) {
+        ssize_t n = ::write(fd_, writeBuffer_.data() + done, static_cast<std::size_t>(writeFill_ - done));
+        if (n > 0) done += static_cast<int>(n);
+        else if (n == -1 && errno == EINTR) continue;
+        else {
+            if (n == -1) NoteErrno();
+            ok = false;
+            break;
+        }
+    }
+    if (ok) {
+        fdPosition_ += done;
     } else {
-        ok = false;
+        writeFailed_ = true;
         fdPosition_ = static_cast<int>(::lseek(fd_, 0, SEEK_CUR));
     }
     writeFileOffset_ = fdPosition_;
@@ -378,16 +392,19 @@ bool cRZFile::WriteWithCount(const void* source, std::uint32_t& count) {
         position_ += static_cast<int>(count);
         return ok;
     }
-    ssize_t n = ::write(fd_, source, count);
+    ssize_t n;
+    do n = ::write(fd_, source, count); while (n == -1 && errno == EINTR);
     bool ok = static_cast<int>(n) != -1;
     std::uint32_t wrote;
     if (!ok) {
         wrote = 0;
         fdPosition_ = static_cast<int>(::lseek(fd_, 0, SEEK_CUR));
         NoteErrno();
+        writeFailed_ = true;
     } else {
         wrote = static_cast<std::uint32_t>(n);
         fdPosition_ += static_cast<int>(wrote);
+        if (wrote != count) writeFailed_ = true;
     }
     count = wrote;
     position_ = fdPosition_;
@@ -395,9 +412,9 @@ bool cRZFile::WriteWithCount(const void* source, std::uint32_t& count) {
 }
 
 bool cRZFile::Flush() {
-    bool wasOpen = open_;
-    if (wasOpen) FlushWriteBuffer();
-    return wasOpen;
+    if (!open_) return false;
+    FlushWriteBuffer();
+    return !writeFailed_;
 }
 
 // ---------------------------------------------------------------------------------------------

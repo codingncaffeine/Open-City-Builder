@@ -158,6 +158,22 @@ int main() {
         h->Release();
         CHECK(h->Release() == 0);
     }
+#ifdef __linux__
+    {   // a full disk (/dev/full answers every write with ENOSPC): the failure is remembered through Flush and Close
+        std::vector<std::uint8_t> data(1000, 0x5a);
+        cRZFile full("/dev/full");
+        CHECK(full.Open(2, 3, 1) && full.SetBuffering(16, 16));
+        CHECK(!full.Write(data.data(), 1000));
+        CHECK(full.WriteFailed() && !full.Flush());
+        CHECK(full.Close() && full.WriteFailed());   // Close keeps the original's answer; WriteFailed tells the truth
+        cRZFile late("/dev/full");                    // the bytes still in the buffer fail only in Close's drain
+        CHECK(late.Open(2, 3, 1) && late.Write(data.data(), 10) && !late.WriteFailed());
+        CHECK(late.Close() && late.WriteFailed());
+        cRZFile fine(base.c_str());                   // a fresh Open starts with no failure
+        CHECK(fine.Open(3, 3, 1) && fine.Write(data.data(), 10) && fine.Flush() && fine.Close() && !fine.WriteFailed());
+        CHECK(fine.Remove());
+    }
+#endif
     rmdir(dir);
     if (failures) { std::printf("%d failure(s)\n", failures); return 1; }
     std::puts("rz_file: all tests passed");

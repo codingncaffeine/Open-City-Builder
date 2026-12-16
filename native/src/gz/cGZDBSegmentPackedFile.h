@@ -174,6 +174,7 @@ private:
     bool initialized_ = false;
     std::uint32_t segmentId_ = 0;
     std::uint32_t openFlags_ = 0;
+    bool recordWriteFailed_ = false;   // a record closed for writing could not be written; Close reports it
     std::map<cGZPersistResourceKey, RecordDataInfo, cGZPersistResourceKeyOrder> index_;
     bool indexDirty_ = false;
     cRZString path_;
