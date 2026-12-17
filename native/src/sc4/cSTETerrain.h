@@ -507,6 +507,9 @@ public:
     // (vertex + 8 + *(int*)(surfaceWater + 0x74) * 4).
     virtual void SurfaceWaterAddRain(std::int32_t vertexIndex, float amount) = 0;
     virtual void SurfaceWaterCreateSpring(std::int32_t vertexIndex) = 0;   // 0x100730b16
+    // cSTESurfaceWater::ResetWaterToSeaLevel (Windows 0x0073d180): the terrain calls it on the surface water from Create,
+    // SetSeaLevel and DoWaterErosion once the heights are in place
+    virtual void SurfaceWaterResetToSeaLevel(const TerrainRect& rect) = 0;
     virtual void SurfaceWaterEndBrushScrub(std::uint32_t brushType, std::uint32_t arg) = 0;   // 0x10072f696
     // SL::spSS vslot 0x50 (0xea451903 / 0x6a451908): the brush start/end sound events. The original adds
     // and releases a reference around the posts; the host owns the server.

@@ -591,6 +591,7 @@ public:
         rainAdds.push_back({vertexIndex, amount});
     }
     void SurfaceWaterCreateSpring(std::int32_t vertexIndex) override { springs.push_back(vertexIndex); }
+    void SurfaceWaterResetToSeaLevel(const TerrainRect& rect) override { waterResets.push_back(rect); }
     void SurfaceWaterEndBrushScrub(std::uint32_t brushType, std::uint32_t arg) override {
         brushScrubEnds.push_back({brushType, arg});
     }
@@ -669,6 +670,7 @@ public:
     std::uint32_t textureWidth = 1, textureHeight = 1;
     std::vector<RainCall> rainCalls, rainAdds;
     std::vector<std::int32_t> springs;
+    std::vector<TerrainRect> waterResets;
     std::vector<std::pair<std::uint32_t, std::uint32_t>> brushScrubEnds;
     std::vector<SoundPost> soundPosts;
     std::vector<std::uint32_t> floraIDs;
@@ -2928,8 +2930,15 @@ int main() {
             host.newCityName.clear();
             host.newCityImage = nullptr;
             host.newCityObliteratedSegment = nullptr;
+            host.waterResets.clear();
             CHECK(created.Create());
             CHECK(created.CreateDone());
+            // the surface water is reset over the whole grid once the flat heights are in
+            CHECK(host.waterResets.size() == 1 && host.waterResets[0].left == 0 && host.waterResets[0].top == 0 &&
+                  host.waterResets[0].right == 4 && host.waterResets[0].bottom == 4);
+            host.waterResets.clear();
+            CHECK(created.SetSeaLevel(created.GetSeaLevel()));
+            CHECK(host.waterResets.size() == 1 && host.waterResets[0].right == 4 && host.waterResets[0].bottom == 4);
             for (const cSTETerrain::Vertex& vertex : created.Vertices()) CHECK(Near(vertex.altitude, 12.0f));
             CHECK(Near(created.MinHeight(), 12.0f) && Near(created.MaxHeight(), 12.0f));
             cSTETerrain::Statics().imageImportScaleFactor = savedScale;

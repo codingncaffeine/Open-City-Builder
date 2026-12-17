@@ -1730,6 +1730,9 @@ void cSTETerrain::ResetWaterToSeaLevel(const TerrainRect& r) {
             vertices_[i].normal[0] = vertices_[i].normal[1] = vertices_[i].normal[2] = 0.0f;
             sediment_[i] = 0.0f;
         }
+    // the surface water object keeps its own depths (Init computed them before a new city's heights existed): the
+    // original resets that object at these same call sites (Windows 0x0073d180 from Create, SetSeaLevel, DoWaterErosion)
+    if (ITerrainHost* host = TerrainHost()) host->SurfaceWaterResetToSeaLevel(r);
 }
 
 void cSTETerrain::DoErosion(std::uint32_t style, bool fromImage) {
