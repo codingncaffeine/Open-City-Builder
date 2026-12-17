@@ -772,6 +772,37 @@ int main() {
         host.classCreated = nullptr;
     }
 
+    // ---------------------------------------------------------------- a fixed-step run keeps the airports in the order added
+    {
+        platform::FixedStepState().on = true;
+        {
+            cSC4AircraftManager manager;
+            manager.AddRef();
+            CHECK(manager.Init());
+            AddExemplar(manager, 0x4311);
+            FakeAutomaton plane;
+            host.classCreated = &plane;
+            FakeCityOccupant airports[3];
+            for (FakeCityOccupant& a : airports) AddByte(a.holder, kAircraftPropertyAirport, 3);
+            // added from the highest address down: an address order would list them the other way
+            CHECK(Post(manager, kMessageOccupantInserted, &airports[2]));
+            CHECK(Post(manager, kMessageOccupantInserted, &airports[0]));
+            CHECK(Post(manager, kMessageOccupantInserted, &airports[1]));
+            auto order = [&] {
+                std::vector<const cISC4Occupant*> out;
+                for (const auto& entry : manager.Airports()) out.push_back(entry.first);
+                return out;
+            };
+            CHECK((order() == std::vector<const cISC4Occupant*>{&airports[2], &airports[0], &airports[1]}));
+            Post(manager, kMessageOccupantRemovedFromManager, &airports[2]);
+            CHECK(Post(manager, kMessageOccupantInserted, &airports[2]));   // added again: now the last
+            CHECK((order() == std::vector<const cISC4Occupant*>{&airports[0], &airports[1], &airports[2]}));
+            manager.Shutdown();
+            host.classCreated = nullptr;
+        }
+        platform::FixedStepState().on = false;
+    }
+
     // ---------------------------------------------------------------- runway markers and GetRunwayList
     {
         cSC4AircraftManager manager;

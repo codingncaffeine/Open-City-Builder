@@ -73,6 +73,7 @@ void cSC4AircraftManager::ReleaseAirports() {
         if (entry.second) entry.second->Release();
     }
     airports_.clear();
+    airportRanks_.Clear();
 }
 
 bool cSC4AircraftManager::QueryInterface(std::uint32_t iid, void** out) {
@@ -180,6 +181,7 @@ void cSC4AircraftManager::HandleOccupantInserted(cISC4Occupant* occupant) {
         if (!automaton) return;
         occupant->AddRef();
         automaton->AddRef();
+        airportRanks_.Add(occupant);
         airports_[occupant] = automaton;
         if (initialState != 0) automaton->PushState(initialState, nullptr, -1.0f, false, 0, 0, nullptr);
     };
@@ -217,6 +219,7 @@ void cSC4AircraftManager::HandleOccupantRemoved(cISC4Occupant* occupant) {
         IAutomataAutomaton* automaton = it->second;
         if (automaton) automaton->Remove(false);
         airports_.erase(it);
+        airportRanks_.Remove(occupant);
         if (automaton) automaton->Release();
         occupant->Release();
     }
@@ -358,6 +361,7 @@ bool cSC4AircraftManager::Read(cIGZIStream& stream) {
             // read reference becomes the map's). Without a view the reference is dropped and the entry keeps null.
             IAutomataAutomaton* view = automaton && host ? host->LoadedAutomaton(automaton) : nullptr;
             if (automaton && !view) static_cast<cIGZUnknown*>(automaton)->Release();
+            airportRanks_.Add(occupant);
             airports_[static_cast<cISC4Occupant*>(occupant)] = view;
         }
         stream.GetUint32(count);

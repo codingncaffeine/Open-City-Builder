@@ -46,6 +46,7 @@
 #include <map>
 #include <vector>
 
+#include "platform/StableOrder.h"
 #include "sc4/AutomataManager.h"
 
 class cRZRandomSuper;
@@ -154,14 +155,24 @@ public:
     static double RandomDoubleRange(double lo, double hi);
 
     std::size_t AirportCount() const { return airports_.size(); }
-    const std::map<cISC4Occupant*, IAutomataAutomaton*>& Airports() const { return airports_; }
+    // Keyed by the occupant's address, as in the original; a fixed-step run orders them by addition (platform/StableOrder.h),
+    // so the airports and their props are written in the same order by two runs of one save.
+    struct AirportLess {
+        const platform::StableRanks* ranks = nullptr;
+        bool operator()(const cISC4Occupant* a, const cISC4Occupant* b) const {
+            return ranks ? ranks->Less(a, b) : std::less<const cISC4Occupant*>()(a, b);
+        }
+    };
+    using AirportMap = std::map<cISC4Occupant*, IAutomataAutomaton*, AirportLess>;
+    const AirportMap& Airports() const { return airports_; }
     const std::list<AircraftRunwayMarker>& RunwayMarkers() const { return runways_; }
     cSC4BuildingPropFilter* BuildingPropFilter() const { return buildingFilter_; }
 
 private:
     void ReleaseAirports();
 
-    std::map<cISC4Occupant*, IAutomataAutomaton*> airports_;   // +0xb08 occupant -> automaton (both held)
+    platform::StableRanks airportRanks_;
+    AirportMap airports_{AirportLess{&airportRanks_}};   // +0xb08 occupant -> automaton (both held)
     std::list<AircraftRunwayMarker> runways_;                 // +0xb20
     cSC4BuildingPropFilter* buildingFilter_ = nullptr;        // +0xb38 (counted)
 };
