@@ -1,5 +1,6 @@
 #include "gz/cGZDBRecords.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -90,13 +91,37 @@ bool cGZDBReadRecordPackedFile::SeekRelative(std::int32_t delta) {
 
 bool cGZDBReadRecordPackedFile::GetFieldVoid(void* destination, std::uint32_t byteCount) {
     if (accessFlags_ == 0 || !packed_ || position_ + byteCount > size_) return false;
+    if (byteCount <= kWindowSize && FillWindow(byteCount)) {
+        std::memcpy(destination, window_.data() + (position_ - windowStart_), byteCount);
+        position_ += byteCount;
+        return true;
+    }
     if (!packed_->ReadFileSpan(destination, position_ + fileOffset_, byteCount)) return false;
     position_ += byteCount;
     return true;
 }
 
+// True when the window holds [position_, position_ + byteCount) of the file as it is now, reading it if needed. False sends
+// the caller to the direct read (and so to the direct read's answer for a closed segment or a short file).
+bool cGZDBReadRecordPackedFile::FillWindow(std::uint32_t byteCount) {
+    const std::uint32_t generation = packed_->FileGeneration();
+    if (windowCount_ != 0 && generation == windowGeneration_ && windowStart_ <= position_ &&
+        position_ - windowStart_ + byteCount <= windowCount_)
+        return true;
+    windowCount_ = 0;
+    std::uint32_t count = std::min(kWindowSize, size_ - position_);
+    if (window_.size() < count) window_.resize(count);
+    if (!packed_->ReadFileSpanWithCount(window_.data(), position_ + fileOffset_, count) || count < byteCount) return false;
+    windowStart_ = position_;
+    windowCount_ = count;
+    windowGeneration_ = generation;
+    return true;
+}
+
 void cGZDBReadRecordPackedFile::DoPostClose() {
     accessFlags_ = 0;
+    windowCount_ = 0;
+    std::vector<std::uint8_t>().swap(window_);
     if (segment_) {
         segment_->Release();
         segment_ = nullptr;

@@ -95,6 +95,7 @@ bool cGZDBSegmentPackedFile::Open(bool read, bool write) {
     if (!initialized_) return false;
     openFlags_ = write ? 3u : (read ? 1u : 0u);
     recordWriteFailed_ = false;
+    FileChanged();
     file_.SetPath(path_);
     if (!file_.Open(static_cast<int>(openFlags_), write ? 3 : 2, 1)) {
         openFlags_ = 0;
@@ -138,6 +139,7 @@ bool cGZDBSegmentPackedFile::Close() {
         holes_.clear();
         compressed_.clear();
         file_.Close();
+        FileChanged();
         // the original drops these; a save must not replace the city with a file that lost a record or its last bytes
         if ((openFlags_ & 2) && (recordWriteFailed_ || file_.WriteFailed())) ok = false;
         openFlags_ = 0;
@@ -184,6 +186,7 @@ bool cGZDBSegmentPackedFile::WriteEmptyHeaderRecord() {
     header_.created = header_.modified = static_cast<std::uint32_t>(platform::CalendarNow());
     header_.indexMajor = 7;
     if (!WriteHeaderRecord()) return false;
+    FileChanged();
     return file_.SetLength(0x60);
 }
 
@@ -195,6 +198,7 @@ bool cGZDBSegmentPackedFile::WriteHeaderRecord() {
     out.major = 1;
     out.userMinor = nextUserMinor_;
     out.modified = static_cast<std::uint32_t>(platform::CalendarNow());
+    FileChanged();
     return file_.Write(&out, sizeof out);
 }
 
@@ -474,6 +478,7 @@ bool cGZDBSegmentPackedFile::WriteFileSpan(const void* source, std::uint32_t off
     if (!(openFlags_ & 2)) return false;
     std::uint32_t at = fileStartingOffset_ + offset;
     if (file_.Seek(static_cast<int>(at), 0) != at) return false;
+    FileChanged();
     return file_.Write(source, byteCount);
 }
 

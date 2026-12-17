@@ -57,6 +57,12 @@ public:
 private:
     cGZDBSegmentPackedFile* packed_;
     std::uint32_t fileOffset_, position_ = 0, size_;
+    // port: a read-ahead window over the record, so the many small field reads of a large record (a big city's traffic
+    // record is tens of MB) do not each take the segment's lock, a seek and a file read
+    static constexpr std::uint32_t kWindowSize = 0x10000;
+    std::vector<std::uint8_t> window_;
+    std::uint32_t windowStart_ = 0, windowCount_ = 0, windowGeneration_ = 0;
+    bool FillWindow(std::uint32_t byteCount);
 };
 
 class cGZDBWriteRecordPackedFile final : public cGZPersistDBSerialRecord {

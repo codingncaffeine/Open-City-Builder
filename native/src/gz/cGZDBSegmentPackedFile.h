@@ -18,6 +18,7 @@
 //  * a record open for write cannot be opened again (read or write); several readers may share one;
 //  * ReallocateSpace is unimplemented (returns false).
 #pragma once
+#include <atomic>
 #include <cstdint>
 #include <map>
 #include <set>
@@ -78,6 +79,9 @@ public:
     bool SeekAbsolute(int position);
     bool ReadFileSpan(void* destination, std::uint32_t offset, std::uint32_t byteCount);
     bool ReadFileSpanWithCount(void* destination, std::uint32_t offset, std::uint32_t& byteCount);
+    // port: changes whenever the file is opened, closed, written or cut; a reader's read-ahead window is only good while
+    // it is the value the window was filled under (cGZDBReadRecordPackedFile)
+    std::uint32_t FileGeneration() const { return fileGeneration_.load(std::memory_order_acquire); }
     bool WriteFileSpan(const void* source, std::uint32_t offset, std::uint32_t byteCount);
     bool GetRecordAsIGZFile(cIGZPersistDBRecord* record, cIGZFile** file);
     std::uint32_t GetRecordSizeRaw(const cGZPersistResourceKey& key);
@@ -174,6 +178,8 @@ private:
     bool initialized_ = false;
     std::uint32_t segmentId_ = 0;
     std::uint32_t openFlags_ = 0;
+    std::atomic<std::uint32_t> fileGeneration_{0};
+    void FileChanged() { fileGeneration_.fetch_add(1, std::memory_order_acq_rel); }
     bool recordWriteFailed_ = false;   // a record closed for writing could not be written; Close reports it
     std::map<cGZPersistResourceKey, RecordDataInfo, cGZPersistResourceKeyOrder> index_;
     bool indexDirty_ = false;

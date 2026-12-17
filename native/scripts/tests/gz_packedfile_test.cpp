@@ -115,6 +115,64 @@ int main(int argc, char** argv) {
         seg->Release();
     }
 
+    {   // a large raw record read in small fields: the read-ahead window gives the file's bytes at every position
+        const std::string windowPath = (dir / "window.dat").string();
+        const cGZPersistResourceKey key{0x13, 0x20, 7};
+        const std::vector<std::uint8_t> data = Payload(200000, 1, 7);   // incompressible: stored raw, read lazily
+        auto* seg = NewSegment(windowPath);
+        CHECK(seg->Open(true, true));
+        cIGZPersistDBRecord* rec = nullptr;
+        CHECK(seg->CreateNewRecord(key, &rec));
+        void* raw = nullptr;
+        CHECK(rec && rec->QueryInterface(kGZIID_cIGZPersistDBSerialRecord, &raw));
+        CHECK(static_cast<cIGZPersistDBSerialRecord*>(raw)->SetFieldVoid(data.data(), static_cast<std::uint32_t>(data.size())));
+        static_cast<cIGZPersistDBSerialRecord*>(raw)->Release();
+        CHECK(seg->CloseRecord(&rec));
+        CHECK(seg->Close());
+        CHECK(seg->Open(true, false));
+        CHECK(!seg->GetRecordCompressed(key));
+        CHECK(seg->OpenRecord(key, &rec, 1));
+        raw = nullptr;
+        CHECK(rec && rec->QueryInterface(kGZIID_cIGZPersistDBSerialRecord, &raw));
+        auto* serial = static_cast<cIGZPersistDBSerialRecord*>(raw);
+        // 7-byte fields straight through: they straddle every window edge
+        std::vector<std::uint8_t> got(data.size());
+        std::uint32_t at = 0;
+        bool ok = true;
+        for (; at + 7 <= data.size(); at += 7) ok = ok && serial->GetFieldVoid(got.data() + at, 7);
+        ok = ok && serial->GetFieldVoid(got.data() + at, static_cast<std::uint32_t>(data.size() - at));
+        CHECK(ok && got == data);
+        std::uint8_t byte = 0;
+        CHECK(!serial->GetFieldVoid(&byte, 1));                         // past the end
+        // backward and forward seeks, inside and outside the window
+        for (std::uint32_t position : {100u, 65530u, 10u, 199990u, 131072u, 65536u}) {
+            std::uint8_t four[4] = {};
+            CHECK(serial->SeekAbsolute(position));
+            CHECK(serial->GetFieldVoid(four, 4) && std::memcmp(four, data.data() + position, 4) == 0);
+            CHECK(serial->GetPosition() == position + 4);
+        }
+        // a field larger than the window
+        std::vector<std::uint8_t> big(100000);
+        CHECK(serial->SeekAbsolute(5));
+        CHECK(serial->GetFieldVoid(big.data(), 100000) && std::memcmp(big.data(), data.data() + 5, 100000) == 0);
+        // the last bytes, then one too many
+        std::uint8_t tail[3] = {};
+        CHECK(serial->SeekAbsolute(199997));
+        CHECK(serial->GetFieldVoid(tail, 3) && std::memcmp(tail, data.data() + 199997, 3) == 0);
+        CHECK(!serial->GetFieldVoid(tail, 1));
+        // with the segment closed the window is not used: the read fails, as the direct read does
+        CHECK(serial->SeekAbsolute(20));
+        CHECK(serial->GetFieldVoid(&byte, 1) && byte == data[20]);
+        seg->Close();
+        CHECK(!serial->GetFieldVoid(&byte, 1));
+        serial->Release();
+        CHECK(seg->Open(true, false));                                  // the record is still listed as open
+        CHECK(seg->CloseRecord(&rec));
+        CHECK(seg->Close());
+        seg->Shutdown();
+        seg->Release();
+    }
+
     {   // independent reader (DBPFReader) agrees
         dbpf::Package pkg;
         CHECK(pkg.Open(path));
