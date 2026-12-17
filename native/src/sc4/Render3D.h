@@ -588,6 +588,11 @@ public:
     // original's 4th argument is the new rotation, not a city coordinate (0x1007657c6 passes it to
     // WorldToContainerRect).
     void RebuildQuadGrid(int oldZoom, int oldRotation, int newZoom, int newRotation);   // @ 0x100765592
+    void ReplaceQuadGrid(int rotation);   // RebuildQuadGrid's body: every element placed again in a fresh grid
+    // port (512x512 tiles): a city larger than 4096 m gets a container (grid and fixed-view offsets) that many times
+    // larger, with the same 32-unit cells; retail cities keep the original's 8192-unit container
+    void FitContainerToCity(float sizeX, float sizeZ);
+    void SetFixedViewToContainerOffsets();
     void ReevaluateBackingStoreObjectFlags();                       // @ 0x1007657c6
     // The two camera-change notifications the zoom / rotation message handler calls (DoMessage is still PARTIAL):
     // (oldZoom, oldRotation, newZoom, newRotation), each ignoring the axis that did not change.
@@ -749,6 +754,7 @@ private:
     int shakeY_ = 0;                              // +0x39c
     float unknown3a0_ = 0;                        // +0x3a0 (the shake clock reading of the previous frame)
     int mapScaleFactor_ = 1;                      // +0x3a4
+    int cityContainerScale_ = 1;                  // port: FitContainerToCity's multiple of the container (1 up to 4096 m)
     std::unique_ptr<IS4ViewUtilities> viewUtilitiesSeam_;   // the draw context's +0x28 view utilities seam
     ViewUtilitiesCameraHost viewUtilitiesCameraHost_;      // the +8 host the view utilities project through
 

@@ -192,6 +192,12 @@ struct FakeHost final : IRender3DHost {
     }
     IRender3DSettings* Settings() override { return &settings; }
     cSC4RenderProperties* RenderProperties() override { return nullptr; }
+    float citySize = 0.0f;   // 0: no city
+    bool CitySize(float& x, float& z) override {
+        if (citySize == 0.0f) return false;
+        x = z = citySize;
+        return true;
+    }
 };
 
 // A recording cIGZOStream: enough for cSC43DRender::Write.
@@ -1113,6 +1119,47 @@ int main() {
         CHECK(model.customData != static_cast<void*>(firstElement));
         CHECK(render->QuadGrid()->ElementCount() == 2);  // the drained element is still in the grid (leak kept)
         CHECK(render->Shutdown());                       // ...which the grid teardown releases
+        CHECK(render->Release() == 0);
+    }
+
+    // ---- a city over 4096 m (512x512 tiles): the container grows, the cells stay 32 units, models move along -----
+    {
+        FakeHost host;
+        SetRender3DHost(&host);
+        auto* render = new cSC43DRender();
+        render->AddRef();
+        render->SetViewportSize(640, 480);
+        CHECK(render->Init());
+        CHECK(render->QuadGrid()->Dimension() == 256);
+        FakeModel model;
+        model.properties = 2;
+        model.worldBox.min[0] = model.worldBox.min[1] = model.worldBox.min[2] = 0.0f;
+        model.worldBox.max[0] = model.worldBox.max[1] = model.worldBox.max[2] = 10.0f;
+        CHECK(render->InsertModel(&model));
+        auto* ready = new cRZMessage2Standard();
+        ready->AddRef();
+        ready->SetType(0x26d31ec1);
+        host.citySize = 4096.0f;                       // a retail city: nothing changes
+        CHECK(render->DoMessage(ready));
+        CHECK(render->QuadGrid()->Dimension() == 256);
+        auto* element = static_cast<SC43DGridElement*>(model.customData);
+        CHECK(element && element->x0 == 93 && element->z0 == 140);
+        host.citySize = 8192.0f;                       // a 512-cell city: twice the container, the same cells
+        CHECK(render->DoMessage(ready));
+        CHECK(render->QuadGrid()->Dimension() == 512);
+        CHECK(render->QuadGrid()->ElementCount() == 1);
+        element = static_cast<SC43DGridElement*>(model.customData);
+        // the (3000, 4500) fixed-view corner is now (6000, 9000): cells (187, 281)
+        CHECK(element && element->model == &model && element->x0 == 187 && element->z0 == 281 &&
+              element->x1 == 187 && element->z1 == 281);
+        CHECK(render->QuadGrid()->Quadrant(187, 281).flags & 1);
+        host.citySize = 4096.0f;                       // back to a retail city in the same renderer
+        CHECK(render->DoMessage(ready));
+        CHECK(render->QuadGrid()->Dimension() == 256);
+        element = static_cast<SC43DGridElement*>(model.customData);
+        CHECK(element && element->x0 == 93 && element->z0 == 140);
+        ready->Release();
+        CHECK(render->Shutdown());
         CHECK(render->Release() == 0);
     }
 

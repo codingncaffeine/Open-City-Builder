@@ -340,10 +340,7 @@ bool cSC43DRender::Init() {
     if (!mbStaticInitialized) StaticInit(nullptr);
 
     quadGrid_ = CreateQuadGrid();
-    for (int i = 0; i < 4; ++i) {
-        fixedViewToContainerX_[i] = static_cast<float>(mapScaleFactor_) * kFVToCXBase[i];
-        fixedViewToContainerY_[i] = static_cast<float>(mapScaleFactor_) * kFVToCYBase[i];
-    }
+    SetFixedViewToContainerOffsets();
 
     // SL::spRenderProperties: the port host supplies the set; Init takes its own reference (0x1007601e2).
     if (host_) {
@@ -413,12 +410,39 @@ bool cSC43DRender::Init() {
 }
 
 SC4QuadGrid* cSC43DRender::CreateQuadGrid() {
-    // 0x1007604c2
-    const float size = static_cast<float>(mapScaleFactor_) * 8192.0f;
+    // 0x1007604c2 (cityContainerScale_ is the port's, 1 for every retail city)
+    const float size = static_cast<float>(mapScaleFactor_ * cityContainerScale_) * 8192.0f;
     unknown190_ = size;   // +0x190, the same value the original caches
     SC4QuadGrid* grid = new SC4QuadGrid(1.0f, 1.0f);
     grid->SetSize(size, static_cast<float>(mapScaleFactor_) * 32.0f);
     return grid;
+}
+
+void cSC43DRender::SetFixedViewToContainerOffsets() {
+    // 0x10076002a's loop; cityContainerScale_ is the port's, 1 for every retail city
+    const float scale = static_cast<float>(mapScaleFactor_ * cityContainerScale_);
+    for (int i = 0; i < 4; ++i) {
+        fixedViewToContainerX_[i] = scale * kFVToCXBase[i];
+        fixedViewToContainerY_[i] = scale * kFVToCYBase[i];
+    }
+}
+
+void cSC43DRender::FitContainerToCity(float sizeX, float sizeZ) {
+    // The original's container holds a city of up to 4096 m (256 cells) at map scale 1; a model of a larger city
+    // (the 512x512 tiles mod) past its sides was clamped into the last cells or not inserted at all, depending on
+    // the view rotation. A larger city gets a container scaled by the smallest whole multiple that holds it.
+    const float side = std::max(sizeX, sizeZ);
+    const int scale = side > 4096.0f ? static_cast<int>(std::ceil(side / 4096.0f)) : 1;
+    if (scale == cityContainerScale_) return;
+    cityContainerScale_ = scale;
+    SetFixedViewToContainerOffsets();
+    if (!quadGrid_) return;
+    if (quadGrid_->ElementCount() > 0) {
+        ReplaceQuadGrid(viewUtilities_ ? viewUtilities_->Rotation() : 0);
+    } else {
+        delete quadGrid_;
+        quadGrid_ = CreateQuadGrid();
+    }
 }
 
 bool cSC43DRender::Shutdown() {
@@ -1811,6 +1835,10 @@ void cSC43DRender::RebuildQuadGrid(int oldZoom, int oldRotation, int newZoom, in
     // 0x100765592: only a zoom or rotation change matters; every element is re-created and re-inserted into a fresh
     // grid (the old grid's cell metrics are still used for the cell rectangle, see the header quirk).
     if (newZoom == oldZoom && newRotation == oldRotation) return;
+    ReplaceQuadGrid(newRotation);
+}
+
+void cSC43DRender::ReplaceQuadGrid(int newRotation) {
     if (!quadGrid_) return;
     int count = quadGrid_->ElementCount();
     if (count <= 0) return;
@@ -3493,6 +3521,7 @@ bool cSC43DRender::DoMessage(cIGZMessage2* message) {
             citySizeX_ = sizeX;
             citySizeZ_ = sizeZ;
             if (viewUtilities_) viewUtilities_->SetCitySize(sizeX, sizeZ);
+            FitContainerToCity(sizeX, sizeZ);
         }
         UpdateVisibleTerrainMetrics();
     } else if (type == 0x4a9f2ffe) {   // the camera changed (zoom or target), once there is a terrain
