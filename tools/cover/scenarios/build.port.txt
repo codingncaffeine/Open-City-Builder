@@ -14,7 +14,7 @@ demolish 113 70 113 75
 placelot b:1f470000 5 5 -1 120 120
 placelot b:1f4b0000 5 5 -1 120 120
 placelot b:03680000 5 5 -1 120 120
-simspeed 3
+simspeed 2
 simdays 150
 constructions
 savecity

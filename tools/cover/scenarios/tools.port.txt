@@ -9,6 +9,6 @@ zonerect 1 86 78 88 80
 zonerect 5 56 93 59 99
 zonerect 1 30 87 44 107
 demolish 113 70 113 75
-simspeed 3
+simspeed 2
 wait-days 30 120000
 quit

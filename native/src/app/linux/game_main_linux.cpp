@@ -2356,9 +2356,11 @@ int RunScenario(const std::string& path) {
         } else if (command == "simspeed") {   // simspeed N: the simulator's speed (0 turtle, 1 llama, 2 cheetah)
             int speed = 2;
             words >> speed;
+            // the simulator ignores anything but 0-2, as the original does (3 is its "not set yet" value)
+            if (speed < 0 || speed > 2) std::printf("simspeed: %d is not a speed (0 turtle, 1 llama, 2 cheetah), ignored\n", speed);
             if (sc4::cSC4Simulator* simulator = native::CitySimulatorObject()) {
                 simulator->SetSimSpeed(speed);
-                std::printf("simspeed %d\n", speed);
+                std::printf("simspeed %d\n", simulator->GetSimSpeed());
             }
         } else if (command == "simpause" || command == "simresume") {   // the simulator's pause count (a check that compares with the save)
             if (sc4::cSC4Simulator* simulator = native::CitySimulatorObject()) {
@@ -3792,7 +3794,7 @@ int RunScenario(const std::string& path) {
                     }
                     break;
                 case 0xd: case 0xf:          // population / time: let the city run, then Continue if it shows
-                    todo.push_back("simspeed 3");
+                    todo.push_back("simspeed 2");
                     todo.push_back("wait-days 30 60000");
                     todo.push_back("tapid ca8d8595");
                     break;
