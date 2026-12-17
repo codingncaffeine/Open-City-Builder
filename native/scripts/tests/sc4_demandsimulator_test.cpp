@@ -537,6 +537,7 @@ int main() {
     lotMessage->SetData1(2);                       // occupied before
     lotMessage->SetData2(0);                       // empty now
     lotMessage->SetData3(0);                       // building type from the lot
+    lotMessage->SetData4(2);                       // wealth $$
     const float capSupplyBefore = sim->GetDemand(0x1020, 0)->QueryNewSupply();
     const float agentDemandBefore = effectDemand->QueryNewDemand();
     CHECK(sim->DoMessage(lotMessage));
@@ -547,6 +548,20 @@ int main() {
     const float unchangedDemand = effectDemand->QueryNewDemand();
     CHECK(sim->DoMessage(lotMessage));
     CHECK_NEAR(effectDemand->QueryNewDemand(), unchangedDemand);
+    // the supply that moves is the lot's wealth's (Data4), whatever the old state: a $ lot emptied, then filled again
+    lotMessage->SetData1(2);
+    lotMessage->SetData2(0);
+    lotMessage->SetData4(1);                       // wealth $
+    const float supply1010 = sim->GetDemand(0x1010, 0)->QueryNewSupply();
+    const float supply1020 = sim->GetDemand(0x1020, 0)->QueryNewSupply();
+    CHECK(sim->DoMessage(lotMessage));
+    CHECK_NEAR(sim->GetDemand(0x1010, 0)->QueryNewSupply(), supply1010 - 100.0);
+    CHECK_NEAR(sim->GetDemand(0x1020, 0)->QueryNewSupply(), supply1020);
+    lotMessage->SetData1(6);                       // an abandoned lot reoccupied
+    lotMessage->SetData2(2);
+    CHECK(sim->DoMessage(lotMessage));
+    CHECK_NEAR(sim->GetDemand(0x1010, 0)->QueryNewSupply(), supply1010);
+    CHECK_NEAR(sim->GetDemand(0x1020, 0)->QueryNewSupply(), supply1020);
     lotMessage->SetIGZUnknown(nullptr);
 
     // ---- EvaluateConnectionUtilization -------------------------------------------------------------
