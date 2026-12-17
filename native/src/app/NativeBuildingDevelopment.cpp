@@ -501,6 +501,17 @@ bool NativeAddNewFoundationOccupant(std::uint32_t type, int usage, float positio
     return bds && bds->AddNewFoundationOccupant(type, usage, position, width, depth, rotation, bottom);
 }
 
+// The first of CityGrowthDeveloperHandles() whose subtype is `type`, without building the list: the traffic map rescan asks
+// for a developer by type for every road cell.
+void* CityGrowthDeveloperHandleOfType(std::uint32_t type) {
+    cSC4BuildingDevelopmentSimulator* simulator = CityBuildingDevelopment();
+    if (!simulator) return nullptr;
+    for (const auto& [key, developer] : simulator->GetDevelopers())
+        if (auto* ref = dynamic_cast<GrowthDeveloperRef*>(developer))
+            if (GrowthDeveloperSubType(ref->Handle()) == type) return ref->Handle();
+    return nullptr;
+}
+
 std::vector<void*> CityGrowthDeveloperHandles() {
     std::vector<void*> out;
     cSC4BuildingDevelopmentSimulator* simulator = CityBuildingDevelopment();
