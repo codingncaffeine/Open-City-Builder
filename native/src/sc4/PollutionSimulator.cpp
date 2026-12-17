@@ -140,8 +140,8 @@ bool cSC4PollutionSimulator::ReadCityRecord(cIGZIStream& stream) {
     stream.GetSint64(importedThisMonth_);                               // +0x258
     stream.GetSint64(recycledThisMonth_);                     // +0x260
     stream.GetFloat64(recyclingShare268_);                    // +0x268
-    stream.GetSint64(wasteToEnergyThisMonth_);                // +0x270
-    stream.GetSint64(incineratedThisMonth_);                  // +0x278
+    stream.GetSint64(incineratedThisMonth_);                  // +0x270 (GOG +0x160)
+    stream.GetSint64(wasteToEnergyThisMonth_);                // +0x278 (GOG +0x168)
     stream.GetSint64(landfilledThisMonth_);                   // +0x280
     stream.GetUint32(abductedThisMonth_);                     // +0x2c4
     std::int32_t allowance = 0;
@@ -217,8 +217,8 @@ bool cSC4PollutionSimulator::WriteCityRecord(cIGZOStream& stream) const {
     stream.SetSint64(importedThisMonth_);                               // +0x258
     stream.SetSint64(recycledThisMonth_);                     // +0x260
     stream.SetFloat64(recyclingShare268_);                    // +0x268
-    stream.SetSint64(wasteToEnergyThisMonth_);                // +0x270
-    stream.SetSint64(incineratedThisMonth_);                  // +0x278
+    stream.SetSint64(incineratedThisMonth_);                  // +0x270 (GOG +0x160)
+    stream.SetSint64(wasteToEnergyThisMonth_);                // +0x278 (GOG +0x168)
     stream.SetSint64(landfilledThisMonth_);                   // +0x280
     stream.SetUint32(abductedThisMonth_);                     // +0x2c4
     stream.SetSint32(static_cast<std::int32_t>(recyclingAllowance_));   // +0x2c0
@@ -623,8 +623,10 @@ void cSC4PollutionSimulator::ComputeWasteToEnergyListCurrentCapacity() {
     }
 }
 
-// Recycling centres sorted by efficiency (best first); the best centres worth `slots` units of capacity decide
-// the city-wide effect: sum(factor * efficiency) / max(slots, sum(factor)).
+// Recycling centres sorted by current recycling capacity (best first); the best centres worth `slots` units of
+// capacity decide the city-wide effect: sum(factor * capacity) / max(slots, sum(factor)). GOG 0x006e6da0 calls
+// GetRecyclingCenterCurrentCapacity (vtable +0xdc) for the sort and the weight; a centre without power keeps its
+// place with capacity 0.
 void cSC4PollutionSimulator::CalculateRecyclingCenterEffect() {
     const int slots = static_cast<int>(host_->RecyclingCapacitySlots());
     std::list<IPollutionOccupant*> sorted;
@@ -633,12 +635,12 @@ void cSC4PollutionSimulator::CalculateRecyclingCenterEffect() {
         return;
     }
     for (IPollutionOccupant* occupant : recyclingCenters_) {
-        float efficiency = 0.0f;
-        if (!GetCurrentOccupantEfficiency(occupant, efficiency)) continue;
+        float capacity = 0.0f;
+        if (!GetRecyclingCenterCurrentCapacity(occupant, capacity)) continue;
         auto position = sorted.begin();
         for (; position != sorted.end(); ++position) {
             float other = 0.0f;
-            if (GetCurrentOccupantEfficiency(*position, other) && other <= efficiency) break;
+            if (GetRecyclingCenterCurrentCapacity(*position, other) && other <= capacity) break;
         }
         sorted.insert(position, occupant);
     }
@@ -650,8 +652,8 @@ void cSC4PollutionSimulator::CalculateRecyclingCenterEffect() {
             float factor = 0.0f;
             if (cSCPropertyHelp::GetPropertyValue(occupant->PropertyHolder(), kPollutionOccRecyclingFactor, factor)) {
                 factorSum += factor;
-                float efficiency = 0.0f;
-                if (GetCurrentOccupantEfficiency(occupant, efficiency)) weighted += factor * efficiency;
+                float capacity = 0.0f;
+                if (GetRecyclingCenterCurrentCapacity(occupant, capacity)) weighted += factor * capacity;
             }
             if (!(factorSum < limit)) break;
         }
@@ -663,10 +665,10 @@ void cSC4PollutionSimulator::CalculateRecyclingCenterEffect() {
     recyclingEffect_ = 0.0f;
 }
 
-// Disposal priority: free recycling allowance, then incinerators, then waste-to-energy, then the landfill
-// transport (limited by the landfill free space and the transport curve), then alien abduction.
-float cSC4PollutionSimulator::eatGarbage(float amount, std::uint32_t& wasteToEnergyBudget,
-                                         std::uint32_t& incineratorBudget) {
+// Disposal priority: free recycling allowance, then waste-to-energy, then incinerators, then the landfill
+// transport (limited by the landfill free space and the transport curve), then alien abduction (GOG 0x006e3820).
+float cSC4PollutionSimulator::eatGarbage(float amount, std::uint32_t& incineratorBudget,
+                                         std::uint32_t& wasteToEnergyBudget) {
     if (amount <= 0.0f) return 0.0f;
     float eaten = 0.0f;
     const int recyclable = recyclingAllowance_ - static_cast<int>(recycledThisMonth_);
@@ -693,8 +695,8 @@ float cSC4PollutionSimulator::eatGarbage(float amount, std::uint32_t& wasteToEne
         counter = static_cast<std::int64_t>(static_cast<float>(counter) + taken);
         eaten += taken;
     };
-    burn(incineratorBudget, incineratedThisMonth_);
     burn(wasteToEnergyBudget, wasteToEnergyThisMonth_);
+    burn(incineratorBudget, incineratedThisMonth_);
     if (0.0f < amount) {
         int low = 0, high = 0;
         host_->LandfillRange(low, high);

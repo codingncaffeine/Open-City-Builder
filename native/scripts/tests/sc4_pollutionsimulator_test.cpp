@@ -215,30 +215,50 @@ int main() {
     sim.SetEfficiency(1.0f);
     sim.recyclingAllowance_ = 10;
     std::uint32_t wte = 30, incin = 20;
-    float eaten = sim.eatGarbage(8.0f, wte, incin);
+    float eaten = sim.eatGarbage(8.0f, incin, wte);
     CHECK(eaten == 8.0f && sim.recycledThisMonth_ == 8 && wte == 30 && incin == 20);
-    eaten = sim.eatGarbage(10.0f, wte, incin);                    // 2 recycled, 8 incinerated
-    CHECK(eaten == 10.0f && sim.recycledThisMonth_ == 10 && incin == 12 && sim.incineratedThisMonth_ == 8);
-    eaten = sim.eatGarbage(100.0f, wte, incin);                   // 12>=? budget 12 <= 100: emptied, quirk
-    CHECK(incin == 0 && sim.incineratedThisMonth_ == 8);
-    CHECK(wte == 0);                                               // 30 <= 100: emptied by the same quirk
+    eaten = sim.eatGarbage(10.0f, incin, wte);                    // 2 recycled, 8 to waste-to-energy (burnt first)
+    CHECK(eaten == 10.0f && sim.recycledThisMonth_ == 10 && wte == 22 && incin == 20);
+    CHECK(sim.wasteToEnergyThisMonth_ == 8 && sim.incineratedThisMonth_ == 0);
+    eaten = sim.eatGarbage(5.0f, incin, wte);                     // waste-to-energy still has room
+    CHECK(wte == 17 && incin == 20 && sim.wasteToEnergyThisMonth_ == 13);
+    eaten = sim.eatGarbage(100.0f, incin, wte);                   // budget 17 <= 100: emptied, quirk
+    CHECK(wte == 0 && sim.wasteToEnergyThisMonth_ == 13);
+    CHECK(incin == 0 && sim.incineratedThisMonth_ == 0);           // 20 <= 100: emptied by the same quirk
     // remaining goes to landfill transport (curve empty -> 0), then abduction
     CHECK(eaten == 100.0f);                                        // whole request goes to abduction (allowance 5000)
     CHECK(sim.abductedThisMonth_ == 100);
     CHECK(sim.eatGarbage(0.0f, wte, incin) == 0.0f);
 
     // recycling effect
-    Occupant r1, r2;
+    // weights come from the current recycling capacity (max % x funding x age, x 0.01), not the efficiency
+    Occupant r1, r2, r3;
     cSCPropertyHelp::SetPropertyValue(&r1.holder, kPollutionOccRecyclingFactor, 1.0f);
     cSCPropertyHelp::SetPropertyValue(&r2.holder, kPollutionOccRecyclingFactor, 1.0f);
-    cSCPropertyHelp::SetPropertyValue(&r2.holder, kPollutionOccAgeCurve, std::vector<float>{0, 0.5f, 10, 0.5f});
+    cSCPropertyHelp::SetPropertyValue(&r3.holder, kPollutionOccRecyclingFactor, 1.0f);
+    cSCPropertyHelp::SetPropertyValue(&r1.holder, kPollutionOccRecyclingMax, std::uint32_t{20});
+    cSCPropertyHelp::SetPropertyValue(&r2.holder, kPollutionOccRecyclingMax, std::uint32_t{40});
+    cSCPropertyHelp::SetPropertyValue(&r2.holder, kPollutionOccAgeCurve, std::vector<float>{0, 0.25f, 10, 0.25f});
     sim.RecyclingList().push_back(&r2);
+    sim.RecyclingList().push_back(&r3);                            // no recycling percentage: left out
     sim.RecyclingList().push_back(&r1);
-    sim.recyclingCenterCountSnapshot = 2;
+    sim.recyclingCenterCountSnapshot = 3;
     sim.SetEfficiency(1.0f);
+    host.slots = 1.0f;
     sim.CalculateRecyclingCenterEffect();
-    CHECK(sim.RecyclingList().size() == 1 && sim.RecyclingList().front() == &r2);  // r1 has no efficiency, dropped
-    // r1 has no age curve -> condition fails -> efficiency 0; r2 0.5: r2 sorts first
+    // r1 0.20 sorts before r2 0.10; one slot: only r1 counts
+    CHECK(sim.RecyclingList().size() == 2 && sim.RecyclingList().front() == &r1 && sim.RecyclingList().back() == &r2);
+    CHECK(std::fabs(sim.GetRecyclingCenterEffect() - 0.20f) < 1e-6f);
+    host.slots = 4.0f;
+    sim.CalculateRecyclingCenterEffect();
+    CHECK(std::fabs(sim.GetRecyclingCenterEffect() - 0.30f / 4.0f) < 1e-6f);
+    host.poweredOccupants = false;                                 // no power: capacity 0, the centres stay listed
+    sim.CalculateRecyclingCenterEffect();
+    CHECK(sim.RecyclingList().size() == 2 && sim.GetRecyclingCenterEffect() == 0.0f);
+    host.poweredOccupants = true;
+    sim.CalculateRecyclingCenterEffect();
+    CHECK(sim.RecyclingList().size() == 2 && std::fabs(sim.GetRecyclingCenterEffect() - 0.30f / 4.0f) < 1e-6f);
+    host.slots = 2.0f;
     // end of cycle
     sim.airSum = 400; sim.waterSum = 200; sim.cellCount = 4; sim.radiationCount = 1;
     sim.SetTotalGarbageUncollected(40);
@@ -273,6 +293,21 @@ int main() {
         host.dealRefreshes = 0;
         sim.DoMonthlySimulation();
         CHECK(host.dealRefreshes == 1);
+    }
+    {   // month end: waste-to-energy garbage is last month's "converted", incinerator garbage its "incinerated"
+        sim.recyclingAllowance_ = 0;
+        std::uint32_t incin = 50, wte = 50;
+        CHECK(sim.eatGarbage(10.0f, incin, wte) == 10.0f && wte == 40 && incin == 50);
+        sim.incineratedThisMonth_ = 3;
+        host.history.clear();
+        sim.DoMonthlySimulation();
+        CHECK(sim.GetGarbageConvertedToEnergyPrevMonth() == 10 && sim.GetGarbageIncineratedPrevMonth() == 3);
+        std::int64_t incinerated = -1, converted = -1;
+        for (const auto& [id, value] : host.history) {
+            if (id == 0xea110197) incinerated = value;
+            if (id == 0xea1101a1) converted = value;
+        }
+        CHECK(incinerated == 3 && converted == 10);
     }
     {   // occupant passes
         struct Lot final : IPollutionLot { std::uint32_t state = 0; void SetState(std::uint32_t v) override { state = v; } };
