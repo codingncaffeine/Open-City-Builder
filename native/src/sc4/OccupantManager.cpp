@@ -21,7 +21,6 @@ int RoundMagic(float v) {
     std::memcpy(&bits, &biased, sizeof bits);
     return bits - 0x4b400000;
 }
-int ClampCell(int v) { return v < 0 ? 0 : (v > kWorldCells - 1 ? kWorldCells - 1 : v); }
 }  // namespace
 
 // ---- filters ---------------------------------------------------------------------------------------
@@ -126,7 +125,8 @@ bool cSC4OccupantManager::Init() {
             filter_->AddRef();
         }
         if (grid_.empty()) {
-            grid_.assign(kWorldCells, std::vector<Cell*>(kWorldCells, nullptr));
+            const int side = SideFor(cellsX_, cellsZ_);   // Windows 0x004a18e0: 0xc0 x 0xc0
+            grid_.assign(std::size_t(side), std::vector<Cell*>(std::size_t(side), nullptr));
         } else {   // grid came from a save: let every occupant (re)initialise
             IterateOccupants(&InitOccupantCallback, this, nullptr, nullptr, std::uint32_t{0});
         }
@@ -223,7 +223,7 @@ void cSC4OccupantManager::PositionToStandardCityCell(float px, float pz, int& x,
 
 // ---- grid access ----------------------------------------------------------------------------------------
 cSC4OccupantManager::Cell* cSC4OccupantManager::CellAt(int x, int z) const {
-    if (x < 0 || z < 0 || x >= static_cast<int>(grid_.size()) || z >= kWorldCells) return nullptr;
+    if (x < 0 || z < 0 || x >= static_cast<int>(grid_.size()) || z >= static_cast<int>(grid_[x].size())) return nullptr;
     return grid_[x][z];
 }
 
@@ -237,7 +237,7 @@ cSC4OccupantManager::Cell* cSC4OccupantManager::CellAtClamped(int x, int z, bool
 }
 
 bool cSC4OccupantManager::IsCellEmpty(int x, int z) const {
-    if (static_cast<unsigned>(x) >= kWorldCells || static_cast<unsigned>(z) >= kWorldCells) return true;
+    if (static_cast<unsigned>(x) >= unsigned(Side()) || static_cast<unsigned>(z) >= unsigned(Side())) return true;
     const Cell* cell = CellAt(x, z);
     return !cell || cell->empty();
 }
@@ -297,7 +297,7 @@ bool cSC4OccupantManager::InsertOccupant(cISC4Occupant* occupant, std::uint32_t 
     bool checkDuplicate = true;
     for (int x = cells[0]; x <= cells[2]; ++x) {
         for (int z = cells[1]; z <= cells[3]; ++z) {
-            Cell* cell = CellAtClamped(x, z, true);
+            Cell* cell = GetOccupantListNoClip(x, z, true);   // Windows 0x0049ef60 indexes the grid unclamped (null only off the grid)
             if (!cell) continue;
             if (checkDuplicate) {
                 for (std::uintptr_t node : *cell) {
@@ -358,7 +358,7 @@ bool cSC4OccupantManager::RemoveOccupants(cISC4OccupantFilter* filter, bool shut
     {
         std::lock_guard<std::recursive_mutex> lock(mutex_);
         for (int x = 0; x < static_cast<int>(grid_.size()); ++x) {
-            for (int z = 0; z < kWorldCells; ++z) {
+            for (int z = 0; z < Side(); ++z) {
                 Cell* cell = grid_[x][z];
                 if (!cell) continue;
                 std::vector<cISC4Occupant*> matches;
@@ -464,7 +464,7 @@ bool cSC4OccupantManager::FindOccupant(cISC4Occupant* occupant, bool searchAll, 
     }
     if (!searchAll) return false;
     for (int cx = 0; cx < static_cast<int>(grid_.size()); ++cx) {
-        for (int cz = 0; cz < kWorldCells; ++cz) {
+        for (int cz = 0; cz < Side(); ++cz) {
             const Cell* cell = grid_[cx][cz];
             if (!cell) continue;
             for (std::uintptr_t node : *cell) {
@@ -513,7 +513,7 @@ bool cSC4OccupantManager::GetFirstOccupant(cISC4Occupant*& out, int x, int z, st
 
 bool cSC4OccupantManager::GetFirstOccupant(cISC4Occupant*& out, int x, int z, cISC4OccupantFilter* f) {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
-    if (!initialized_ || static_cast<unsigned>(x) >= kWorldCells || static_cast<unsigned>(z) >= kWorldCells) return false;
+    if (!initialized_ || static_cast<unsigned>(x) >= unsigned(Side()) || static_cast<unsigned>(z) >= unsigned(Side())) return false;
     const Cell* cell = CellAt(x, z);
     if (!cell) return false;
     for (std::uintptr_t node : *cell) {
@@ -862,6 +862,38 @@ bool cSC4OccupantManager::Read(cIGZIStream& stream) {
                 cell->push_back(reinterpret_cast<std::uintptr_t>(o) + (single ? 1 : 0));
                 if (!single && !seen.insert(o).second) o->Release();   // already loaded from another cell
             }
+        }
+    }
+    // A city larger than the original's largest saved by Open City Builder 0.1.0 - 0.1.4 has a 192-cell grid: occupants past it
+    // were filed in the last row or column once per cell past the edge, and released that many times at shutdown (issue #24).
+    // Each one is filed again by its own saved box in a grid of the city's side.
+    const int side = SideFor(cellsX_, cellsZ_);
+    if (!grid_.empty() && static_cast<int>(grid_.size()) < side) {
+        struct Found { cISC4Occupant* o; int x, z; };   // in the order of the save, with the first cell that listed it
+        std::vector<Found> order;
+        std::unordered_set<cISC4Occupant*> listed;
+        for (int x = 0; x < static_cast<int>(grid_.size()); ++x)
+            for (int z = 0; z < static_cast<int>(grid_[x].size()); ++z) {
+                Cell*& cell = grid_[x][z];
+                if (!cell) continue;
+                for (std::uintptr_t node : *cell) {
+                    auto* o = reinterpret_cast<cISC4Occupant*>(node & ~std::uintptr_t{1});
+                    if (listed.insert(o).second) order.push_back({o, x, z});
+                }
+                delete cell;
+                cell = nullptr;
+            }
+        grid_.assign(std::size_t(side), std::vector<Cell*>(std::size_t(side), nullptr));
+        for (const Found& f : order) {
+            cISC4Occupant* o = f.o;
+            std::uint8_t c[4];
+            if (!o->GetOccupantManagerBBox(c)) {   // no saved box: back where the save had it
+                if (Cell* cell = GetOccupantListNoClip(f.x, f.z, true)) cell->push_back(reinterpret_cast<std::uintptr_t>(o) + 1);
+                continue;
+            }
+            for (int x = c[0]; x <= c[2]; ++x)
+                for (int z = c[1]; z <= c[3]; ++z)
+                    if (Cell* cell = GetOccupantListNoClip(x, z, true)) cell->push_back(Tagged(o, c));
         }
     }
     return !stream.GetError();
