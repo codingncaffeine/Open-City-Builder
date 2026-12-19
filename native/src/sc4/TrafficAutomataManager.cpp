@@ -653,35 +653,36 @@ void cSC4TrafficAutomataManager::PopulateVisibleArea(float deltaMilliseconds) {
     cRZTimer timer(cRZTimer::kMilliseconds);
     timer.Start();
     float elapsedSeconds = 0.0f;
-    if ((layer - 1 < 3) || layer == 7) {
-        for (int z = currentCellZ_; z <= rect[3] && !timedOut; ++z) {
-            for (int x = currentCellX_; x <= rect[2] && !timedOut; ++x) {
-                for (TrafficTileInfo* tile = network->GetFirstTileInfoAtCell(x, z); tile; tile = tile->next)
-                    PopulateNetworkOccupant(tile->occupant, tile, x, z, layerUpdates_.front().elapsed);   // i386 0x000cc65a: the FRONT layer's time
+    // GOG 0x005521d1-0x005522b8: the cursor is the two members. X moves on after every cell and goes back to the left edge
+    // only once it is past the right one; Z moves on after every pass of the row loop. A pass the 5 ms stop ends mid-row
+    // therefore resumes one row down at the next column, as the original does.
+    const auto sweep = [&](auto&& populateCell) {
+        while (currentCellZ_ <= rect[3] && !timedOut) {
+            while (currentCellX_ <= rect[2] && !timedOut) {
+                populateCell(currentCellX_, currentCellZ_);
                 timer.GetElapsedTimeFloat(elapsedSeconds);
                 if (elapsedSeconds >= 5.0f) timedOut = true;
-                currentCellX_ = x;
+                ++currentCellX_;
             }
-            currentCellX_ = rect[0];
-            currentCellZ_ = z;
+            if (currentCellX_ > rect[2]) currentCellX_ = rect[0];
+            ++currentCellZ_;
         }
+    };
+    if ((layer - 1 < 3) || layer == 7) {
+        sweep([&](int x, int z) {
+            for (TrafficTileInfo* tile = network->GetFirstTileInfoAtCell(x, z); tile; tile = tile->next)
+                PopulateNetworkOccupant(tile->occupant, tile, x, z, layerUpdates_.front().elapsed);   // i386 0x000cc65a: the FRONT layer's time
+        });
         if (timedOut) return;
     } else if (layer == 8) {
         if (!PopulateCrimeLayer(clockMultiplier)) return;
     } else {
         const double densityMultiplier = GetEdgeDensityMultiplier(static_cast<PopulateLayer>(layer));
-        for (int z = currentCellZ_; z <= rect[3] && !timedOut; ++z) {
-            for (int x = currentCellX_; x <= rect[2] && !timedOut; ++x) {
-                for (TrafficTileInfo* tile = network->GetFirstTileInfoAtCell(x, z); tile; tile = tile->next)
-                    PopulateNetworkOccupant(tile->occupant, tile, static_cast<PopulateLayer>(layer), x, z,
-                                            clockMultiplier, densityMultiplier);
-                timer.GetElapsedTimeFloat(elapsedSeconds);
-                if (elapsedSeconds >= 5.0f) timedOut = true;
-                currentCellX_ = x;
-            }
-            currentCellX_ = rect[0];
-            currentCellZ_ = z;
-        }
+        sweep([&](int x, int z) {
+            for (TrafficTileInfo* tile = network->GetFirstTileInfoAtCell(x, z); tile; tile = tile->next)
+                PopulateNetworkOccupant(tile->occupant, tile, static_cast<PopulateLayer>(layer), x, z, clockMultiplier,
+                                        densityMultiplier);
+        });
         if (timedOut) return;
     }
     currentCellX_ = -1;
