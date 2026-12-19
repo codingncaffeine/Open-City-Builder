@@ -2007,28 +2007,30 @@ void ComputeViewportZProjection(float* out, const SC4ViewUtilities& utilities) {
     out[3] = z0 + 1.0f;
 }
 
-// cModelSort<cSortModelsFrontToBack>::sort @ 0x100765366 and cModelSort<cSortModelsBackToFront>::sort @ 0x10076547c.
-// The original's own loop: move the middle element to the front, bubble it into place against its successor, put it at
-// the position it reached, recurse on the left part and continue with the rest. The two copies differ only in the key
-// comparison. Hand-written from the disassembly so the permutation (including the order of equal keys) is the same.
-void SortModelList(cSC4ModelSortElement* list, int count, bool ascending) {
-    while (count > 1) {
+}  // namespace
+
+// cModelSort<cSortModelsFrontToBack>::sort (GOG 0x007c56d0, partition 0x007c3950) and cModelSort<cSortModelsBackToFront>::sort
+// (GOG 0x007c5710, partition 0x007c3a10). A quicksort with a middle pivot: the element at (count - 1) / 2 goes to the front,
+// every later element that sorts before it is swapped down to the next free place (front to back: a greater key, back to
+// front: a smaller one, both unsigned), the pivot goes to the last such place, the left part is sorted by recursion and the
+// right part by the loop. Equal keys keep the order this gives them, as in the original.
+void SortModelList(cSC4ModelSortElement* list, int count, bool frontToBack) {
+    while (count - 1 > 0) {
         std::swap(list[0], list[(count - 1) / 2]);
-        const std::uint32_t key = list[0].key;
+        const std::uint32_t pivot = list[0].key;
         int position = 0;
-        for (int left = count - 1; left != 0; --left) {
-            const bool movesForward = ascending ? key < list[position + 1].key : list[position + 1].key < key;
-            if (movesForward) {
-                std::swap(list[position], list[position + 1]);
-                ++position;
-            }
+        for (int j = 1; j < count; ++j) {
+            const bool before = frontToBack ? pivot < list[j].key : list[j].key < pivot;
+            if (before) std::swap(list[++position], list[j]);
         }
         std::swap(list[0], list[position]);
-        SortModelList(list, position, ascending);
+        SortModelList(list, position, frontToBack);
         list += position + 1;
-        count = (count - 1) - position;
+        count -= position + 1;
     }
 }
+
+namespace {
 
 // The depth key the two view draws build for one element (0x100764240 / 0x100764c54): the element's projected half
 // extent plus its projected centre, rounded to 1/65535, mixed with the model's own sort value (vslot 0x88):

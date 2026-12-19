@@ -275,6 +275,8 @@ struct cSC4ModelSortElement {
     std::uint32_t key = 0;                      // +8
 };
 static_assert(sizeof(cSC4ModelSortElement) == 16, "the original record is 16 bytes");
+// The draw lists' sort (Render3D.cpp): front to back by greater key, else back to front by smaller key.
+namespace sc4 { void SortModelList(cSC4ModelSortElement* list, int count, bool frontToBack); }
 
 // ---------------------------------------------------------------------------------------------
 // cISC43DRender: the base interface, vtable slots 3..74 of the binary (slots 0..2 are cIGZUnknown).
