@@ -335,8 +335,9 @@ void TickLighting() {
     }
 }
 
-// The clock's visual hour (vslot 0x30) plus its visual minute (vslot 0x3c) over 60 to the renderer's lighting manager (vslot 0x18
-// SetTimeOfDay); when the light moved, the renderer redraws everything (vslot 0x50) and the terrain is relit (TickLighting).
+// GOG 0x007e6e40: the clock's visual hour (vslot 0x30) plus its visual minute (vslot 0x3c) over 60 to the renderer's lighting
+// manager (vslot 0x18 SetTimeOfDay); when the light moved, one full redraw of the renderer (vslot 0x50). The terrain relights
+// itself from the lighting-changed message (0xc9da96ea) SetTimeOfDay sends.
 void UpdateAmbientLightLevel() {
     if (!g_render || !g_inited || !g_manager || !g_clock) return;
     float hour = static_cast<float>(g_clock->GetVisualHour()) + static_cast<float>(g_clock->GetVisualMinute()) / 60.0f;
@@ -345,10 +346,7 @@ void UpdateAmbientLightLevel() {
     const bool changed = g_manager->SetTimeOfDay(hour);
     static const bool debug = std::getenv("SC4_DEBUG") != nullptr;
     if (debug) std::printf("ambient light: time of day %.2f%s\n", hour, changed ? ", relit" : "");
-    if (changed) {
-        g_relight = true;
-        g_render->ForceFullRedraw();
-    }
+    if (changed) g_render->ForceFullRedraw();
 }
 
 void NativeClockReport() {
