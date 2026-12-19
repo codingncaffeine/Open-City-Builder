@@ -1,4 +1,5 @@
 #include "sc4/DemandSimulator.h"
+#include "sc4/StlportSort.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -1131,12 +1132,13 @@ void cSC4DemandSimulator::ExportDemand() {
             const float tax = city->GetTaxRate(developerType);
             taxRates[city] = tax * 3.0f;
         }
-        std::vector<IDemandRegionCity*> sorted = cities;
-        std::sort(sorted.begin(), sorted.end(), [&taxRates](IDemandRegionCity* a, IDemandRegionCity* b) {
+        // GOG 0x006a8ff0 sorts the one list in place for each developer (STLport's sort, 0x006a8f40), so each sort starts
+        // from the order the one before left
+        StlportSort(cities.begin(), cities.end(), [&taxRates](IDemandRegionCity* a, IDemandRegionCity* b) {
             return taxRates[a] < taxRates[b];
         });
 
-        for (IDemandRegionCity* city : sorted) {
+        for (IDemandRegionCity* city : cities) {
             if (!city) continue;
             int allowed = city->GetAllowableExtrapolation(developerType);
             if (allowed > 1000) allowed = 1000;
