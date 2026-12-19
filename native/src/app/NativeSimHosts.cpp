@@ -352,11 +352,11 @@ public:
         auto* budget = Component<cSC4BudgetSimulator>(CityComponent::BudgetSimulator, kGZCLSID_cSC4BudgetSimulator);
         BudgetItem item;
         if (!budget || !holder || !budget->GetBudgetItemForPurpose(holder, 0xca58edc7, item)) return;
-        if (item.lineItemId == 10) {
+        if (item.lineItemId == 10) {   // GOG 0x006e4680: the booking and the cost property only for line 10
             if (added) budget->AddBudgetItemToBudget(holder, static_cast<int>(item.purpose));
             else budget->RemoveBudgetItemFromBudget(holder, static_cast<int>(item.purpose));
+            cSCPropertyHelp::SetPropertyValue(holder, 0x2a58d350, item.cost);
         }
-        cSCPropertyHelp::SetPropertyValue(holder, 0x2a58d350, item.cost);
     }
     bool OccupantFootprint(void* raw, PollutionOccupantFootprint& out) override {
         auto* occupant = static_cast<cISC4Occupant*>(raw);
