@@ -307,10 +307,13 @@ void cSC4TrafficSimulator::RestartFerryPass() {
     ferryPassValid_ = true;
 }
 
-bool cSC4TrafficSimulator::WorkOnFerryRoutes(int& units) {
+// GOG 0x0071DC90: the timer is tested (LimitTimer.h) after each pair of terminals routed, each route to a neighbor and each
+// terminal left behind; a pair skipped costs no test.
+bool cSC4TrafficSimulator::WorkOnFerryRoutes(const cSC4LimitTimer& timer) {
+    static LimitCheckSite site;   // 0x00b4b36c
+    cSC4LimitCheck check(timer, site);
     if (!ferryPassValid_) EnterFerryState();
     for (;;) {
-        if (units <= 0) return false;
         if (ferryPassStep_ == 0) {
             if (ferryPass_ == ferryTerminals_.end()) {
                 if (FerryDebug()) std::fprintf(stderr, "ferry: the state-19 pass finished (%zu terminals, rider total %u)\n", ferryTerminals_.size(), ferryRiderTotal_);
@@ -330,18 +333,18 @@ bool cSC4TrafficSimulator::WorkOnFerryRoutes(int& units) {
             auto other = ferryPassOther_++;
             if (other != ferryPass_ && other->type == ferryPass_->type && other->reroute) {
                 RouteAndLinkTerminals(*ferryPass_, *other);
-                --units;
+                if (check.Expired()) return false;
             }
             continue;
         }
         if (ferryNeighborNext_ < ferryNeighborCells_.size()) {
             const auto [cx, cz] = ferryNeighborCells_[ferryNeighborNext_++];
             RouteTerminalToNeighbor(*ferryPass_, cx, cz);
-            --units;
         } else {
             ++ferryPass_;
             ferryPassStep_ = 0;
         }
+        if (check.Expired()) return false;
     }
 }
 

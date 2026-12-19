@@ -640,7 +640,6 @@ public:
     void ApplyRoute(const std::vector<std::uint8_t>& route, std::uint32_t count, const SC4RectInt32& sourceRect, int destX, int destZ,
                     int mode, std::uint8_t type);
     std::uint32_t CycleState() const { return cycleState_; }
-    void SetUnitsPerSlice(int units) { unitsPerSlice_ = units < 1 ? 1 : units; }
 
     cSC4SimGrid<std::uint8_t>* GetCongestionMap() const { return congestionMap_; }          // slot 10
     cSC4SimGrid<std::uint8_t>* GetAirPollutingTrafficMap() const { return airMap_; }        // slot 8
@@ -770,7 +769,7 @@ private:
     void RemoveFerryTerminal(const SC4RectInt32& lotRect);                      // §4.9.4 (in DoLotDeactivated)
     void EnterFerryState();                                                     // §4.9.3 / §4.12.2: entering cycle state 19
     void RestartFerryPass();                                                    // DoPostCityInit in a saved state 19
-    bool WorkOnFerryRoutes(int& units);                                         // 0x0071DC90 (true: the pass finished)
+    bool WorkOnFerryRoutes(const cSC4LimitTimer& timer);                        // 0x0071DC90 (true: the pass finished)
     void WriteFerryTerminals(cIGZOStream& stream, std::uint32_t version) const;   // the record's version decides the fields
     void InitWaterPathFinder();
     void ShutdownWaterPathFinder();
@@ -799,8 +798,12 @@ private:
     cSC4PathFinder* pf2_ = nullptr;     // return leg
     bool initialized_ = false;
     std::uint32_t cycleState_ = 0;
-    int unitsPerSlice_ = 64;
-    int sliceUnitsLeft_ = 0;   // port (phase 14): the searches left of a slice a timer stopped (SplitSearchSlices)
+    // The search a slice's time stopped (+0x884): 0 none, 1 the outbound leg stopped, 2 the return leg to run or stopped; the
+    // next call goes on with it (the trip keeps its status, so the list walk reaches it first). DoConnectionsChanged sets
+    // searchReset_ (+0x888): the next call resets both path finders and starts the search again.
+    std::uint8_t searchLeg_ = 0;
+    bool searchReset_ = false;
+    std::uint32_t workTime_ = 0;   // +0x88c: the milliseconds SetupTripFor hands both path finders (0: no limit)
     int cellsX_ = 0, cellsZ_ = 0;
     cSC4SimGrid<std::uint8_t>* airMap_ = nullptr;           // 0x89d5c3a2
     cSC4SimGrid<float>* peakVolume_ = nullptr;              // 0x69d5c3ac
@@ -847,12 +850,12 @@ private:
 
     void EnterState(std::uint32_t state);
     void ResetSources();
-    bool ConfirmTripsPhase(int& units);              // state 16
-    // states 17 / 18; port (phase 14): `timer` also ends a slice in a city larger than 256 cells (see the definition)
-    bool SearchPhase(bool reRoute, int& units, const cSC4LimitTimer* timer = nullptr);
-    bool SplitSearchSlices() const;
+    bool ConfirmTripsPhase(const cSC4LimitTimer& timer);              // state 16 (0x0071E1B0)
+    bool SearchPhase(bool reRoute, const cSC4LimitTimer& timer);      // states 17 (0x0071D020) / 18 (0x0071D440)
     void ConfirmSourceTrips(ITrafficLot& source);    // 0x0071D920
-    int PerformPathSearch(ITrafficLot& source, cSC4TripData& trip);   // 0x0071C6C0: 1 found, 0 not found
+    int PerformPathSearch(ITrafficLot& source, cSC4TripData& trip);   // 0x0071C6C0: 1 found, 0 not found, 2 stopped by the time
+    int OutboundFound(ITrafficLot& source, cSC4TripData& trip);       // the outbound leg's end: 1 done, 2 the return leg next
+    int ReturnFound(ITrafficLot& source, cSC4TripData& trip);
     void SetupTripFor(ITrafficLot& source, cSC4TripData& trip);       // 0x0070EC40
     void CompleteTripSourceCalculations(ITrafficLot& source);         // 0x0070F0A0
     bool FinishTripMap(const cSC4LimitTimer& timer);   // state 15 (0x0070FEF0)

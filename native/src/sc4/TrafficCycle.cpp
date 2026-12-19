@@ -322,9 +322,8 @@ bool cSC4TrafficSimulator::Init() {
         pf2_->AddRef();
         pf2_->Init();
     }
-    if (const char* units = std::getenv("SC4_TRAFFICUNITS")) SetUnitsPerSlice(std::atoi(units));
     cycleState_ = 0;
-    if (Debug()) std::fprintf(stderr, "traffic: init %dx%d commute max %.2f units/slice %d\n", cellsX_, cellsZ_, tunables_.tripScale, unitsPerSlice_);
+    if (Debug()) std::fprintf(stderr, "traffic: init %dx%d commute max %.2f\n", cellsX_, cellsZ_, tunables_.tripScale);
     return true;
 }
 
@@ -563,6 +562,7 @@ void cSC4TrafficSimulator::DoConnectionsChanged(int x1, int z1, int x2, int z2) 
     FerryConnectionsChanged(SC4RectInt32{std::max(r.x0 - 1, 0), std::max(r.z0 - 1, 0), std::min(r.x1 + 1, cellsX_ - 1), std::min(r.z1 + 1, cellsZ_ - 1)});
     networkChanged_ = subnetworksStale_ = true;
     continueSearch_ = false;
+    searchReset_ = true;   // GOG 0x0071a860 (+0x888): a search a slice stopped starts again
 }
 
 // ---- transit switches (traffic-network.md §4.7) -----------------------------------------------------------------------------
@@ -1291,19 +1291,14 @@ bool cSC4TrafficSimulator::NextScanCell(int& x, int& z) { return scan_.Next(x, z
 
 bool cSC4TrafficSimulator::WorkOnSimCycle(const cSC4LimitTimer& timer) {
     UpdateIntersectionData();
-    int units = unitsPerSlice_;
     bool finished = true;
     platform::SimProfileScope profile("traffic state ");
     if (profile.On()) profile.Suffix(std::to_string(cycleState_));
     switch (cycleState_) {
         case 0: StartRecalc(); break;
-        case 16: finished = ConfirmTripsPhase(units); break;
+        case 16: finished = ConfirmTripsPhase(timer); break;
         case 17:
-        case 18:
-            if (SplitSearchSlices() && sliceUnitsLeft_ > 0) units = sliceUnitsLeft_;   // the rest of a slice a timer stopped
-            finished = SearchPhase(cycleState_ == 17, units, &timer);
-            sliceUnitsLeft_ = !finished && SplitSearchSlices() && units > 0 ? units : 0;
-            break;
+        case 18: finished = SearchPhase(cycleState_ == 17, timer); break;
         case 15: finished = FinishTripMap(timer); break;
         case 2: finished = CreateMaps(timer); break;
         case 4: finished = CreateFinalMap(timer); break;
@@ -1321,7 +1316,7 @@ bool cSC4TrafficSimulator::WorkOnSimCycle(const cSC4LimitTimer& timer) {
         case 8: FinalCalculations(); break;
         case 12: UpdateSubnetworks(); break;
         case 13: finished = UpdateSubnetworkInfo(timer); break;
-        case 19: finished = WorkOnFerryRoutes(units); break;
+        case 19: finished = WorkOnFerryRoutes(timer); break;
         default: break;
     }
     if (!finished) return false;
@@ -1388,15 +1383,16 @@ bool cSC4TrafficSimulator::DoDailySimulation() {
             if (s == 2 || s == 11) { result = true; break; }
             continue;
         }
-        if (sliceUnitsLeft_ > 0) continue;   // port: a split slice is finished before the day's quota is looked at (the timer ends the call)
+        // GOG 0x007215c0: a state that stopped (its time is up, or a search stopped part-way) ends the call; in the trip phases
+        // the day is over once the day's share is done
         if (cycleState_ >= 16 && cycleState_ <= 18 && dayIndex_ < days_ &&
             std::uint64_t(processed_) >= std::uint64_t(total_) * (dayIndex_ + 1) / days_) {
             ++dayIndex_;
             if (Debug()) std::fprintf(stderr, "traffic: day %u state %u: %u of %u searched (day %u of %u)\n", host_->SimDateNumber(), cycleState_,
                                       processed_, total_, dayIndex_, days_);
             result = true;
-            break;
         }
+        break;
     }
     host_->EndOfWork();
     return result;
@@ -1417,9 +1413,13 @@ void cSC4TrafficSimulator::StartRecalc() {
     RecalculateNeighborConnectionCapacities();
 }
 
-bool cSC4TrafficSimulator::ConfirmTripsPhase(int& units) {
-    while (sourceIndex_ < sources_.size()) {
-        if (units-- <= 0) return false;
+// State 16 (GOG 0x0071E1B0): the timer is tested before each source is taken, the first of each call included.
+bool cSC4TrafficSimulator::ConfirmTripsPhase(const cSC4LimitTimer& timer) {
+    static LimitCheckSite site;   // 0x00b4b378
+    cSC4LimitCheck check(timer, site);
+    while (true) {
+        if (check.Expired()) return false;
+        if (sourceIndex_ >= sources_.size()) break;
         ITrafficLot& source = *sources_[sourceIndex_++];
         source.RefreshTrafficSource(source.TrafficSource());   // UpdateTrafficVolume
         ConfirmSourceTrips(source);
@@ -1503,8 +1503,8 @@ void cSC4TrafficSimulator::SetupTripFor(ITrafficLot& source, cSC4TripData& trip)
         pf->ClearAllDestinationFlags();
         pf->SetDestinationFlag((trip.flags & 2) && trip.type == 0 ? 7 : std::uint8_t(1u << (trip.type & 7)));
     }
-    pf->SetMaxWorkTime(0);
-    pf2_->SetMaxWorkTime(0);
+    pf->SetMaxWorkTime(workTime_);   // +0x88c: set by the search loops (0x0070ec40)
+    pf2_->SetMaxWorkTime(workTime_);
     SC4RectInt32 start;
     source.OccupiedRect(start);
     pf->SetStartRect(start);
@@ -1528,9 +1528,27 @@ void cSC4TrafficSimulator::SetupTripFor(ITrafficLot& source, cSC4TripData& trip)
     }
 }
 
-// PerformPathSearch 0x0071C6C0 (searches never suspend here: no work-time limit).
+// PerformPathSearch 0x0071C6C0. With a work time either leg may stop part-way (FindPath 2): searchLeg_ (+0x884) says which leg
+// the next call goes on with; the outbound leg's results are kept in the trip and in pf2's set-up while the return leg runs.
 int cSC4TrafficSimulator::PerformPathSearch(ITrafficLot& source, cSC4TripData& trip) {
-    if (pf_->FindPath() != 1) return 0;
+    if (searchLeg_ != 2) {
+        const int outbound = pf_->FindPath();
+        if (outbound == 2) { searchLeg_ = 1; return 2; }
+        if (outbound != 1) { searchLeg_ = 0; return 0; }
+        const int legs = OutboundFound(source, trip);
+        if (legs != 2) { searchLeg_ = 0; return legs; }
+        searchLeg_ = 2;
+    }
+    const int back = pf2_->FindPath();
+    if (back == 2) return 2;
+    searchLeg_ = 0;
+    if (back != 1) return 0;
+    return ReturnFound(source, trip);
+}
+
+// The outbound leg found its end: the trip's end cell; a one-way trip (or one the path finder found reversible) is done here
+// (1); else pf2 is set up for the way back (2).
+int cSC4TrafficSimulator::OutboundFound(ITrafficLot& source, cSC4TripData& trip) {
     int ex = 0, ez = 0;
     pf_->GetEndCell(ex, ez);
     trip.sourceX = std::int16_t(ex);
@@ -1581,7 +1599,16 @@ int cSC4TrafficSimulator::PerformPathSearch(ITrafficLot& source, cSC4TripData& t
         pf2_->SetParkAndRide(px, pz, side);
         pf2_->SetFlag(8);
     }
-    if (pf2_->FindPath() != 1) return 0;
+    return 2;
+}
+
+// The return leg found its way: both routes into the trip and onto the map.
+int cSC4TrafficSimulator::ReturnFound(ITrafficLot& source, cSC4TripData& trip) {
+    int ex = 0, ez = 0;
+    pf_->GetEndCell(ex, ez);
+    SC4RectInt32 sourceRect;
+    source.OccupiedRect(sourceRect);
+    const bool probe = (trip.flags & 2) != 0;
     std::uint32_t backTypes = 0;
     pf_->GetCompressedRoute(trip.route, trip.extra);
     pf2_->GetCompressedRoute(trip.routeReversed, backTypes);
@@ -1593,37 +1620,48 @@ int cSC4TrafficSimulator::PerformPathSearch(ITrafficLot& source, cSC4TripData& t
     return 1;
 }
 
-// ReRouteTrips (17) and FullTrips (18): the source's status-1 (re-route) or status-0 (full search) trips.
-// Port (phase 14, the 512x512 Cities mod): a slice is unitsPerSlice_ (64) path searches. In a 512-cell city one slice took 22 ms
-// on average and up to 98 ms (a 256-cell control: 12 ms at most), holding the frame. There a slice may stop when the daily call's
-// timer runs out (after at least one search) and is finished by the next calls (SplitSearchSlices, DoDailySimulation): every day
-// does the same searches in the same order as the original, spread over more calls. A city up to 256 cells is unchanged.
-bool cSC4TrafficSimulator::SplitSearchSlices() const {
-    static const bool unitsOnly = std::getenv("SC4_TRAFFICUNITSONLY") != nullptr;   // dev: the original's slices in every city
-    return WideCells() && !unitsOnly;
-}
-
-bool cSC4TrafficSimulator::SearchPhase(bool reRoute, int& units, const cSC4LimitTimer* timer) {
-    const bool timed = timer && SplitSearchSlices();
-    bool searched = false;
-    while (sourceIndex_ < sources_.size()) {
+// ReRouteTrips (17, GOG 0x0071D020) and FullTrips (18, 0x0071D440): the source's status-1 (re-route) or status-0 (full search)
+// trips, for as long as the daily call's timer lasts. The timer is tested (LimitTimer.h) at the top of the source loop, at the
+// start of each call and after each finished source, and before each trip of the list whatever its status. A stop leaves the
+// source's list part-done: the next call walks it again from its head, the trips already done no longer qualify. A search
+// gets the slice's remaining milliseconds and may stop part-way (PerformPathSearch 2); the trip keeps its status, so the next
+// call reaches it first and goes on with the same search (searchLeg_).
+bool cSC4TrafficSimulator::SearchPhase(bool reRoute, const cSC4LimitTimer& timer) {
+    static LimitCheckSite reRouteSite, fullSite;   // 0x00b4b354 / 0x00b4b360
+    cSC4LimitCheck check(timer, reRoute ? reRouteSite : fullSite);
+    for (;;) {
+        if (check.Expired()) return false;
+        if (sourceIndex_ >= sources_.size()) break;
+        if (searchReset_) {   // the network changed since a search stopped: both path finders start again
+            pf_->Reset();
+            pf2_->Reset();
+            searchLeg_ = 0;
+            searchReset_ = false;
+        }
         ITrafficLot& source = *sources_[sourceIndex_];
         std::list<cSC4TripData>* trips = source.TripList(source.TrafficSource());
         if (trips) {
             for (auto it = trips->begin(); it != trips->end(); ++it) {
+                if (check.Expired()) return false;
                 cSC4TripData& trip = *it;
                 if (trip.kind != (reRoute ? 1 : 0)) continue;
-                if (timed && searched && timer->Expired()) return false;
-                if (units-- <= 0) return false;
-                searched = true;
-                if (reRoute && !CapacityStillAvailable(trip)) {
-                    trip.kind = 0;
-                    ++toSearch_;
-                    ++passCounters_[4];
-                    continue;
+                if (searchLeg_ == 0) {
+                    if (reRoute && !CapacityStillAvailable(trip)) {
+                        trip.kind = 0;
+                        ++toSearch_;
+                        ++passCounters_[4];
+                        continue;
+                    }
+                    SetupTripFor(source, trip);
                 }
-                SetupTripFor(source, trip);
+                // 18 hands both path finders the time left; 17 only keeps it, for the next trip's SetupTripFor (0x0070ec40)
+                workTime_ = timer.RemainingMilliseconds();
+                if (!reRoute) {
+                    pf_->SetMaxWorkTime(workTime_);
+                    pf2_->SetMaxWorkTime(workTime_);
+                }
                 const int found = PerformPathSearch(source, trip);
+                if (found == 2) return false;
                 ++processed_;
                 if (found) {
                     trip.kind = 3;
