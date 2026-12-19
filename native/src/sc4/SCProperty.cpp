@@ -118,10 +118,13 @@ void cSCPropertyHolder::InsertSorted(std::uint32_t id, cISCProperty* property) {
     items_.insert(it, Entry{id, cRZAutoRefCount<cISCProperty>(property)});
 }
 
+// The value AddProperty overloads (GOG 0x005ff770, 0x005ff860, 0x005ff950, 0x005ffa40) look only in the holder's own sorted
+// list: a property a derived holder inherits (an exemplar's) is never written through, the holder gets its own.
 cISCProperty* cSCPropertyHolder::FindOrCreate(std::uint32_t id, bool& created) {
-    if (cISCProperty* existing = GetProperty(id)) {
+    const auto it = Find(id);
+    if (it != items_.end()) {
         created = false;
-        return existing;
+        return it->property.get();
     }
     auto* property = new cSCProperty(id);
     InsertSorted(id, property);
