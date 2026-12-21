@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "platform/SimClock.h"
 #include "rz/cRZVersion.h"
 
 static int g_failed = 0;
@@ -31,6 +32,9 @@ int main() {
     CHECK(version.GetCPUSpeed() == 2800 && version.GetCPUFlags() == 0 && !version.GetCPUName(s));
     std::uint32_t total = 0, available = 0;
     CHECK(version.GetSystemMemory(total, available) && total == 8192 && available == 1004);   // rounded up to a multiple of 4
+    platform::FixedStepState().on = true;   // a counted run: always the same, with or without the platform's figure
+    CHECK(version.GetSystemMemory(total, available) && total == 2048 && available == 2048);
+    platform::FixedStepState().on = false;
     fake.haveMemory = false;
     CHECK(!version.GetSystemMemory(total, available) && total == 0x8000000 && available == 0x1000000);
     CHECK(version.GetUserNameA(s, nullptr) && std::strcmp(s.ToChar(), "mayor") == 0);
