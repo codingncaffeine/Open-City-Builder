@@ -96,6 +96,46 @@ int main() {
     for (int i = 0; i < 16; ++i) allWhite = allWhite && rgba[i * 4] == 255 && rgba[i * 4 + 1] == 255 && rgba[i * 4 + 3] == 255;
     CHECK(allWhite);
 
+    {   // the levels: 8x8 ARGB8888 with three levels, each starting on a multiple of 16 bytes; then the same file cut short
+        std::vector<std::uint8_t> chain;
+        const int sides[4] = {8, 4, 2, 1};
+        for (int l = 0; l < 4; ++l) {
+            for (int i = 0; i < sides[l] * sides[l]; ++i) chain.insert(chain.end(), {std::uint8_t(l + 1), std::uint8_t(10 + l), std::uint8_t(20 + l), 255});
+            chain.resize((chain.size() + 15) & ~std::size_t(15), 0xee);
+        }
+        auto file = Container({{0x7d, chain}}, 8, 8, 3u << 28);
+        FshFile lf;
+        std::vector<FshLevel> levels;
+        CHECK(lf.Open(file.data(), file.size()) && lf.DecodeLevels(0, levels) && levels.size() == 4);
+        for (std::size_t l = 0; l < levels.size(); ++l) {
+            CHECK(levels[l].width == sides[l] && levels[l].height == sides[l] && levels[l].rgba.size() == std::size_t(sides[l] * sides[l] * 4));
+            CHECK(levels[l].rgba[0] == 20 + l && levels[l].rgba[2] == l + 1 && levels[l].rgba[levels[l].rgba.size() - 4] == 20 + l);
+        }
+        CHECK(lf.DecodeLevels(0, levels, 2) && levels.size() == 2);
+        chain.resize(8 * 8 * 4 + 20);                                // the second level is cut off
+        file = Container({{0x7d, chain}}, 8, 8, 3u << 28);
+        CHECK(lf.Open(file.data(), file.size()) && lf.DecodeLevels(0, levels) && levels.size() == 1);
+    }
+
+    {   // DXT1 8x8 with four levels: 32 bytes, then a block of 8 bytes on each multiple of 16; the 2x2 and 1x1 levels are the
+        // top left corner of their block
+        const std::uint8_t white[8] = {0xff, 0xff, 0, 0, 0, 0, 0, 0}, rows[8] = {0xff, 0xff, 0, 0, 0x50, 0x05, 0, 0};
+        std::vector<std::uint8_t> chain;
+        for (int b = 0; b < 4; ++b) chain.insert(chain.end(), white, white + 8);
+        for (int l = 1; l < 4; ++l) { chain.insert(chain.end(), l == 1 ? white : rows, (l == 1 ? white : rows) + 8); chain.resize(32 + l * 16, 0); }
+        auto file = Container({{0x60, chain}}, 8, 8, 3u << 28);
+        FshFile lf;
+        std::vector<FshLevel> levels;
+        CHECK(lf.Open(file.data(), file.size()) && lf.DecodeLevels(0, levels) && levels.size() == 4);
+        if (levels.size() == 4) {
+            CHECK(levels[1].width == 4 && levels[1].rgba[0] == 255 && levels[1].rgba[60] == 255);
+            // indices of the first row are 0, 0, 1, 1 (white, white, black, black), of the second 1, 1, 0, 0
+            CHECK(levels[2].width == 2 && levels[2].height == 2 && levels[2].rgba[0] == 255 && levels[2].rgba[4] == 255);
+            CHECK(levels[2].rgba[8] == 0 && levels[2].rgba[12] == 0);
+            CHECK(levels[3].width == 1 && levels[3].rgba.size() == 4 && levels[3].rgba[0] == 255);
+        }
+    }
+
     {   // current frame and its palette attachment
         std::vector<std::uint8_t> v(72, 0);
         std::memcpy(v.data(), "SHPI", 4);

@@ -172,19 +172,14 @@ void DecodeDxt5(const std::uint8_t* src, int w, int h, std::uint8_t* rgba) {
     });
 }
 
-bool FshFile::DecodeRgba8(std::uint32_t index, std::vector<std::uint8_t>& rgba, int& width, int& height) const {
-    FshFrameInfo f;
-    if (!GetFrame(index, f) || f.width <= 0 || f.height <= 0) return false;
-    width = f.width;
-    height = f.height;
+namespace {
+bool IsDxt(std::uint32_t code) { return code >= 0x60 && code <= 0x62; }
+
+// One image of `code` texels at p, w x h, to RGBA8. The caller has checked that the data is there.
+bool DecodeTexels(std::uint32_t code, const std::uint8_t* p, int width, int height, std::vector<std::uint8_t>& rgba) {
     const std::size_t n = std::size_t(width) * height;
-    // the pixel data must lie inside the file
-    const std::size_t avail = data_.size() - static_cast<std::size_t>(f.pixels - data_.data());
-    const std::size_t need = n * PixelWidthMul2(f.code) / 2;
-    if (PixelWidthMul2(f.code) == 0 || (f.code != 0x60 && need > avail)) return false;
     rgba.assign(n * 4, 255);
-    const std::uint8_t* p = f.pixels;
-    switch (f.code) {
+    switch (code) {
         case 0x60: DecodeDxt1(p, width, height, rgba.data()); return true;
         case 0x61: DecodeDxt3(p, width, height, rgba.data()); return true;
         case 0x62: DecodeDxt5(p, width, height, rgba.data()); return true;
@@ -232,6 +227,41 @@ bool FshFile::DecodeRgba8(std::uint32_t index, std::vector<std::uint8_t>& rgba, 
             return true;
         default: return false;     // 0x7b paletted textures need the palette attachment (5 of ~16k in the game)
     }
+}
+}  // namespace
+
+bool FshFile::DecodeRgba8(std::uint32_t index, std::vector<std::uint8_t>& rgba, int& width, int& height) const {
+    std::vector<FshLevel> levels;
+    if (!DecodeLevels(index, levels, 1)) return false;
+    rgba = std::move(levels[0].rgba);
+    width = levels[0].width;
+    height = levels[0].height;
+    return true;
+}
+
+// The level walk of Windows 0x00800860: the levels follow each other, each starting on a multiple of 16 bytes from the first,
+// and each side halves until it is 1 texel (4 for the block formats: a smaller level still stores whole blocks).
+bool FshFile::DecodeLevels(std::uint32_t index, std::vector<FshLevel>& levels, std::uint32_t most) const {
+    levels.clear();
+    FshFrameInfo f;
+    if (!GetFrame(index, f) || f.width <= 0 || f.height <= 0 || PixelWidthMul2(f.code) == 0) return false;
+    int width = f.width, height = f.height;                       // the level's size as the driver counts it
+    std::size_t offset = 0;
+    for (std::uint32_t level = 0; level <= f.mipCount && level < most; ++level) {
+        const int storedWidth = IsDxt(f.code) ? (width + 3) & ~3 : width, storedHeight = IsDxt(f.code) ? (height + 3) & ~3 : height;
+        const std::size_t bytes = std::size_t(storedWidth) * storedHeight * PixelWidthMul2(f.code) / 2;
+        if (!HoldsPixels(f, offset + bytes)) break;   // cut off by the end of the file
+        FshLevel out;
+        out.width = width;
+        out.height = height;
+        if (!DecodeTexels(f.code, f.pixels + offset, width, height, out.rgba)) break;
+        levels.push_back(std::move(out));
+        if (width == 1 && height == 1) break;
+        offset += (bytes + 15) & ~std::size_t(15);
+        width = std::max(width / 2, 1);
+        height = std::max(height / 2, 1);
+    }
+    return !levels.empty();
 }
 
 }  // namespace s3d

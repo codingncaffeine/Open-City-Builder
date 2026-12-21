@@ -21,6 +21,11 @@ struct FshFrameInfo {
     const std::uint8_t* attachment = nullptr;   // GetCurrentFrameInfo only: the palette-type attachment found for an 8-bit frame
 };
 
+struct FshLevel {
+    int width = 0, height = 0;
+    std::vector<std::uint8_t> rgba;       // tightly packed, R first
+};
+
 class FshFile {
 public:
     bool Open(const std::uint8_t* data, std::size_t size);     // copies the buffer
@@ -32,8 +37,12 @@ public:
     // @ 0x10046d72c: the current frame as GetFrame reports it, plus the attachment found above (null if none).
     bool GetCurrentFrameInfo(FshFrameInfo& info) const;
     bool GetFrame(std::uint32_t index, FshFrameInfo& info) const;
+    // Whether `bytes` bytes of pixel data from the frame's first lie inside the file.
+    bool HoldsPixels(const FshFrameInfo& frame, std::size_t bytes) const { return bytes <= static_cast<std::size_t>(data_.data() + data_.size() - frame.pixels); }
     // Decode a frame's top mip level to tightly packed RGBA8 (R first). False for unsupported codes.
     bool DecodeRgba8(std::uint32_t index, std::vector<std::uint8_t>& rgba, int& width, int& height) const;
+    // Decode a frame's levels, the full size first: all the file holds, or `most`. False when not even the first decodes.
+    bool DecodeLevels(std::uint32_t index, std::vector<FshLevel>& levels, std::uint32_t most = 0xffffffffu) const;
 
 private:
     std::vector<std::uint8_t> data_;
