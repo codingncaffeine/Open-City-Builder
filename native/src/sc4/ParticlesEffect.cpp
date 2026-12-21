@@ -1019,7 +1019,7 @@ void cSC4ParticlesEffect::GenerateNewParticles() {
 void cSC4ParticlesEffect::MaintainParticles(float elapsed) {
     spawnAccumulator_ += static_cast<double>(elapsed) * inverseRate_;
     if (static_cast<double>(spawnCounter_) < spawnAccumulator_) {
-        const int target = TruncateToInt(CurveFirst(description_->rateCurve));
+        const int target = RoundUpToInt(CurveFirst(description_->rateCurve));   // Windows 0x005b3d33
         if (target != liveCount_) {
             int count = liveCount_ - target;
             do {
@@ -1876,7 +1876,7 @@ void cSC4ParticlesEffect::ProcessParticleGeometry(cSC4EffectsParticle* particle,
     outGreen = colour.y * particle->colourG;
     outBlue = colour.z * particle->colourB;
     const float alpha = particle->alphaBias;
-    const float sizeCurve = CurveValue(desc->rateCurve, fraction);
+    const float opacityCurve = CurveValue(desc->opacityCurve, fraction);   // Windows 0x005b3da0: the curve at +0xa0
     const float alphaCurve = CurveValue(desc->alphaCurve, fraction);
     const float sizeCurve2 = CurveValue(desc->sizeCurve, fraction);
     const float spinCurve = CurveValue(desc->spinCurve, fraction);
@@ -1975,7 +1975,7 @@ void cSC4ParticlesEffect::ProcessParticleGeometry(cSC4EffectsParticle* particle,
     outCorner.x = worldX - (outUp.x + outRight.x) * 0.5f;
     outCorner.y = worldY - (outUp.y + outRight.y) * 0.5f;
     outCorner.z = worldZ - (outUp.z + outRight.z) * 0.5f;
-    outAlpha = alpha * sizeCurve * attractorScale_;
+    outAlpha = alpha * opacityCurve * attractorScale_;
     if (box_.min[0] <= box_.max[0]) {
         if (box_.max[0] <= worldX) box_.max[0] = worldX;
         if (worldX <= box_.min[0]) box_.min[0] = worldX;

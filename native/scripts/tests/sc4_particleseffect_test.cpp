@@ -500,6 +500,19 @@ void TestEmissionModes() {
         CHECK_EQ(effect.LiveParticleCount(), 3);   // stays at the target
         effect.Shutdown();
     }
+    // A fraction of a particle is rounded up (Windows 0x005b3d33).
+    {
+        cSC4ParticlesDescription description = MakeDescription();
+        description.flags = 4;
+        description.rateCurve.assign(1, 0.25f);
+        sc4::cSC4ParticlesEffect effect;
+        effect.SetDescription(&description);
+        effect.Init();
+        effect.Start(0);
+        effect.MaintainParticles(1.0f);
+        CHECK_EQ(effect.LiveParticleCount(), 1);
+        effect.Shutdown();
+    }
     // InjectParticles: ceil(rate) particles, capped by the description's particle limit.
     {
         cSC4ParticlesDescription description = MakeDescription();
@@ -590,7 +603,8 @@ void TestFlatBillboard() {
 void TestProcessParticle() {
     Hosts hosts;
     cSC4ParticlesDescription description = MakeDescription();
-    description.rateCurve.assign(1, 1.0f);
+    description.rateCurve.assign(1, 0.08f);   // how many particles, not how opaque they are
+    description.opacityCurve.assign(1, 1.0f);
     description.colorCurve.assign(1, cS3DVector3{1.0f, 0.5f, 0.25f});
     sc4::cSC4ParticlesEffect effect;
     effect.SetDescription(&description);
@@ -640,6 +654,13 @@ void TestProcessParticle() {
     particle->age = 5.0f;
     effect.ProcessParticle(particle, 1, corner, right, up, colour8);
     CHECK_EQ(colour8.r, 128);
+    // The opacity follows its own curve over the particle's life (Windows 0x005b3da0).
+    description.opacityCurve = {0.0f, 1.0f, 0.0f};
+    effect.ProcessParticle(particle, 1, corner, right, up, colour32);
+    CHECK_NEAR(colour32.a, 1.0, 1e-6);
+    particle->age = 2.5f;
+    effect.ProcessParticle(particle, 1, corner, right, up, colour32);
+    CHECK_NEAR(colour32.a, 0.5, 1e-6);
     effect.DestroyParticle(reinterpret_cast<cSCParticle*>(particle));
     effect.Shutdown();
 }
@@ -997,7 +1018,7 @@ void TestUpdateDraws() {
     description.drawMode = 0;
     description.textureId = 7;
     description.sizeCurve.assign(1, 1.0f);
-    description.rateCurve.assign(1, 1.0f);   // the alpha curve: a zero here skips every vertex
+    description.opacityCurve.assign(1, 1.0f);   // a zero here skips every vertex
     sc4::cSC4ParticlesEffect effect;
     effect.SetDescription(&description);
     effect.Init();
