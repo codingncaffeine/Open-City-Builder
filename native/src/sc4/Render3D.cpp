@@ -845,6 +845,7 @@ void cSC43DRender::DoViewTranslationChange3() {
     const float scale = cSC4CameraControl::DevicePixelScale();
     viewPixelOffsetX_ += static_cast<int>(std::nearbyint((now.x - before.x) * scale));
     viewPixelOffsetY_ += static_cast<int>(std::nearbyint((now.y - before.y) * scale));
+    ++changeCounter_;   // Windows 0x007c3294
 }
 
 void cSC43DRender::ClearDirtyRectangleQueue() {
@@ -866,8 +867,8 @@ void cSC43DRender::AddDirtyRectangle(int kind, const cRZRect& rect, s3d::cIS3DMo
         std::fprintf(stderr, "render: dirty kind %d (%d,%d)-(%d,%d) model %p%s\n", kind, rect.left, rect.top, rect.right, rect.bottom,
                      static_cast<void*>(model), captureDirtyRectangles_ ? " (full update pending: dropped)" : "");
     if (captureDirtyRectangles_) return;
-    if (rect.right <= rect.left || rect.bottom <= rect.top) return;
-    if (rect.left >= viewportWidth_ || rect.top >= viewportHeight_) return;
+    // Windows 0x007c2c70: a rectangle off any of the four sides of the view is not queued.
+    if (rect.right <= 0 || rect.left >= viewportWidth_ || rect.bottom <= 0 || rect.top >= viewportHeight_) return;
     cRZRect clipped = rect;
     if (clipped.left < 0) clipped.left = 0;
     if (clipped.top < 0) clipped.top = 0;
@@ -886,12 +887,12 @@ void cSC43DRender::AddDirtyRectangleInternal(int kind, const cRZRect& rect, s3d:
     const int maxArea = dirtyMaxArea_;
 
     if (dirtyRectangles_.empty()) {
-        unknown324_ = unknown1f8_ - extra;   // +0x324: the stamp of the first rectangle after the last full update
+        dirtyAgeBase_ = drawCounter_ - extra;   // the frame of the first rectangle since the queue was last empty
     } else {
         int best = -maxArea;
         DirtyRectangleQueueItem* mergeItem = nullptr;
         int bestSaving = 0;
-        unknown324_ -= extra;
+        dirtyAgeBase_ -= extra;
         for (DirtyRectangleQueueItem& item : dirtyRectangles_) {
             cRZRect merged;
             merged.left = std::min(rect.left, item.rect.left);
@@ -947,7 +948,7 @@ void cSC43DRender::AddDirtyRectangleInternal(int kind, const cRZRect& rect, s3d:
         item.rect = rect;
         item.model = model;
         item.stamp = static_cast<std::uint32_t>(changeCounter_);
-        dirtyRectangles_.push_front(item);
+        dirtyRectangles_.push_back(item);   // Windows 0x007c8f30 links it at the tail: merges and the drain go oldest first
         ++dirtyCount_;
         return;
     }
@@ -2956,7 +2957,7 @@ void cSC43DRender::Draw() {
         cameraControl_->SetCameraPositionTweakAdd(static_cast<float>(-shakeX_) + subpixelImageBiasX_,
                                                   static_cast<float>(shakeY_) + subpixelImageBiasY_);
     }
-    ++changeCounter_;
+    ++drawCounter_;   // Windows 0x007cb5b6
     // 0x100765a93: the model changes queued since the last frame are applied before the static view pass.
     if (!modelChanges_.empty()) ProcessModelChangeQueue();
     drawContext_->SetDefaultRenderStateUnilaterally();
@@ -2985,12 +2986,12 @@ void cSC43DRender::Draw() {
     static const bool bsDebug = std::getenv("SC4_BSDEBUG") != nullptr;   // the backing store state per frame, when it changes
     if (platform::HeliTraceOpen() || platform::HeliTraceEveryTick())   // every frame of the helicopter trace window
         std::fprintf(stderr, "render: frame %u backing store enabled %d valid %d restored %d, %zu model changes, %zu dirty rectangles\n",
-                     changeCounter_, int(mbBackingStoreEnabled), int(backingStoreValid_), int(restored), modelChanges_.size(),
+                     drawCounter_, int(mbBackingStoreEnabled), int(backingStoreValid_), int(restored), modelChanges_.size(),
                      dirtyRectangles_.size());
     if (bsDebug) {
         static int lastState = -1;
         const int state = int(mbBackingStoreEnabled) | int(backingStoreValid_) << 1 | int(restored) << 2;
-        if (state != lastState) std::fprintf(stderr, "bs: frame %u enabled %d valid %d restored %d changes %zu dirty %zu\n", changeCounter_, int(mbBackingStoreEnabled), int(backingStoreValid_), int(restored), modelChanges_.size(), dirtyRectangles_.size());
+        if (state != lastState) std::fprintf(stderr, "bs: frame %u enabled %d valid %d restored %d changes %zu dirty %zu\n", drawCounter_, int(mbBackingStoreEnabled), int(backingStoreValid_), int(restored), modelChanges_.size(), dirtyRectangles_.size());
         lastState = state;
     }
     Set3DCameraView();
@@ -3041,7 +3042,7 @@ void cSC43DRender::Draw() {
     if (!staticViewDrawn) {
         if (viewCleanupPending_ && settings.ViewCleanupEnabled()) DoViewCleanup();
         if (!dirtyRectangles_.empty()) {
-            if (changeCounter_ < unknown324_ || unknown324_ + settings.DirtyRectangleMaxAgeFrames() < changeCounter_) {
+            if (drawCounter_ < dirtyAgeBase_ || dirtyAgeBase_ + settings.DirtyRectangleMaxAgeFrames() < drawCounter_) {
                 ProcessDirtyRectangleQueue();
             }
         }
