@@ -435,7 +435,13 @@ public:
     // SC4WriteGZSerializable(lot): the record holds a reference either way. No crime lot exists without the crime host (a loaded
     // event's lot is consumed by Read), so it is written as the null reference the reader expects.
     bool WriteLot(cIGZOStream& stream, ICrimeLot* lot) override { if (lot) Seam("ICrimeHost::WriteLot"); return SC4WriteGZSerializable(stream, nullptr); }
-    ICrimeLot* ReadLot(cIGZIStream& stream) override { Seam("ICrimeHost::ReadLot"); return nullptr; }
+    ICrimeLot* ReadLot(cIGZIStream& stream) override {   // the reference is read so that the record stays in step, and dropped
+        Seam("ICrimeHost::ReadLot");
+        void* lot = nullptr;
+        SC4ReadGZSerializable(stream, 0xe818fced, &lot, false);
+        if (lot) static_cast<cIGZUnknown*>(lot)->Release();
+        return nullptr;
+    }
     void LotPositionToIncidentXZ(float x, float z, float& outX, float& outZ) override { Seam("ICrimeHost::LotPositionToIncidentXZ");}
     std::vector<ICrimeOccupant*> OccupantsInBox(const float min[3], const float max[3]) override { Seam("ICrimeHost::OccupantsInBox"); return {}; }
     void ReleaseOccupants(std::vector<ICrimeOccupant*>& list) override { Seam("ICrimeHost::ReleaseOccupants");}

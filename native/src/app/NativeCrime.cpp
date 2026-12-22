@@ -318,7 +318,11 @@ public:
         cIGZUnknown* adapter = nullptr;
         SC4ReadGZSerializable(stream, 0xe4fda3d4, reinterpret_cast<void**>(&adapter), false);
         void* plain = nullptr;
-        if (!adapter || !adapter->QueryInterface(kGZIID_PlainObject, &plain) || !plain) return nullptr;
+        if (!adapter) return nullptr;
+        if (!adapter->QueryInterface(kGZIID_PlainObject, &plain) || !plain) {   // not a lot: the event has none
+            adapter->Release();
+            return nullptr;
+        }
         auto* lot = static_cast<cSC4Lot*>(plain);
         lot->AddRef();          // the event's reference
         adapter->Release();
