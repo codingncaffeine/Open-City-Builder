@@ -112,8 +112,7 @@ void cSC4CellTextureModel::UpdateTextureRotation() {
 
 // 0x00083458: the vertices (a locked lot's quad flat at the lot's altitude, else on the terrain's corners) and bounds; then,
 // asked to and on a locked lot, each corner lit by the lighting manager (straight up) with the spec's alpha. The unlocked
-// cell is drawn through the terrain's own lit quad, so it takes no colours here (the port draws it itself: the terrain's
-// shades).
+// cell is drawn through the terrain's own lit quad (Draw), so it takes no colours here.
 void cSC4CellTextureModel::SetupVertices(bool updateVertices, bool updateLighting, void*, void*) {
     if (updateVertices) SetupVertexPositions();
     if (updateLighting && onLockedLot_) {
@@ -151,15 +150,10 @@ void cSC4CellTextureModel::SetupVertexPositions() {
     const float x0 = static_cast<float>(cellX * 16), z0 = static_cast<float>(cellZ * 16);
     const float x1 = static_cast<float>(cellX * 16 + 16), z1 = static_cast<float>(cellZ * 16 + 16);
     const float xs[4] = {x0, x1, x0, x1}, zs[4] = {z0, z0, z1, z1};
-    std::uint8_t shades[4] = {0xff, 0xff, 0xff, 0xff};
-    if (g_host) g_host->CellCornerShades(cellX, cellZ, shades);
     for (int i = 0; i < 4; ++i) {
         vertices_[i].x = xs[i];
         vertices_[i].y = corners[i];
         vertices_[i].z = zs[i];
-        if (onLockedLot_) continue;   // lit in SetupVertices' second half
-        vertices_[i].rgba[0] = vertices_[i].rgba[1] = vertices_[i].rgba[2] = shades[i];   // the terrain's light
-        vertices_[i].rgba[3] = spec_.alpha;
     }
     UpdateTextureRotation();
     boundsMin_[1] = FLT_MAX;
@@ -232,14 +226,12 @@ int cSC4CellTextureModel::Draw(SC4DrawContext* context, bool highlight) {
     }
     if (onLockedLot_) {
         context->DrawPrims(1 /* triangle strip */, 10 /* V3F_C4UB_T2F */, 4, vertices_);   // a flat quad: either diagonal
-    } else {
-        // The terrain cell draw (cSTETerrainView3D::DrawTexturedTerrainQuad 0x10074e5a6): the four vertices split along the
-        // ground's own diagonal for this cell, so the texture lies exactly on the terrain. Split along the other diagonal,
-        // a cell that is not flat let the ground show through around its centre.
-        static const std::uint16_t kNormal[6] = {0, 2, 3, 0, 3, 1}, kFlipped[6] = {0, 2, 1, 1, 2, 3};
-        const bool flipped = g_host && g_host->CellTriangulationFlipped(spec_.cellX, spec_.cellZ);
-        context->SetVertexBuffer(10 /* V3F_C4UB_T2F */, 4, vertices_);
-        context->DrawPrimsIndexed(0 /* triangles */, 6, flipped ? kFlipped : kNormal);
+    } else if (g_host) {
+        // Windows 0x005e0200: the terrain view draws the cell (0x00752940) with its own vertices, so the texture lies exactly
+        // on the ground and has the ground's lit colours as they are now. Only in a view update of reason 8 is a cell outside
+        // the terrain's draw region drawn too.
+        constexpr float kByte = 0.003921568859368563f;
+        g_host->DrawTerrainQuad(*context, spec_.cellX, spec_.cellZ, cellUVs_, static_cast<float>(spec_.alpha) * kByte, context->ViewUpdateReason() == 8);
     }
     return 1;
 }

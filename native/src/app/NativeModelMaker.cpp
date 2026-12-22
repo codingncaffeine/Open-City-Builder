@@ -34,6 +34,7 @@
 #include "app/NativeAnimationCoordinator.h"
 #include "app/NativeDecalOverlay.h"
 #include "app/NativeShadowOverlay.h"
+#include "app/NativeTerrainView.h"
 #include "app/NativeUi.h"
 #include "gz/cGZPersistResourceManager.h"
 #include "gz/cIGZPersistDBSerialRecord.h"
@@ -775,9 +776,8 @@ public:
         out[2] = terrain->GetAltitudeAtVertex(x, z + 1);
         out[3] = terrain->GetAltitudeAtVertex(x + 1, z + 1);
     }
-    void CellCornerShades(int x, int z, std::uint8_t out[4]) override {
-        const int xs[4] = {x, x + 1, x, x + 1}, zs[4] = {z, z, z + 1, z + 1};
-        for (int i = 0; i < 4; ++i) out[i] = TerrainShade(xs[i], zs[i]);
+    void DrawTerrainQuad(SC4DrawContext& context, int x, int z, const float uvs[8], float alpha, bool force) override {
+        if (x >= 0 && z >= 0) native::DrawTerrainViewTexturedQuad(context, static_cast<std::uint32_t>(x), static_cast<std::uint32_t>(z), uvs, alpha, force);
     }
     const sc4::CellTextureBinding* TextureBinding(std::uint32_t instance) override { return LotTextureBinding(instance); }
     bool LightColor(const cS3DVector3& position, const cS3DVector3& normal, std::uint8_t rgb[3]) override {
@@ -785,10 +785,6 @@ public:
         if (!lighting) return false;
         lighting->GetColor(position, normal, rgb[0], rgb[1], rgb[2]);
         return true;
-    }
-    bool CellTriangulationFlipped(int x, int z) override {
-        sc4::cSTETerrain* terrain = native::Terrain();
-        return terrain && x >= 0 && z >= 0 && terrain->IsTriangulationFlipped(static_cast<std::uint32_t>(x), static_cast<std::uint32_t>(z));
     }
 };
 

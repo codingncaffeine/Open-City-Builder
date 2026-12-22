@@ -406,7 +406,10 @@ public:
     bool DrawWaterSurfaceSubsetInViewFrustum(TerrainRect r, ITerrainDrawContext& dc);
     void DrawPlumbingInfo(ITerrainDrawContext& dc);
     void DrawTerrainQuad(ITerrainDrawContext& dc, std::uint32_t x, std::uint32_t z);
-    void DrawTexturedTerrainQuad(ITerrainDrawContext& dc, std::uint32_t x, std::uint32_t z, const void* quadVertices, bool force);
+    void DrawTexturedTerrainQuad(ITerrainDrawContext& dc, std::uint32_t x, std::uint32_t z, const float* uvs, float alpha, bool force);
+    // What DrawTexturedTerrainQuad draws: the cell's four vertices in `quad` and the six indices that split it along the
+    // ground's diagonal; null when the cell is not to be drawn (outside the draw region and not forced, or not a cell).
+    const std::uint16_t* TexturedTerrainQuad(std::uint32_t x, std::uint32_t z, const float* uvs, float alpha, bool force, TerrainSurfacePoint quad[4]) const;
     void SetColorOfWaterSurface();
 
     // state accessors for tests / the render integration
