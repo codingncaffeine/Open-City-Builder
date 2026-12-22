@@ -33,6 +33,7 @@
 
 
 namespace native {
+int NativeCurrentSeasonMonth();   // app/NativeDisasters.cpp
 namespace {
 using namespace sc4;
 
@@ -180,11 +181,8 @@ public:
     SC4ViewUtilities* ViewUtilities() override { return g_render ? g_render->GetViewUtilities() : nullptr; }
     // SL::spRenderProperties: the application's render property set (published by SL::OnAppInit1), so the graphic options reach lighting
     cSC4RenderProperties* RenderProperties() override { return dynamic_cast<cSC4RenderProperties*>(SL::spRenderProperties); }
-    int CurrentSeasonMonth() override {
-        int year = 0, month = 1, day = 0, dayOfYear = 0, weekDay = 0;
-        if (g_simulator) g_simulator->GetSimDate(&year, &month, &day, &dayOfYear, &weekDay);
-        return month < 1 ? 0 : (month > 12 ? 11 : month - 1);
-    }
+    // SetTimeOfDay 0x007d9df0 asks SL::spWeatherSim (GetCurrentSeasonMonth 0x00725680) and takes one off itself.
+    int CurrentSeasonMonth() override { return NativeCurrentSeasonMonth(); }
     void ForceFullRedraw() override { g_relight = true; }
     ILightingColorMap* CreateColorMap(std::uint32_t resourceKey) override {
         PngDecoder decode = DecodeFunction();
