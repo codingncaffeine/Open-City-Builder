@@ -130,7 +130,8 @@ public:
     void DoDispatchEnd(std::uint32_t dispatchId);
     const std::list<IProtectionStation*>& Stations() const { return stations_; }
     // The stations a city file listed become the live list (the original's Read fills +0xb8 with the occupants themselves; the
-    // port reads them as references): `convert` gives the subclass's station view of an occupant object, null to skip it.
+    // port reads them as references, which from then on only keep those occupants alive until they leave the list): `convert`
+    // gives the subclass's station view of an occupant object, null to skip it.
     std::size_t FileStationCount() const { return fileStations_.size(); }
     template <class F>
     void AdoptFileStations(F convert) {
@@ -142,6 +143,14 @@ public:
             if (!known) stations_.push_back(station);
         }
     }
+    // A reference the city file gave on `object` is let go (the building left the list it was in).
+    static void DropFileReference(cRetainedReferences& references, cIGZUnknown* object);
+    // Port only: versions up to 0.1.7 wrote a loaded city's station list back as its file had it, so a city saved after a load
+    // could list a demolished station or miss one built since. `buildings` = the city's protection buildings now: a station
+    // that is not among them leaves the list, and a building the list lacks that has this simulator's effect joins it. Entries
+    // that are right keep their place. Nothing else changes: each building's dispatch units, funding and coverage were kept
+    // up when it was built or demolished. Returns whether the list changed.
+    bool ReconcileStations(const std::vector<IProtectionStation*>& buildings, int* dropped = nullptr, int* added = nullptr);
     // @ 0x1000aadce: replaces `out` with a copy of `source` (the original also takes a reference on each entry; the
     // port's occupants are borrowed) and returns the number copied.
     template <class T>
@@ -174,7 +183,7 @@ private:
     SimGridPtr<std::uint8_t> adjusted_;
     SimGridPtr<std::int16_t> unadjusted_;
     std::list<IProtectionStation*> stations_;
-    // a city file's department, grid and station references (the coverage model and the stations are not resolved yet): kept as read
+    // a city file's department and grid references, kept as read, and the references it gave on its stations (see AdoptFileStations)
     cRetainedReference fileDepartment_, fileAdjusted_, fileUnadjusted_;
     cRetainedReferences fileStations_;
     bool fromCityFile_ = false;

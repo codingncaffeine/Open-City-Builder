@@ -92,6 +92,9 @@ bool cSC4PoliceSimulator::Shutdown() {
     host_->RemoveAgent(this);
     for (std::uint32_t message : kPoliceNotifications) host_->RemoveNotification(this, message);
     host_->RegisterDispatchSource(false);
+    for (IPoliceOccupant* jail : jailbreakBuildings_)   // Windows 0x006e0310 lets go of the three occupant lists
+        if (cIGZUnknown* object = jail->Object()) object->Release();
+    jailbreakBuildings_.clear();
     return true;
 }
 
@@ -136,8 +139,6 @@ bool cSC4PoliceSimulator::Write(cIGZOStream& stream) const {
     stream.SetUint16(8);
     if (!protection_.Write(stream)) return false;
     filePowerGrid_.Write(stream);                                         // +0x128 police power grid (unrecovered)
-    // a loaded city's jails are the references its file named (fundedJails_/jails_ stay empty then)
-    const bool keptFunded = fundedJails_.empty(), keptJails = jails_.empty();
     void* dbStream = nullptr;
     const bool cityFile = stream.QueryInterface(kGZIID_cISC4DBSegmentOStream, &dbStream) && dbStream;
     if (dbStream) static_cast<cIGZUnknown*>(dbStream)->Release();
@@ -150,19 +151,14 @@ bool cSC4PoliceSimulator::Write(cIGZOStream& stream) const {
         stream.SetUint32(std::uint32_t(objects.size()));
         for (cIGZUnknown* object : objects) SC4WriteGZSerializable(stream, object);
     };
-    if (keptFunded) {                                                     // +0x168
-        stream.SetUint32(std::uint32_t(fileFundedJails_.size()));
-        for (const cRetainedReference& jail : fileFundedJails_) jail.Write(stream);
-    } else if (cityFile) {
+    // Both lists are the live ones (Windows 0x006e03f0 writes +0xe8 and +0xc4 through 0x005daff0).
+    if (cityFile) {                                                       // +0x168
         writeJails(fundedJails_);
     } else {
         stream.SetUint32(std::uint32_t(fundedJails_.size()));
         for (IPoliceOccupant* jail : fundedJails_) host_->WriteOccupant(stream, jail);
     }
-    if (keptJails) {                                                      // +0x130
-        stream.SetUint32(std::uint32_t(fileJails_.size()));
-        for (const cRetainedReference& jail : fileJails_) jail.Write(stream);
-    } else if (cityFile) {
+    if (cityFile) {                                                       // +0x130
         writeJails(jails_);
     } else {
         stream.SetUint32(std::uint32_t(jails_.size()));
@@ -194,16 +190,24 @@ bool cSC4PoliceSimulator::Read(cIGZIStream& stream) {
     });
     filePowerGrid_ = cRetainedReference();
     filePowerGrid_.Read(stream);                                          // +0x128 police power grid
-    // In a city file the jails are object references the host does not resolve yet: they are consumed so the record stays in step.
+    // In a city file each jail is an object reference. Windows 0x006e04e0 reads both lists through 0x005db3c0: every entry as a
+    // cISC4Occupant (0x26bb767e) straight into the live list. Here the reference is kept and the occupant's jail view joins the list.
     void* dbStream = nullptr;
     const bool references = stream.QueryInterface(kGZIID_cISC4DBSegmentIStream, &dbStream) && dbStream;
     if (dbStream) static_cast<cIGZUnknown*>(dbStream)->Release();
     const auto readJail = [&](std::list<IPoliceOccupant*>& into) {
         IPoliceOccupant* jail = nullptr;
         if (references) {
-            cRetainedReferences& kept = &into == &fundedJails_ ? fileFundedJails_ : fileJails_;
-            kept.emplace_back();
-            kept.back().Read(stream);
+            cRetainedReference reference;
+            reference.Read(stream);
+            void* occupant = nullptr;
+            cIGZUnknown* object = reference.get();
+            if (!object || !object->QueryInterface(0x26bb767e, &occupant) || !occupant) return;
+            static_cast<cIGZUnknown*>(occupant)->Release();   // the file reference keeps the occupant
+            jail = host_->PoliceOccupant(occupant);
+            if (!jail || FindIn(into, jail) != into.end()) return;
+            (&into == &fundedJails_ ? fileFundedJails_ : fileJails_).push_back(reference);
+            into.push_back(jail);
         } else if (host_->ReadOccupant(stream, &jail) && jail) {
             into.push_back(jail);
         }
@@ -586,6 +590,7 @@ float cSC4PoliceSimulator::GetChanceOfJailbreak(IPoliceOccupant* jail) {
 bool cSC4PoliceSimulator::BeginJailbreak(IPoliceOccupant* jail) {
     if (!jail || !IsJail(jail) || IsInJailbreak(jail)) return false;
     jailbreakBuildings_.push_back(jail);
+    if (cIGZUnknown* object = jail->Object()) object->AddRef();   // Windows 0x006e1b62: held until the jailbreak ends, demolished or not
     const float fraction = static_cast<float>(random_.RandomDoubleRangeUniform(tunables_.jailbreakMin, tunables_.jailbreakMax));
     const int escaped = RoundEven(static_cast<float>(GetJailCapacity(jail)) * fraction);
     if (escaped != 0) {
@@ -605,6 +610,7 @@ bool cSC4PoliceSimulator::EndJailbreak(IPoliceOccupant* jail) {
     if (it == jailbreakBuildings_.end()) return false;
     host_->PostMessage(kPoliceMessageJailbreakEnd, jail);
     jailbreakBuildings_.erase(it);
+    if (cIGZUnknown* object = jail->Object()) object->Release();
     return false;
 }
 
@@ -643,21 +649,54 @@ void cSC4PoliceSimulator::DoOccupantInserted(IPoliceOccupant* occupant) {
     if (IsPoliceStation(occupant)) host_->PostMessage(kPoliceMessageStationsChanged, nullptr);
     if (!IsJail(occupant)) return;
     jails_.push_back(occupant);
-    float fraction = 0.0f;
-    if (host_->FundingFraction(occupant, kPoliceJailFundingProperty, fraction)) {
+    // Windows 0x006e1db0: with a budget item for the jail's funding whose department exists, the funded list and the department
+    if (host_->FundingDepartmentExists(occupant, kPoliceJailFundingProperty)) {
         if (FindIn(fundedJails_, occupant) == fundedJails_.end()) fundedJails_.push_back(occupant);
         host_->RegisterFundedStation(occupant, kPoliceJailFundingProperty, true);
     }
     RecalculateCriminalStatistics();
 }
 
+bool cSC4PoliceSimulator::ReconcileWithCity(const std::vector<IPoliceOccupant*>& buildings, int counts[4]) {
+    int stationsDropped = 0, stationsAdded = 0, jailsDropped = 0, jailsAdded = 0;
+    protection_.ReconcileStations(std::vector<IProtectionStation*>(buildings.begin(), buildings.end()), &stationsDropped, &stationsAdded);
+    const auto inCity = [&](IPoliceOccupant* jail) { return std::find(buildings.begin(), buildings.end(), jail) != buildings.end(); };
+    for (auto it = fundedJails_.begin(); it != fundedJails_.end();) {
+        if (inCity(*it)) { ++it; continue; }
+        cSC4ProtectionSimulator::DropFileReference(fileFundedJails_, (*it)->Object());
+        it = fundedJails_.erase(it);
+    }
+    for (auto it = jails_.begin(); it != jails_.end();) {
+        if (inCity(*it)) { ++it; continue; }
+        cSC4ProtectionSimulator::DropFileReference(fileJails_, (*it)->Object());
+        it = jails_.erase(it);
+        ++jailsDropped;
+    }
+    for (IPoliceOccupant* building : buildings) {
+        if (!building || building->OccupantType() != kProtectionBuildingOccupantType || !IsJail(building)) continue;
+        if (FindIn(jails_, building) == jails_.end()) {
+            jails_.push_back(building);
+            ++jailsAdded;
+        }
+        if (FindIn(fundedJails_, building) == fundedJails_.end() && host_->FundingDepartmentExists(building, kPoliceJailFundingProperty))
+            fundedJails_.push_back(building);
+    }
+    if (jailsDropped != 0 || jailsAdded != 0) RecalculateCriminalStatistics();
+    if (counts) { counts[0] = stationsDropped; counts[1] = stationsAdded; counts[2] = jailsDropped; counts[3] = jailsAdded; }
+    return stationsDropped != 0 || stationsAdded != 0 || jailsDropped != 0 || jailsAdded != 0;
+}
+
 void cSC4PoliceSimulator::DoOccupantRemoved(IPoliceOccupant* occupant) {
     if (occupant->OccupantType() != kProtectionBuildingOccupantType) return;
     auto funded = FindIn(fundedJails_, occupant);
-    if (funded != fundedJails_.end()) fundedJails_.erase(funded);
+    if (funded != fundedJails_.end()) {
+        fundedJails_.erase(funded);
+        cSC4ProtectionSimulator::DropFileReference(fileFundedJails_, occupant->Object());
+    }
     auto jail = FindIn(jails_, occupant);
     if (jail != jails_.end()) {
         jails_.erase(jail);
+        cSC4ProtectionSimulator::DropFileReference(fileJails_, occupant->Object());
         float fraction = 0.0f;
         if (host_->FundingFraction(occupant, kPoliceJailFundingProperty, fraction))
             host_->RegisterFundedStation(occupant, kPoliceJailFundingProperty, false);

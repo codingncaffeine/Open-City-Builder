@@ -211,6 +211,7 @@ void cSC4ProtectionSimulator::DoOccupantRemoved(IProtectionStation* station) {
     auto it = std::find(stations_.begin(), stations_.end(), station);
     if (it == stations_.end()) return;
     stations_.erase(it);
+    DropFileReference(fileStations_, station->Object());
     host_->RegisterStationProperty(station, false);
     ProtectionEffect effect;
     host_->GetStationEffect(station, effect);
@@ -223,6 +224,33 @@ void cSC4ProtectionSimulator::DoOccupantChanged(IProtectionStation* station) {
     ProtectionEffect effect;
     host_->GetStationEffect(station, effect);
     UpdateBothGridsByPosition(effect.x, effect.z, effect.radius);
+}
+
+void cSC4ProtectionSimulator::DropFileReference(cRetainedReferences& references, cIGZUnknown* object) {
+    if (!object) return;
+    references.erase(std::remove_if(references.begin(), references.end(), [object](const cRetainedReference& r) { return r.get() == object; }),
+                     references.end());
+}
+
+bool cSC4ProtectionSimulator::ReconcileStations(const std::vector<IProtectionStation*>& buildings, int* dropped, int* added) {
+    int gone = 0, joined = 0;
+    for (auto it = stations_.begin(); it != stations_.end();) {
+        if (std::find(buildings.begin(), buildings.end(), *it) != buildings.end()) { ++it; continue; }
+        DropFileReference(fileStations_, (*it)->Object());
+        it = stations_.erase(it);
+        ++gone;
+    }
+    for (IProtectionStation* building : buildings) {
+        if (!building || building->OccupantType() != kProtectionBuildingOccupantType) continue;
+        if (std::find(stations_.begin(), stations_.end(), building) != stations_.end()) continue;
+        ProtectionEffect effect;
+        if (!host_->GetStationEffect(building, effect)) continue;
+        stations_.push_back(building);
+        ++joined;
+    }
+    if (dropped) *dropped = gone;
+    if (added) *added = joined;
+    return gone != 0 || joined != 0;
 }
 
 bool cSC4ProtectionSimulator::GetStations(std::list<IProtectionStation*>& out) const {
@@ -312,9 +340,10 @@ void cSC4ProtectionSimulator::DoDispatchEnd(std::uint32_t dispatchId) {
 
 // The record of a city file (i386 0x0007d392, spec 11; the layout ReadCityRecord reads): version 3, the department, the walk iterator,
 // the adjusted (uint8) and unadjusted (int16) grids, the stations, the cycle counters, the strike flag and day and the next call number.
-// A city that came from a file writes its department, grid and station references back as they were read. A city that did not writes
-// its own grids and the stations the host hands out as objects (the others are left out), and a null department: the port keeps the
-// budget department outside this class, and the original's Init answers a null one with a new department.
+// A city that came from a file writes its department and grid references back as they were read. A city that did not writes its
+// own grids and a null department: the port keeps the budget department outside this class, and the original's Init answers a
+// null one with a new department. The stations are always the live list (Windows 0x006f5850 writes +0x78 through 0x005daff0):
+// those the host hands out as objects, the others left out so that the count matches the references that follow.
 bool cSC4ProtectionSimulator::WriteCityRecord(cIGZOStream& stream) const {
     stream.SetUint16(3);
     if (fromCityFile_) {
@@ -322,19 +351,17 @@ bool cSC4ProtectionSimulator::WriteCityRecord(cIGZOStream& stream) const {
         stream << walk_;                                                  // +0x2c
         fileAdjusted_.Write(stream);                                      // +0x70
         fileUnadjusted_.Write(stream);                                    // +0x74
-        stream.SetUint32(std::uint32_t(fileStations_.size()));            // +0x78
-        for (const cRetainedReference& station : fileStations_) station.Write(stream);
     } else {
         SC4WriteGZSerializable(stream, nullptr);
         stream << walk_;
         SC4WriteGZSerializable(stream, adjusted_ ? static_cast<const cISC4SimGridBase*>(adjusted_.get()) : nullptr);
         SC4WriteGZSerializable(stream, unadjusted_ ? static_cast<const cISC4SimGridBase*>(unadjusted_.get()) : nullptr);
-        std::vector<cIGZUnknown*> stations;
-        for (IProtectionStation* station : stations_)
-            if (cIGZUnknown* object = station ? station->Object() : nullptr) stations.push_back(object);
-        stream.SetUint32(std::uint32_t(stations.size()));
-        for (cIGZUnknown* object : stations) SC4WriteGZSerializable(stream, object);
     }
+    std::vector<cIGZUnknown*> stations;                                   // +0x78
+    for (IProtectionStation* station : stations_)
+        if (cIGZUnknown* object = station ? station->Object() : nullptr) stations.push_back(object);
+    stream.SetUint32(std::uint32_t(stations.size()));
+    for (cIGZUnknown* object : stations) SC4WriteGZSerializable(stream, object);
     stream.SetSint32(zonedCount_);                                        // +0x80
     stream.SetSint32(protectionSum_);                                     // +0x84
     stream.SetSint32(protectedCount_);                                    // +0x88

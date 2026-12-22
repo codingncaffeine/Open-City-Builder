@@ -38,10 +38,12 @@
 #include "sc4/ZoneDeveloper.h"
 #include "sc4/BudgetSimulator.h"
 #include "sc4/Occupant.h"
+#include "sc4/OccupantManager.h"
 #include "sc4/Ordinance.h"
 #include "sc4/PollutionSimulator.h"
 #include "sc4/TrafficSimulator.h"
 #include "sc4/cSC4SimGrid.h"
+#include "sc4/CrimeSimulator.h"
 #include "sc4/FireProtectionSimulator.h"
 #include "app/NativeDemolition.h"
 #include "sc4/NeighborDeal.h"
@@ -73,6 +75,7 @@ void InstallNativeDispatchHost();
 }
 namespace sc4 { class IFlammabilityHost; }
 namespace native { sc4::IFlammabilityHost* NativeFlammabilityHost(); void InstallCrimeHost(); void InstallClockHost(); }
+namespace native { sc4::cSC4CrimeSimulator* NativeCrimeSimulator(); }   // app/NativeCrime.cpp
 #include "sc4/PoliceSimulator.h"
 #include "sc4/ResidentialSimulator.h"
 #include "sc4/Simulator.h"
@@ -637,6 +640,12 @@ public:
     bool FundingInfo(IPoliceOccupant* station, std::uint32_t purpose, int& cost, float& fraction) override {
         return station && StationFundingInfo(station->PropertyHolder(), purpose, cost, fraction);
     }
+    bool FundingDepartmentExists(IPoliceOccupant* station, std::uint32_t purpose) override {
+        auto* budget = Component<cSC4BudgetSimulator>(CityComponent::BudgetSimulator, kGZCLSID_cSC4BudgetSimulator);
+        BudgetItem item;
+        if (!budget || !station || !budget->GetBudgetItemForPurpose(station->PropertyHolder(), purpose, item)) return false;
+        return budget->GetDepartmentBudget(static_cast<std::uint32_t>(item.departmentId)) != nullptr;
+    }
     bool SetFundingFraction(IPoliceOccupant* station, std::uint32_t purpose, const SC4Percentage& fraction) override {
         return station && SetStationFundingFraction(station->PropertyHolder(), purpose, fraction);
     }
@@ -685,6 +694,61 @@ private:
 PoliceHost g_police;
 
 }  // namespace
+
+// After a city is loaded. Versions up to 0.1.7 wrote a loaded city's fire station, police station and jail lists back as its
+// file had them (the jail lists sometimes as only the jails built since the load), so a city saved after a load can list a
+// demolished building or miss a new one. The lists are compared with the protection buildings the occupant manager holds and
+// put right; a city whose lists are right, as every save of the original is, is left as it is.
+void ProtectionPostCityInit() {
+    cSC4City* city = HostCity();
+    cIGZUnknown* component = city ? city->GetComponent(CityComponent::OccupantManager) : nullptr;
+    void* raw = nullptr;
+    if (!component || !component->QueryInterface(kGZIID_cISC4OccupantManager, &raw) || !raw) return;
+    auto* manager = static_cast<cISC4OccupantManager*>(raw);
+    manager->Release();       // the city keeps it
+    OccupantList buildings;   // each entry holds a reference
+    manager->GetOccupantsByBBox(buildings, nullptr, nullptr, kProtectionBuildingOccupantType, 0xffffffffu);
+    int fireCounts[2] = {0, 0}, policeCounts[4] = {0, 0, 0, 0};
+    if (auto* fire = Component<cSC4FireProtectionSimulator>(CityComponent::FireProtectionSimulator, kGZCLSID_cSC4FireProtectionSimulator)) {
+        std::vector<IProtectionStation*> views;
+        for (cISC4Occupant* occupant : buildings) views.push_back(g_fire.FireOccupant(occupant));
+        fire->Protection().ReconcileStations(views, &fireCounts[0], &fireCounts[1]);
+    }
+    if (auto* police = Component<cSC4PoliceSimulator>(CityComponent::PoliceSimulator, kGZCLSID_cSC4PoliceSimulator)) {
+        std::vector<IPoliceOccupant*> views;
+        for (cISC4Occupant* occupant : buildings) views.push_back(g_police.PoliceOccupant(occupant));
+        police->ReconcileWithCity(views, policeCounts);
+    }
+    if (std::getenv("SC4_DEBUG"))
+        std::fprintf(stderr, "protection: post city init, %zu buildings; fire stations -%d +%d, police stations -%d +%d, jails -%d +%d\n", buildings.size(),
+                     fireCounts[0], fireCounts[1], policeCounts[0], policeCounts[1], policeCounts[2], policeCounts[3]);
+    for (cISC4Occupant* occupant : buildings) occupant->Release();
+}
+
+// The kit's `protection`: the simulators' station and jail lists and the month's crimes (read-only).
+void NativeProtectionReport() {
+    auto* fire = Component<cSC4FireProtectionSimulator>(CityComponent::FireProtectionSimulator, kGZCLSID_cSC4FireProtectionSimulator);
+    auto* police = Component<cSC4PoliceSimulator>(CityComponent::PoliceSimulator, kGZCLSID_cSC4PoliceSimulator);
+    std::printf("protection: fire stations %zu, police stations %zu, jails %zu, funded jails %zu, jail capacity %d\n",
+                fire ? fire->Protection().Stations().size() : 0, police ? police->Protection().Stations().size() : 0,
+                police ? police->Jails().size() : 0, police ? police->FundedJails().size() : 0, police ? police->GetJailCapacity() : 0);
+    const auto cells = [](const char* name, const std::list<IProtectionStation*>& stations) {
+        std::printf("protection: %s at", name);
+        for (IProtectionStation* station : stations) {
+            float p[3] = {0, 0, 0};
+            station->Position(p);
+            std::printf(" %d,%d", static_cast<int>(p[0] / 16.0f), static_cast<int>(p[2] / 16.0f));
+        }
+        std::printf("\n");
+    };
+    if (fire) cells("fire stations", fire->Protection().Stations());
+    if (police) cells("police stations", police->Protection().Stations());
+    if (cSC4CrimeSimulator* crime = NativeCrimeSimulator()) {
+        std::size_t withLot = 0;
+        for (const CrimeEvent* event : crime->Events()) withLot += event && event->lot ? 1 : 0;
+        std::printf("protection: crimes %zu, with their lot %zu\n", crime->Events().size(), withLot);
+    }
+}
 
 sc4::IFireOccupant* NativeFireStation(sc4::cISC4Occupant* occupant) { return g_fire.FireOccupant(occupant); }
 sc4::IPoliceOccupant* NativePoliceStation(sc4::cISC4Occupant* occupant) { return g_police.PoliceOccupant(occupant); }

@@ -73,6 +73,11 @@ public:
     virtual bool FundingFraction(IPoliceOccupant* occupant, std::uint32_t propertyId, float& fraction) = 0;
     // the same record's cost (budget simulator vslot 0x198 on the occupant's property holder, record +0x10)
     virtual bool FundingInfo(IPoliceOccupant* occupant, std::uint32_t propertyId, int& cost, float& fraction) = 0;
+    // whether that record's department exists (budget simulator vslot 0x70 on the record's department id)
+    virtual bool FundingDepartmentExists(IPoliceOccupant* occupant, std::uint32_t propertyId) {
+        float fraction = 0.0f;
+        return FundingFraction(occupant, propertyId, fraction);
+    }
     // the department's SetLocalFundingPercent for that record (budget vslot 0x6c -> department vslot 0x60); false when none
     virtual bool SetFundingFraction(IPoliceOccupant* occupant, std::uint32_t propertyId, const SC4Percentage& fraction) {
         (void)occupant; (void)propertyId; (void)fraction; return false;
@@ -154,6 +159,13 @@ public:
     cSC4ResponseCurve& StrikeCurve() { return strikeChance_; }                   // +0x1e0
     cSC4ResponseCurve& JailbreakCurve() { return jailbreakChance_; }             // +0x208
     cSC4ProtectionSimulator& Protection() { return protection_; }
+    const std::list<IPoliceOccupant*>& FundedJails() const { return fundedJails_; }
+    // Port only: versions up to 0.1.7 wrote a loaded city's jail lists back as its file had them, or only the jails built since
+    // the load, and its station list as the file had it. `buildings` = the city's protection buildings now. A jail or station
+    // that is not among them leaves its list; a jail the lists lack joins them (the funded list when its department exists, as
+    // DoOccupantInserted decides); a station as cSC4ProtectionSimulator::ReconcileStations. Entries that are right keep their
+    // place. Returns whether anything changed; `counts` = stations dropped, stations added, jails dropped, jails added.
+    bool ReconcileWithCity(const std::vector<IPoliceOccupant*>& buildings, int counts[4] = nullptr);
 
     // efficiency
     float GetStationEfficiency(IPoliceOccupant* station);
@@ -269,9 +281,11 @@ private:
     cSC4ProtectionSimulator protection_;
     cSC4ResponseCurve stationEfficiency_, jailEfficiency_, strikeChance_, jailbreakChance_;
     std::list<IPoliceOccupant*> jails_, fundedJails_, jailbreakBuildings_;
-    // a city file's references (power grid +0x128, the jails): not resolved yet, kept as read
+    // a city file's power grid reference (+0x128): not resolved yet, kept as read
     cRetainedReference filePowerGrid_;
     cRZAutoRefCount<cSC4PoliceHelicopterDispatchSource> helicopterSource_;   // +0x118 (i386 +0xc0): made by Init, or the one a file named
+    // the references a city file gave on its jails: the jails themselves are in the lists above, these keep them alive until
+    // they leave (in the original each list entry holds the reference)
     cRetainedReferences fileFundedJails_, fileJails_;
     int jailCapacity_ = 0, jailPopulation_ = 0, criminals_ = 0;
     int arrestsPrev_ = 0, crimesPrev_ = 0, arrestsThisMonth_ = 0, crimesThisMonth_ = 0, unjailedAdded_ = 0;

@@ -248,6 +248,10 @@ int main() {
         CHECK(first.size() == grids + 16 + 4 + 8 + 3 * 4 + 2 * 4 + 1 + 4 + 4);
         CHECK(back.AverageProtection() == sim.AverageProtection() && back.CoverageShare() == sim.CoverageShare() &&
               back.dispatchBitsInUse == sim.dispatchBitsInUse && back.FileStationCount() == 1);
+        // the file's station becomes the live list (the fire and police simulators' Read), which is what a save writes
+        Station loaded(64.0f, 64.0f);
+        back.AdoptFileStations([&](cIGZUnknown* object) -> IProtectionStation* { loaded.object = object; return &loaded; });
+        CHECK(back.Stations().size() == 1 && back.Stations().front() == &loaded && loaded.object != nullptr);
         if (cSC4DBSegment* seg = OpenSegment(again, true)) {
             cISC4DBSegmentOStream* os = nullptr;
             CHECK(seg->OpenOStream(key, &os, true));
@@ -261,6 +265,43 @@ int main() {
             CloseSegment(seg);
         }
         CHECK(!first.empty() && WithoutObjectIds(second) == WithoutObjectIds(first));
+        // A station built after the load is in the next save and a demolished one is not; the file's reference on the
+        // demolished one is let go.
+        const auto savedStations = [&](cSC4ProtectionSimulator& from) {
+            std::vector<std::uint8_t> bytes;
+            const std::string file = "/tmp/sc4_protection_live_" + std::to_string(getpid()) + ".sc4";
+            if (cSC4DBSegment* seg = OpenSegment(file, true)) {
+                cISC4DBSegmentOStream* os = nullptr;
+                CHECK(seg->OpenOStream(key, &os, true));
+                CHECK(from.Write(*os));
+                CHECK(seg->CloseOStream(os));
+                os->Release();
+                CloseSegment(seg);
+            }
+            if (cSC4DBSegment* seg = OpenSegment(file, false)) {
+                bytes = RecordBytes(seg, key);
+                CloseSegment(seg);
+            }
+            unlink(file.c_str());
+            return U32At(bytes, GridRefsAt(bytes) + 16);
+        };
+        auto* builtObject = new StationObject();
+        builtObject->AddRef();
+        Station built(160.0f, 160.0f);
+        built.object = builtObject;
+        back.DoOccupantInserted(&built);
+        CHECK(back.Stations().size() == 2 && savedStations(back) == 2);
+        back.DoOccupantRemoved(&loaded);
+        CHECK(back.Stations().size() == 1 && back.FileStationCount() == 0 && savedStations(back) == 1);
+        // The repair of a list an earlier version saved wrong: a station that is no longer a building of the city leaves, a
+        // building the list lacks joins, and a second pass finds nothing to do.
+        Station missing(32.0f, 200.0f), other(200.0f, 32.0f);
+        other.type = 0;                                                     // not a protection building
+        int dropped = -1, added = -1;
+        CHECK(back.ReconcileStations({&missing, &other}, &dropped, &added));
+        CHECK(dropped == 1 && added == 1 && back.Stations().size() == 1 && back.Stations().front() == &missing);
+        CHECK(!back.ReconcileStations({&missing, &other}, &dropped, &added) && dropped == 0 && added == 0);
+        builtObject->Release();
         unlink(path.c_str());
         unlink(again.c_str());
         SetSerializableFactory(nullptr);
