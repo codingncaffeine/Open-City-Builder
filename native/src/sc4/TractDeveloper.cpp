@@ -961,9 +961,15 @@ void cSC4TractDeveloper::UpdatePopulation(const GrowthProfile& profile) {   // @
     ITractValueMap* map = developer->GetDesirabilityMap();                         // vslot 0x68
     if (!map) return;
     const int shift = map->GetTractShift();                                        // map vslot 0x58
-    std::list<cRZAutoRefCount<cSC4Lot>> lots;
+    static std::vector<cRZAutoRefCount<cSC4Lot>> memory;   // kept from tract to tract; taken out while in use
+    std::vector<cRZAutoRefCount<cSC4Lot>> lots;
+    lots.swap(memory);
+    struct GiveBack {
+        std::vector<cRZAutoRefCount<cSC4Lot>>& lots;
+        ~GiveBack() { lots.clear(); lots.swap(memory); }
+    } const giveBack{lots};
     lotManager_->GetLotsInCellRect(lots, profile.tractX << shift, profile.tractZ << shift,
-                                   ((profile.tractX + 1) << shift) - 1, ((profile.tractZ + 1) << shift) - 1, true);   // vslot 0x38
+                                   ((profile.tractX + 1) << shift) - 1, ((profile.tractZ + 1) << shift) - 1);   // vslot 0x38
     if (lots.empty()) return;
     const auto desirability = static_cast<std::int16_t>(map->GetCellValue(profile.tractX, profile.tractZ));   // map vslot 0xb0
     const float scale = static_cast<float>(desirability) * 0.01f;

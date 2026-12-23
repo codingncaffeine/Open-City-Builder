@@ -166,6 +166,11 @@ struct LotManagerApi final : ITractLotManagerApi {   // SL::spLotManager: the po
         cSC4ZoneDeveloper* d = ZoneDeveloper();
         return d ? d->GetLotsInCellRect(out, x0, z0, x1, z1, unique) : 0;
     }
+    int GetLotsInCellRect(std::vector<cRZAutoRefCount<cSC4Lot>>& out, int x0, int z0, int x1, int z1) override {
+        out.clear();
+        cSC4ZoneDeveloper* d = ZoneDeveloper();
+        return d ? d->GetLotsAtOwnCells(out, x0, z0, x1, z1) : 0;
+    }
     int CanCreateLot(int x, int z, int sizeX, int sizeZ, bool param5, bool param6, cSC4LotConfiguration* configuration) override {
         cSC4ZoneDeveloper* d = ZoneDeveloper();
         return d ? d->CanCreateLot(x, z, sizeX, sizeZ, param5, param6, configuration) : 0;

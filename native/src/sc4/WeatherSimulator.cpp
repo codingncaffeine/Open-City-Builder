@@ -742,6 +742,11 @@ void ReflectTails(T* buffer, int count, int pad) {
 void cSC4WeatherSimulator::SimulateMoisture(const WeatherRect& rect) {
     IWeatherTerrain* terrain = terrain_;
     if (!terrain) return;
+    struct Pass {
+        IWeatherTerrain& terrain;
+        explicit Pass(IWeatherTerrain& t) : terrain(t) { terrain.BeginPass(); }
+        ~Pass() { terrain.EndPass(); }
+    } const pass(*terrain);
     (void)terrain->CellCountX();   // the original asks both counts first and drops the answers
     (void)terrain->CellCountZ();
     const int rows = static_cast<int>(moistureMap_.size());

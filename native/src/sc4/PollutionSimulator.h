@@ -165,6 +165,7 @@ public:
     // The daily pass: ordinance factors (ordinance simulator vslot 0x64), the zone of a cell (zone manager vslot 0x30), the traffic
     // simulator's air contribution at a cell (its grid vslot 0x1c), the neighbour garbage deals (neighbours simulator vslot 0x74).
     virtual float OrdinanceFactor(std::uint32_t property, std::uint32_t index) = 0;
+    virtual void BeginCellPass() {}   // Port: before the day's walk over the cells; the two getters below read what it looked up
     virtual int ZoneTypeAt(int cellX, int cellZ) = 0;
     virtual std::uint8_t TrafficAirAt(int cellX, int cellZ) = 0;
     virtual void GarbageDeals(std::uint32_t kind, std::vector<IPollutionDeal*>& out) = 0;   // 0x4773ffe5 import, 0x4773ffe4 export

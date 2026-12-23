@@ -525,6 +525,7 @@ public:
     cSC4Lot* GetLot(const cS3DVector3& location) override;
     int GetLotsInCellRect(std::list<cRZAutoRefCount<cSC4Lot>>& out, int x0, int z0, int x1, int z1,
                           bool unique) override;
+    int GetLotsAtOwnCells(std::vector<cRZAutoRefCount<cSC4Lot>>& out, int x0, int z0, int x1, int z1);   // the same, unique, into an array
     int GetLotsSurroundingLot(const cSC4Lot* lot, std::list<cRZAutoRefCount<cSC4Lot>>& out,
                               int edgeMask) override;
     int GetLotsSurroundingLot(int x, int z, std::list<cRZAutoRefCount<cSC4Lot>>& out,

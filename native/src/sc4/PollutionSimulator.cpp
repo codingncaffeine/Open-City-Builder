@@ -1142,6 +1142,7 @@ void cSC4PollutionSimulator::DoDailySimulation() {
     }
     constexpr int kLandfillZone = 0xe;
     std::uint32_t waterLeft = waterCapacity;
+    host_->BeginCellPass();
     for (std::uint32_t step = 0; step < cellsPerDay_; ++step) {
         const int cx = static_cast<int>(cellX_), cz = static_cast<int>(cellZ_);
         const std::int16_t sourceAir = std::max<std::int16_t>(0, valueGrids_[0]->GetCellValue(cx, cz));
