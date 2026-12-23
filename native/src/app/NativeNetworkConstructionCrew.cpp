@@ -13,6 +13,7 @@
 #include "app/NativeEffects.h"
 #include "app/NativeMods.h"
 #include "gz/StreamOps.h"
+#include "platform/SimClock.h"
 #include "rz/cRZMessage2Standard.h"
 #include "rz/cRZRandomSuper.h"
 #include "sc4/AnimationTickManager.h"
@@ -219,9 +220,9 @@ public:
         terrain = t != nullptr;
         return t && t->CellHasWater(x, z);
     }
-    cRZRandomSuper* Random() override { return &random_; }   // the original draws from ::_sRandom
+    cRZRandomSuper* Random() override { return &random_; }
 private:
-    cRZRandomSuper random_{0x3c1du};
+    cRZRandomSuper random_{platform::LaunchSeed(0x6c09c07bu)};   // Windows 0x00a73bdb
 } g_crewHost;
 
 }  // namespace

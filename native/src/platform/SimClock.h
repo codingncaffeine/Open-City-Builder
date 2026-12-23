@@ -91,4 +91,26 @@ inline std::time_t CalendarNow() {
     return static_cast<std::time_t>(1'000'000'000ull + clock.ns.load(std::memory_order_relaxed) / 1'000'000'000ull);
 }
 
+// The original's time word (Windows 0x00470b50): the local calendar time in seconds, counted from January 1, 1901. Fixed-step:
+// without the time zone, so that a run repeats on any machine.
+inline std::uint32_t CalendarSeconds() {
+    constexpr std::uint32_t kDaysFrom1901To1970 = 25202;
+    const std::time_t now = CalendarNow();
+    std::int64_t offset = 0;
+    std::tm local{};
+    if (!FixedStepState().on && localtime_r(&now, &local)) {
+#if defined(_WIN32)   // no tm_gmtoff: the local time read as UTC, less now, is the same offset
+        offset = static_cast<std::int64_t>(_mkgmtime(&local)) - static_cast<std::int64_t>(now);
+#else
+        offset = local.tm_gmtoff;
+#endif
+    }
+    return static_cast<std::uint32_t>(static_cast<std::int64_t>(now) + offset) + kDaysFrom1901To1970 * 86400u;
+}
+
+// The seed of a random generator that lives as long as the program: the original seeds each of its static generators when it
+// starts (Windows 0x00a71cb0..0x00a75290) with the time word XOR a constant of the generator's own, so that the numbers differ
+// from launch to launch and from generator to generator. Fixed-step: the same every run.
+inline std::uint32_t LaunchSeed(std::uint32_t constant) { return CalendarSeconds() ^ constant; }
+
 }  // namespace platform

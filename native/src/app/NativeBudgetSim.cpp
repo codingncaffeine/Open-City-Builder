@@ -11,6 +11,7 @@
 #include "app/NativeCity.h"
 #include "app/NativeGameData.h"
 #include "gz/CommandParameterSet.h"
+#include "platform/SimClock.h"
 #include "sc4/GameDataRegistry.h"
 #include "app/NativeUi.h"
 #include "gz/cGZPersistResourceManager.h"
@@ -226,7 +227,7 @@ struct BudgetServices final : sc4::IBudgetSimServices {
         sc4::cSC4City* city = HostCity();
         return city && city->GetEstablished();
     }
-    double RandomDouble() override { static cRZRandom random(0x5eedu); return random.RandomDoubleUniform(); }
+    double RandomDouble() override { static cRZRandom random(platform::LaunchSeed(0x6c09c3d7u)); return random.RandomDoubleUniform(); }   // Windows 0x00a749cb
     void CityCellSize(float& x, float& z) override {
         sc4::cSC4City* city = HostCity();
         x = city ? city->SizeX() : 0.0f;   // city vslots 0x164 / 0x168 (i386): the city's size in metres
