@@ -110,7 +110,11 @@ inline std::uint32_t CalendarSeconds() {
 
 // The seed of a random generator that lives as long as the program: the original seeds each of its static generators when it
 // starts (Windows 0x00a71cb0..0x00a75290) with the time word XOR a constant of the generator's own, so that the numbers differ
-// from launch to launch and from generator to generator. Fixed-step: the same every run.
-inline std::uint32_t LaunchSeed(std::uint32_t constant) { return CalendarSeconds() ^ constant; }
+// from launch to launch and from generator to generator. Fixed-step: the same every run. SC4_LAUNCHSEED (test runs) gives the
+// time word to use instead, so that a run on the machine's clock can start from the same numbers as another.
+inline std::uint32_t LaunchSeed(std::uint32_t constant) {
+    const char* text = std::getenv("SC4_LAUNCHSEED");
+    return (text && *text ? static_cast<std::uint32_t>(std::strtoul(text, nullptr, 0)) : CalendarSeconds()) ^ constant;
+}
 
 }  // namespace platform
