@@ -478,8 +478,27 @@ int main() {
     CHECK_NEAR(sim->CensusForTest().at(0x1011), 200.0);   // 2 cells * 100: the wealth total takes no workforce share (i386 0x00192b0c)
     CHECK_NEAR(sim->GetDemand(0x1011, 0)->QueryNewDemand(), 200.0);
     CHECK_NEAR(sim->GetDemand(0x2112, 0)->QueryNewDemand(), 100.0);
+    // the histories read the supply: residents, jobs and the salary average, whose last key is 0x2134
+    cSC4Demand* const residents = sim->GetDemand(0x1011, 0);
+    cSC4Demand* const topSalary = sim->GetDemand(0x2134, 0);
+    CHECK(residents && topSalary);
+    const float supplyBefore = residents->QuerySupplyValue(), demandBefore = residents->QueryDemandValue();
+    const float topSalaryBefore = topSalary->QuerySupplyValue();
+    residents->SetSupplyValue(70.0f);
+    residents->SetDemandValue(-900.0f);
+    topSalary->SetSupplyValue(10.0f);
     sim->DoIdle(5);                                // state 2 -> 3, records the history
     CHECK(sim->State() == 3);
+    const auto recorded = [&](std::uint32_t series) {
+        std::int32_t value = -12345;
+        for (const auto& r : host.records) if (r.first == series) value = r.second;
+        return value;
+    };
+    CHECK(recorded(0x4a5e9485) == 70);
+    CHECK(recorded(kDemandHistorySalary) > 0);
+    residents->SetSupplyValue(supplyBefore);
+    residents->SetDemandValue(demandBefore);
+    topSalary->SetSupplyValue(topSalaryBefore);
     sim->DoDemandIndexLinks();                     // fold the pending supply/demand into the channels
     CHECK_NEAR(sim->GetDemand(0x1011, 0)->QueryDemandValue(), 200.0);
     CHECK_NEAR(sim->GetDemand(0x2112, 0)->QueryDemandValue(), 100.0);
