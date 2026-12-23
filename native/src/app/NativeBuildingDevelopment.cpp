@@ -333,8 +333,8 @@ public:
 
 class BuildingDevelopmentHost final : public IBuildingDevelopmentSimHost {
 public:
-    bool NoPlumbingNeeded() override { return BuiltinModOn("nowater"); }   // the Cheats rows (native)
-    bool NoPowerNeeded() override { return BuiltinModOn("nopower"); }
+    bool NoPlumbingNeeded() override { return ChosenBuildingCheats().noWater; }   // the Cheats rows (native)
+    bool NoPowerNeeded() override { return ChosenBuildingCheats().noPower; }
     void ForEachExemplarKey(const std::function<void(const cGZPersistResourceKey&)>& fn) override {
         if (!SL::spRM) return;
         cIGZPersistResourceKeyList* list = nullptr;

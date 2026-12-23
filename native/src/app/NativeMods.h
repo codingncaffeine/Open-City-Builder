@@ -20,6 +20,15 @@ void RunModsDialog();
 // rather than its exemplars. Read from mods.conf once, again after the Mods window saves.
 bool BuiltinModOn(const char* key);
 
+// The two cheats the simulation asks about for every lot and cell, kept as flags like the original's own cheat flags. Read again
+// after the Mods window saves.
+struct BuildingCheats {
+    bool read = false;
+    bool noWater = false;
+    bool noPower = false;
+};
+const BuildingCheats& ChosenBuildingCheats();
+
 // Kit verb exemplarprop GROUP INSTANCE PROPERTY: the values the game reads (prints "absent" or "no record").
 void NativeExemplarPropertyReport(std::uint32_t group, std::uint32_t instance, std::uint32_t property);
 

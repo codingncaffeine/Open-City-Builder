@@ -56,10 +56,12 @@ mods::Choices LoadChoices() {
 
 bool gChoicesCached = false;   // BuiltinModOn's copy of the choices; the Mods window's save drops it
 mods::Choices gCachedChoices;
+BuildingCheats gBuildingCheats;
 
 void SaveChoices(const mods::Choices& choices) {
     std::ofstream(ChoicesPath(), std::ios::trunc) << mods::FormatChoices(choices);
     gChoicesCached = false;
+    gBuildingCheats.read = false;
 }
 
 // ---- the packed file of the mods that are on ------------------------------------------------------------------------
@@ -803,6 +805,11 @@ bool BuiltinModOn(const char* key) {
     const mods::BuiltinMod* mod = mods::FindBuiltinMod(key);
     if (!mod || !gCachedChoices.on.count(key)) return false;
     return !mod->with || gCachedChoices.on.count(mod->with) != 0;
+}
+
+const BuildingCheats& ChosenBuildingCheats() {
+    if (!gBuildingCheats.read) gBuildingCheats = {true, BuiltinModOn("nowater"), BuiltinModOn("nopower")};
+    return gBuildingCheats;
 }
 
 // Kit verb exemplarprop: one exemplar property as the resource manager serves it (with the mods' packed file in front).
