@@ -63,6 +63,9 @@ your own legally purchased copy of the game (the PC release, version 1.1.641, th
 reads that copy's data folder and never changes it. Nothing from that copy may ever be added to this repository.
 The Mac edition's data is not supported: on a Mac, use the Windows release from Steam or GOG.
 
+The Windows release (version 1.1.641) is also the reference for how the game behaves on every platform, including macOS.
+If you report a difference from the original, please compare against that version. You can examine its files on any system.
+
 ## Installing
 
 Download a package from the [Releases](https://github.com/codingncaffeine/Open-City-Builder/releases) page. Every
