@@ -203,6 +203,7 @@ public:
     std::uint32_t TransitSwitchId(int x, int z) override { return s_.SwitchIdAt(x, z); }
     float TransitSwitchCost(std::uint32_t id) override { return s_.TransitSwitchEntryCost(id); }
     std::uint8_t DestinationByte(int x, int z) override { return s_.DestinationByte(x, z); }
+    const std::vector<std::vector<std::uint8_t>>* DestinationMap() override { return &s_.cellTripFlags_; }
     void SetDestinationByte(int x, int z, std::uint8_t value) override {
         const std::size_t row = std::size_t(x + 1), column = std::size_t(z + 1);
         if (row < s_.cellTripFlags_.size() && column < s_.cellTripFlags_[row].size()) s_.cellTripFlags_[row][column] = value;

@@ -136,6 +136,8 @@ public:
     virtual float TransitSwitchCost(std::uint32_t id) { (void)id; return 0.0f; }
     // The destination bitmask map, [x + 1][z + 1] (off-map ring included), and the free destination counts per type.
     virtual std::uint8_t DestinationByte(int x, int z) { (void)x; (void)z; return 0; }
+    // The whole map behind DestinationByte, or null when the host has none (the nearest-destination search reads it cell by cell).
+    virtual const std::vector<std::vector<std::uint8_t>>* DestinationMap() { return nullptr; }
     virtual void SetDestinationByte(int x, int z, std::uint8_t value) { (void)x; (void)z; (void)value; }
     virtual std::uint32_t FreeDestinations(int k) { (void)k; return 0; }
     virtual void DecrementFreeDestinations(int k) { (void)k; }

@@ -70,9 +70,11 @@ TripNode* TripNodeHashMap::GetNode(std::uint64_t key) {
     return node;
 }
 
-// 0x1000d169c: zero every block (the used ones keep their memory), rewind to block 0 and empty the buckets.
+// 0x1000d169c: zero every block (the used ones keep their memory), rewind to block 0 and empty the buckets. The nodes past next_
+// have not been handed out since the last Clear, so they are still zero.
 void TripNodeHashMap::Clear() {
-    for (std::size_t b = 0; b < blocks_.size() && int(b) <= blockIndex_; ++b) std::fill(blocks_[b].get(), blocks_[b].get() + kBlockNodes, TripNode{});
+    for (std::size_t b = 0; b < blocks_.size() && int(b) <= blockIndex_; ++b)
+        std::fill(blocks_[b].get(), int(b) == blockIndex_ ? next_ : blocks_[b].get() + kBlockNodes, TripNode{});
     next_ = blocks_[0].get();
     blockEnd_ = next_ + kBlockNodes;
     blockIndex_ = 0;
@@ -405,6 +407,12 @@ bool cSC4PathFinder::FindNearestStandardDest() {
     else if (startRect_.z1 == cityDepth_) { bounds.z1 = cityDepth_ - 1; excludeRect_ = {-1, cityDepth_, cityWidth_, cityDepth_}; }
     SC4RectInt32 r = startRect_;
     std::vector<std::pair<int, int>> candidates;
+    // the map itself when it covers the whole search area (one entry per cell of the city and of the ring around it,
+    // every column of the same length)
+    const std::vector<std::vector<std::uint8_t>>* map = host_->DestinationMap();
+    if (map && (map->size() < std::size_t(cityWidth_) + 2 || map->front().size() < std::size_t(cityDepth_) + 2 || r.x0 < -1 || r.z0 < -1 ||
+                r.x1 > cityWidth_ || r.z1 > cityDepth_))
+        map = nullptr;
     for (;;) {
         const bool left = r.x0 > bounds.x0, right = r.x1 < bounds.x1, top = r.z0 > bounds.z0, bottom = r.z1 < bounds.z1;
         if (left) --r.x0;
@@ -414,7 +422,8 @@ bool cSC4PathFinder::FindNearestStandardDest() {
         if (!left && !right && !top && !bottom) return false;
         candidates.clear();
         auto consider = [&](int x, int z) {
-            if ((host_->DestinationByte(x, z) & destinationFlags_) == 0 || InRect(excludeRect_, x, z)) return;
+            const std::uint8_t bits = map ? (*map)[std::size_t(x + 1)][std::size_t(z + 1)] : host_->DestinationByte(x, z);
+            if ((bits & destinationFlags_) == 0 || InRect(excludeRect_, x, z)) return;
             candidates.emplace_back(x, z);
         };
         if (left) for (int z = r.z0; z <= r.z1; ++z) consider(r.x0, z);
@@ -644,11 +653,13 @@ int cSC4PathFinder::FindPath() {
     expanded_ = 0;
     std::uint32_t counter = 0;
     auto inCity = [&](int cx, int cz) { return unsigned(cx) < unsigned(cityWidth_) && unsigned(cz) < unsigned(cityDepth_); };
-    // The step cost onto cell (bx, bz) for type t on network n (§4.8.2 a); false when the cell has no such network.
-    auto stepCost = [&](int t, int bx, int bz, float& cost) {
+    // The step cost onto cell (bx, bz) for type t on network n (§4.8.2 a); false when the cell has no such network. A step that
+    // the caller will not make (`allowed` false) only gets that answer.
+    auto stepCost = [&](int t, int bx, int bz, float& cost, bool allowed = true) {
         float inverse = 0, extra = 0;
         std::uint8_t type = 0;
         if (!host_->CellNetwork(kNetworkOfType[t], bx, bz, inverse, type, extra)) return false;
+        if (!allowed) return true;
         const float v = host_->InverseMaxSpeed(t, type);
         if (host_->AffectedByTraffic(t)) {
             const float q = host_->Volume(kNetworkOfType[t], bx, bz) * inverse;
@@ -692,8 +703,9 @@ int cSC4PathFinder::FindPath() {
                 if ((exits >> d) & 1) {
                     if (inCity(bx, bz)) {
                         float cost = 0;
-                        if (stepCost(t, bx, bz, cost)) {
-                            if (!carCheck || ((prior >> (4 * d + (p->direction & 3))) & 1))
+                        const bool allowed = !carCheck || ((prior >> (4 * d + (p->direction & 3))) & 1);
+                        if (stepCost(t, bx, bz, cost, allowed)) {
+                            if (allowed)
                                 AddTripNode(bx, bz, entry, std::uint8_t(t), cost, c, costLimit_[t], false);
                         } else if (const std::uint32_t id = host_->TransitSwitchId(bx, bz)) {
                             AddTripNode(bx, bz, entry, std::uint8_t(t), host_->TransitSwitchCost(id), c, costLimit_[t], false);

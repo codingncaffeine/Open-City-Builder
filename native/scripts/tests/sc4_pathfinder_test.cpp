@@ -74,6 +74,21 @@ struct NorthWestHost : IPathFinderHost {
     }
     cISCPropertyHolder* NeighborPool(int, int x, int z) override { return x == 0 && z == -1 ? reinterpret_cast<cISCPropertyHolder*>(this) : nullptr; }
 };
+// A 40 x 28 city with destination bytes anywhere, the ring around it included; the map is offered to the search or kept from it.
+struct ScatteredHost : NorthWestHost {
+    std::vector<std::vector<std::uint8_t>> map = std::vector<std::vector<std::uint8_t>>(42, std::vector<std::uint8_t>(30, 0));
+    bool offer = false;
+    int CityWidthInCells() override { return 40; }
+    int CityDepthInCells() override { return 28; }
+    std::uint8_t DestinationByte(int x, int z) override { return map[std::size_t(x + 1)][std::size_t(z + 1)]; }
+    const std::vector<std::vector<std::uint8_t>>* DestinationMap() override { return offer ? &map : nullptr; }
+    std::uint32_t FreeDestinations(int) override { return 1; }
+    bool LotAtCell(int x, int z, SC4RectInt32& rect, cISCPropertyHolder*& holder) override {
+        rect = {x, z, x, z};
+        holder = nullptr;
+        return true;
+    }
+};
 native::NamSettings g_nam;
 const native::NamSettings* NamTest() { return &g_nam; }
 }  // namespace
@@ -113,6 +128,21 @@ int main() {
         CHECK(after == 0);
         TripNode* b = map.GetNode(0x10203);
         CHECK(b->cost == 0.0f && b->x == 2);
+        bool zero = true;   // the nodes of the full blocks and of the last, part-used one
+        for (std::uint32_t i = 0; i < 9000; ++i) {
+            TripNode* n = map.GetNode(i * 7 + 1);
+            zero = zero && n->cost == 0.0f && !n->parent && !n->closed;
+            n->cost = 1.0f;
+            n->parent = b;
+            n->closed = 1;
+        }
+        CHECK(zero);
+        map.Clear();
+        for (std::uint32_t i = 0; i < 9500; ++i) {
+            TripNode* n = map.GetNode(i * 7 + 1);
+            zero = zero && n->cost == 0.0f && !n->parent && !n->closed;
+        }
+        CHECK(zero);
     }
     // --- priority queue ---
     {
@@ -400,6 +430,36 @@ int main() {
         trial(true, end, poolGoal);
         CHECK(end.x0 == 0 && end.z0 == -1 && poolGoal);
         g_nam.commuteLoop = true;
+    }
+
+    // --- the nearest destination is the same whether the search reads the map or asks cell by cell ---
+    {
+        std::uint32_t seed = 11;
+        auto roll = [&](int n) { seed = seed * 1664525u + 1013904223u; return int((seed >> 8) % std::uint32_t(n)); };
+        int found = 0, missed = 0;
+        for (int round = 0; round < 400; ++round) {
+            ScatteredHost host;
+            for (int i = roll(6); i > 0; --i) host.map[std::size_t(roll(42))][std::size_t(roll(30))] = std::uint8_t(1 << roll(4));
+            const int x = roll(42) - 1, z = roll(30) - 1;   // a start in the city or in a neighbor
+            const std::uint8_t wanted = std::uint8_t(1 + roll(15));
+            SC4RectInt32 end[2] = {{-9, -9, -9, -9}, {-9, -9, -9, -9}};
+            bool result[2] = {};
+            for (int way = 0; way < 2; ++way) {
+                host.offer = way == 1;
+                cSC4PathFinder* pf = new cSC4PathFinder(&host);
+                pf->AddRef();
+                pf->Init();
+                pf->ClearAllDestinationFlags();
+                pf->SetDestinationFlag(wanted);
+                pf->SetStartRect({x, z, x, z});
+                result[way] = pf->FindNearestStandardDest();
+                if (result[way]) end[way] = pf->EndRect();
+                pf->Release();
+            }
+            CHECK(result[0] == result[1] && end[0].x0 == end[1].x0 && end[0].z0 == end[1].z0);
+            ++(result[0] ? found : missed);
+        }
+        CHECK(found > 100 && missed > 20);
     }
 
     // --- shutdown ---
