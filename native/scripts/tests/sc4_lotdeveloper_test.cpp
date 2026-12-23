@@ -4,6 +4,7 @@
 
 #include "sc4/Lot.h"
 #include "sc4/LotBaseTextureOccupant.h"
+#include "sc4/CellKey.h"
 #include "sc4/LotDeveloper.h"
 #include "sc4/OccupantManager.h"
 #include "sc4/SCPropertyHelp.h"
@@ -310,6 +311,58 @@ int main() {
             cSC4Lot lot(50, 10, 1, 1, 0);
             const auto specs = zoned(lot, 1);
             CHECK(specs.size() == 1 && specs[0].textureId == 0x2300 && specs[0].rotation == 0);
+        }
+        occupants->RemoveOccupants(static_cast<int>(0x497f6d9d), true, 0);
+        {   // RemoveStrayLotBaseTextures: only the occupants that belong to no lot go. A lot whose texture is away from its own
+            // cell (a marina: that cell is water) keeps it, as does a lot whose configuration is gone.
+            struct TextureHost final : ILotBaseTextureHost {   // flat ground, no models: enough for the occupants' boxes
+                cSC4Lot* LotAtCell(int, int) override { return nullptr; }
+                float TerrainAltitudeAtVertex(int, int) override { return 0.0f; }
+                ILotBaseTextureBinding* CreateTextureBinding(std::uint32_t) override { return nullptr; }
+                int ViewZoom() override { return 0; }
+                void RendererRemoveModel(cIS3DModelInstance*) override {}
+                void RendererMoveModel(cIS3DModelInstance*) override {}
+                void RendererChangeModel(cIS3DModelInstance*, int) override {}
+                ILotBaseTextureViewSet* AcquireViewSet() override { return nullptr; }
+                void MoveOccupant(cISC4Occupant*) override {}
+                ILotCellTextureModel* CreateCellTextureModel(const LotBaseTextureSpecification&) override { return nullptr; }
+            } textureHost;
+            SetLotBaseTextureHost(&textureHost);
+            static std::list<cSC4Lot*> cityLots;
+            auto placed = [&](int x, int z) {
+                auto* occupant = static_cast<cSC4LotBaseTextureOccupant*>(textures.CreateBaseTextureOccupant());
+                occupant->Release();                         // the test's own reference is in `made`
+                LotBaseTextureSpecification spec;
+                spec.textureId = 0x3000;
+                spec.cellX = x;
+                spec.cellZ = z;
+                spec.frame = 0;
+                occupant->SetUsage(2);
+                occupant->SetTextureSpecification(&spec, 1, nullptr);
+                CHECK(occupants->InsertOccupant(occupant, 0));
+                return occupant;
+            };
+            cRZAutoRefCount<cSC4Lot> marina(new cSC4Lot(20, 30, 1, 6, 0)), house(new cSC4Lot(30, 30, 1, 1, 0));   // the search takes references
+            marina->SetState(kLotStateLivable, 1, 0);
+            house->SetState(kLotStateLivable, 1, 0);
+            cityLots = {marina.get(), house.get()};
+            cSC4LotDeveloper::SetLotListProvider(+[]() -> const std::list<cSC4Lot*>* { return &cityLots; });
+            int ownX = 0, ownZ = 0;
+            marina->GetLocation(ownX, ownZ);
+            std::int32_t r[4];
+            marina->GetBoundingRect(r);
+            auto* ofMarina = placed(r[2], ownZ == r[3] ? r[1] : r[3]);   // the end away from the lot's own cell
+            auto* ofHouse = placed(30, 30);
+            SetWideCells(true);
+            CHECK(dev.RemoveStrayLotBaseTextures() == 0);
+            CHECK(ofMarina->IsFlagSet(1) && ofHouse->IsFlagSet(1));
+            auto* stray = placed(50, 50);
+            CHECK(dev.RemoveStrayLotBaseTextures() == 1);
+            CHECK(!stray->IsFlagSet(1) && ofMarina->IsFlagSet(1) && ofHouse->IsFlagSet(1));
+            SetWideCells(false);
+            cSC4LotDeveloper::SetLotListProvider(nullptr);
+            SetLotBaseTextureHost(nullptr);
+            cityLots.clear();
         }
         cSC4LotDeveloper::SetBaseTextureServices(nullptr);
         occupants->RemoveOccupants(static_cast<int>(0x497f6d9d), true, 0);

@@ -1040,29 +1040,52 @@ int cSC4LotDeveloper::RemoveStrayLotBaseTextures() {
     cISC4OccupantManager* occupants = services ? services->OccupantManager() : nullptr;
     const std::list<cSC4Lot*>* list = g_lotList ? g_lotList() : nullptr;
     if (!WideCells() || !occupants || !list) return 0;
-    // the occupants in lot use that no lot finds at its own cell; each entry holds a reference
+    const auto inLotUse = [](cISC4Occupant* occupant) {
+        void* raw = nullptr;
+        if (!occupant->QueryInterface(kGZIID_cISC4LotBaseTextureOccupant, &raw) || !raw) return false;
+        auto* texture = static_cast<cISC4LotBaseTextureOccupant*>(raw);
+        const bool lotUse = texture->GetUsage() == 2;
+        texture->Release();
+        return lotUse;
+    };
+    // the occupants in lot use that lie on a lot's cells and nowhere else (borrowed: the manager holds them)
+    const auto inside = [&](cSC4Lot* lot, std::vector<cISC4Occupant*>& out) {
+        std::int32_t rect[4] = {};
+        lot->GetBoundingRect(rect);
+        const float minX = static_cast<float>(rect[0]) * 16.0f - 1.0f, minZ = static_cast<float>(rect[1]) * 16.0f - 1.0f;
+        const float maxX = static_cast<float>(rect[2] + 1) * 16.0f + 1.0f, maxZ = static_cast<float>(rect[3] + 1) * 16.0f + 1.0f;
+        OccupantList over;
+        occupants->GetOccupantsByStandardCityCells(over, rect, rect + 2, kLotBaseTextureOccupantType, 0xffffffffu);
+        for (cISC4Occupant* occupant : over) {
+            float lo[3], hi[3];
+            occupant->GetBoundingBox(lo, hi);
+            if (lo[0] >= minX && lo[2] >= minZ && hi[0] <= maxX && hi[2] <= maxZ && inLotUse(occupant)) out.push_back(occupant);
+            occupant->Release();
+        }
+    };
+    const auto atOwnCell = [&](cSC4Lot* lot) {   // borrowed
+        int x = 0, z = 0;
+        lot->GetLocation(x, z);
+        cISC4Occupant* occupant = nullptr;
+        if (occupants->GetFirstOccupantByStandardCityCell(occupant, x, z, kLotBaseTextureOccupantType) && occupant) occupant->Release();
+        return occupant;
+    };
+    // The occupants in lot use that belong to no lot; each entry holds a reference. A lot's texture is the one at its own cell.
+    // Where that is none, or one that reaches past the lot, the textures inside the lot are its own: a marina's own cell is water
+    // and its only texture lies at the land end.
     const auto strays = [&](std::vector<cISC4Occupant*>& out) {
-        std::unordered_set<cISC4Occupant*> found;
+        std::unordered_set<cISC4Occupant*> owned;
         for (cSC4Lot* lot : *list) {
-            int x = 0, z = 0;
-            lot->GetLocation(x, z);
-            cISC4Occupant* occupant = nullptr;
-            if (occupants->GetFirstOccupantByStandardCityCell(occupant, x, z, kLotBaseTextureOccupantType) && occupant) {
-                found.insert(occupant);
-                occupant->Release();
-            }
+            std::vector<cISC4Occupant*> own;
+            inside(lot, own);
+            cISC4Occupant* first = atOwnCell(lot);
+            if (first && (own.empty() || std::find(own.begin(), own.end(), first) != own.end())) owned.insert(first);
+            else owned.insert(own.begin(), own.end());
         }
         OccupantList all;
         occupants->GetOccupantsByBBox(all, nullptr, nullptr, kLotBaseTextureOccupantType, 0xffffffffu);
         for (cISC4Occupant* occupant : all) {
-            void* raw = nullptr;
-            bool lotUse = false;
-            if (occupant->QueryInterface(kGZIID_cISC4LotBaseTextureOccupant, &raw) && raw) {
-                auto* texture = static_cast<cISC4LotBaseTextureOccupant*>(raw);
-                lotUse = texture->GetUsage() == 2;
-                texture->Release();
-            }
-            if (lotUse && found.count(occupant) == 0) out.push_back(occupant);
+            if (owned.count(occupant) == 0 && inLotUse(occupant)) out.push_back(occupant);
             else occupant->Release();
         }
     };
@@ -1076,8 +1099,13 @@ int cSC4LotDeveloper::RemoveStrayLotBaseTextures() {
     for (cSC4Lot* lot : lots) lot->AddRef();
     for (cSC4Lot* lot : lots) {
         cSC4LotConfiguration* configuration = g_construction ? g_construction->Configuration(lot->GetLotConfiguration()) : nullptr;
-        if (static_cast<std::uint32_t>(lot->GetState()) - 3 < 2 && configuration) SetNormalLotBaseTexture(lot, configuration);
-        else if (lot->GetState() == kLotStateEmpty) SetEmptyLotBaseTexture(lot);
+        if (static_cast<std::uint32_t>(lot->GetState()) - 3 < 2 && configuration) {
+            std::vector<cISC4Occupant*> own;
+            if (!atOwnCell(lot)) inside(lot, own);
+            if (own.empty()) SetNormalLotBaseTexture(lot, configuration);   // with a texture away from its own cell it would get a second one
+        } else if (lot->GetState() == kLotStateEmpty) {
+            SetEmptyLotBaseTexture(lot);
+        }
     }
     for (cSC4Lot* lot : lots) lot->Release();
     strays(gone);
