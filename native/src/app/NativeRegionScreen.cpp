@@ -948,14 +948,15 @@ public:
         cISC4Region* region = ActiveRegion();
         const std::string directory = ActiveRegionDirectory();
         if (!region || directory.empty()) return false;
+        // the 512 city's save goes with the split, once the region's bitmap is written (a failed write leaves the city)
+        cRZString save;
         cRZAutoRefCount<cISC4RegionalCity>* holder = region->GetCity(x, z);
         if (holder && holder->get()) {
-            cISC4RegionalCity* object = holder->get();
-            region->DeleteCity(holder);   // its save goes with it (the holder dangles from here)
-            g_adapters.erase(object);
+            Concrete(holder->get())->GetCitySaveFilePath(save);
+            g_adapters.erase(holder->get());   // the region reads its cities anew below
         }
         region->Shutdown();
-        const bool split = native::SplitHugeTile(directory, x, z);
+        const bool split = native::SplitHugeTile(directory, x, z, save.ToChar());
         region->Init();
         return split;
     }
