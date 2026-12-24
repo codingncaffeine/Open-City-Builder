@@ -1,6 +1,7 @@
 // cSC43DRender (src/sc4/Render3D.*): lifecycle, reference counting, interface queries, static driver plumbing, Init /
 // Shutdown, render properties, clip / camera wiring, view-object lists, dirty rectangles, backing-store flags, screen
 // shake and the stream round trip, against a recording driver and host.
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -55,8 +56,10 @@ struct FakeStore final : gd::IBackingStore {
         lastSaveDstX = dstX;
         lastSaveDstY = dstY;
     }
+    std::vector<std::array<int, 6>> restoreLog;   // every restore: source x, y, width, height, destination x, y
     void RestoreToFrame(int srcX, int srcY, int w, int h, int dstX, int dstY) override {
         ++restores;
+        restoreLog.push_back({srcX, srcY, w, h, dstX, dstY});
         lastRestoreSrcX = srcX;
         lastRestoreSrcY = srcY;
         lastRestoreWidth = w;
@@ -887,6 +890,42 @@ int main() {
         CHECK(!render->AttemptTranslatedViewUpdate(400, 0));
         CHECK(render->DirtyRectangleCount() == 0);
         CHECK(!render->BackingStoreValid());
+        // A picture tiled over the screen is not drawn into the strips a scroll uncovers: the stored view goes down where it
+        // was first, then the moved block over it.
+        CHECK(render->SetBackgroundPicture(0x1234, 64, 64, false));
+        render->EnableBackgroundPicture(true);
+        store.restoreLog.clear();
+        render->DoTranslatedViewUpdate(8, -4);
+        CHECK(store.restoreLog.size() == 2);
+        if (store.restoreLog.size() == 2) {
+            CHECK((store.restoreLog[0] == std::array<int, 6>{0, 0, 400, 300, 0, 0}));
+            CHECK((store.restoreLog[1] == std::array<int, 6>{8, 4, 392, 296, 0, 0}));
+        }
+        CHECK(render->SetBackgroundPicture(0u, 0, 0, false));
+        // A screen shake of 10 pixels down (Windows 0x007c38d0): the stored view where it was, then its top 290 rows
+        // written 10 rows down.
+        {
+            cSC4ShakeDescription sine;
+            sine.duration = 10.0f;
+            sine.fadeOut = 2.0f;
+            sine.amplitudeCurve = {1.0f};
+            sine.rateCurve = {16.0f};
+            sine.aspect = 1.0f;
+            sine.pattern = 1;
+            render->StartScreenShake(sine, nullptr);
+            render->GetDrawContext()->SetZoomAndRotation(5, 0);
+            render->SetShakeOffsetsAt(1.0f);
+            float x = 0, y = 0;
+            render->GetShakeOffsets(x, y);
+            CHECK(x == 0.0f && y == 10.0f);
+            store.restoreLog.clear();
+            render->RestoreBackingStore();
+            CHECK(store.restoreLog.size() == 2);
+            if (store.restoreLog.size() == 2) {
+                CHECK((store.restoreLog[0] == std::array<int, 6>{0, 0, 400, 300, 0, 0}));
+                CHECK((store.restoreLog[1] == std::array<int, 6>{0, 0, 400, 290, 0, 10}));
+            }
+        }
         CHECK(render->Shutdown());
         CHECK(render->Release() == 0);
     }
