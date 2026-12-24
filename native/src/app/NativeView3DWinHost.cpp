@@ -79,6 +79,7 @@
 #include "gz/WinUtils.h"
 #include "rz/cRZSysServPtr.h"
 #include "rz/LanguageManager.h"
+#include "sc4/SC4Utilities.h"
 #include "sc4/SLBuffer.h"
 #include "gz/WinBtn.h"
 #include "sc4/SC4UI.h"
@@ -249,15 +250,11 @@ template <class T> T* CityComponentAs(CityComponent c, std::uint32_t clsid) {
     serializable->Release();
     return out;
 }
-// "1,234,567": the thousands separator of the English locale (RZ::LM() string 0, vslot 0x90).
-std::string GroupDigits(std::int64_t value) {
-    const bool negative = value < 0;
-    std::string digits = std::to_string(negative ? -value : value), out;
-    for (std::size_t i = 0; i < digits.size(); ++i) {
-        if (i && (digits.size() - i) % 3 == 0) out += ',';
-        out += digits[i];
-    }
-    return negative ? "-" + out : out;
+// The language manager's utility for the game's language (RZ::LM() -> GetLanguageUtility(0), borrowed): it writes the dates and
+// numbers the way that language does.
+cIGZLanguageUtility* LanguageUtility() {
+    cRZSysServPtr<cIGZLanguageManager, kGZSID_cRZLanguageManager, kGZIID_cIGZLanguageManager> languages;
+    return languages ? languages->GetLanguageUtility(0) : nullptr;
 }
 // SL::spSimulator as the view sees it (+0x238): the city's cSC4Simulator. The view's hidden pause is the simulator's HiddenPause
 // (vslots 0x50 / 0x68), the speed buttons its Pause / Resume / SetSimSpeed.
@@ -788,8 +785,8 @@ struct StubView3DWin final : IView3DWinHost {
         point.z = xyz[2];
         return true;
     }
-    bool PopupModalDialogsSafe() override { return ActiveWinMgr() && ActiveWinMgr()->modalDialogs; }
-    bool PopupModalDialogsEnabled() override { return ActiveWinMgr() && ActiveWinMgr()->modalDialogs; }
+    bool PopupModalDialogsSafe() override { return native::PopupDialogsSafe(); }
+    bool PopupModalDialogsEnabled() override { return native::PopupDialogsEnabled(); }
     bool KeepSimulatorRunningWhileViewMoves() override { return native::BuiltinModOn("viewmovesim"); }
     bool MayorModeTerraforming() override { return native::BuiltinModOn("mayorterraform"); }
     std::uint32_t SimulationFrameCounter() override { return {}; }
@@ -900,12 +897,9 @@ struct StubView3DWin final : IView3DWinHost {
     void AmbientLightChanged() override { native::UpdateAmbientLightLevel(); }
     int CityPopulation() override { auto* r = CityComponentAs<cSC4ResidentialSimulator>(CityComponent::ResidentialSimulator, kGZCLSID_cSC4ResidentialSimulator); return r ? r->GetPopulation() : 0; }
     std::int64_t CityFunds() override { auto* b = CityComponentAs<cSC4BudgetSimulator>(CityComponent::BudgetSimulator, kGZCLSID_cSC4BudgetSimulator); return b ? b->GetTotalFunds() : 0; }
-    void FormatNumber(std::int64_t value, cIGZString& out) override { out.AssignFromCString(GroupDigits(value).c_str()); }
-    // SC4MakeMoneyString: the simoleon sign and the grouped amount ("§1,290,385", "-§500")
-    void MakeMoneyString(std::int64_t value, cIGZString& out) override {
-        const std::string grouped = GroupDigits(value < 0 ? -value : value);
-        out.AssignFromCString(((value < 0 ? "-\xc2\xa7" : "\xc2\xa7") + grouped).c_str());   // UTF-8, as the fonts decode
-    }
+    // the language utility's MakeNumberString (vslot 0x90)
+    void FormatNumber(std::int64_t value, cIGZString& out) override { if (cIGZLanguageUtility* utility = LanguageUtility()) utility->MakeNumberString(value, out); }
+    void MakeMoneyString(std::int64_t value, cIGZString& out) override { sc4::SC4MakeMoneyString(value, out); }
     bool SimulationDate(int& day, int& month, int& year, int& startYear) override {
         auto* simulator = CityComponentAs<cSC4Simulator>(CityComponent::Simulator, kGZCLSID_cSC4Simulator);
         if (!simulator) return false;
@@ -915,12 +909,11 @@ struct StubView3DWin final : IView3DWinHost {
         startYear = static_cast<int>(start.Year());
         return true;
     }
-    // RZ::LM() vslot 0x50 (the English short date): "Jan 1, 00"
+    // Windows 0x007ea7b1: the language utility's MakeDateString with the numeric layout (format 0): "3/8/19" in English
     void FormatDate(int day, int month, int year, cIGZString& out) override {
-        static const char* const kMonths[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
-        char text[32];
-        std::snprintf(text, sizeof text, "%s %d, %02d", kMonths[(month >= 1 && month <= 12) ? month - 1 : 0], day, year);
-        out.AssignFromCString(text);
+        if (cIGZLanguageUtility* utility = LanguageUtility())
+            utility->MakeDateString(static_cast<std::uint32_t>(month), static_cast<std::uint32_t>(day), static_cast<std::uint32_t>(year), out,
+                                    cIGZLanguageUtility::kDateNumeric);
     }
     std::uint32_t MakeNativeColor(std::uint8_t r, std::uint8_t g, std::uint8_t b) override { return 0xff000000u | (std::uint32_t(r) << 16) | (std::uint32_t(g) << 8) | b; }
     // RZ::WCM() vslot 0x28: the window control manager's font of that style (borrowed)
@@ -1146,7 +1139,7 @@ public:
         population = static_cast<int>(residential->GetPopulation());
         return true;
     }
-    void FormatNumber(long value, cIGZString& out) override { out.AssignFromCString(GroupDigits(value).c_str()); }
+    void FormatNumber(long value, cIGZString& out) override { if (cIGZLanguageUtility* utility = LanguageUtility()) utility->MakeNumberString(value, out); }
     // #Region# (i386 0x0003ea72): SL::spSC4 vslot 0x88 GetRegion -> its name.
     bool GetRegionName(cIGZString& out) override {
         cISC4Region* region = SL::spSC4 ? SL::spSC4->GetRegion() : nullptr;
@@ -1163,8 +1156,8 @@ class AdvisorPopupHost final : public sc4::IAdvisorPopupTrackerHost {
     static bool Debug() { static const bool on = std::getenv("SC4_POPUPDEBUG") != nullptr; return on; }
 public:
     cIGZMessageServer2* Messages() override { return SL::spMS2; }
-    bool PopupModalDialogsSafe() override { return ActiveWinMgr() && ActiveWinMgr()->modalDialogs; }
-    bool PopupModalDialogsEnabled() override { return ActiveWinMgr() && ActiveWinMgr()->modalDialogs; }
+    bool PopupModalDialogsSafe() override { return native::PopupDialogsSafe(); }
+    bool PopupModalDialogsEnabled() override { return native::PopupDialogsEnabled(); }
     bool AdvisorPopupsPreferenceEnabled() override {
         cSC4App* app = BootApplication();
         const std::uint8_t* prefs = app ? app->GetPreferences() : nullptr;

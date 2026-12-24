@@ -609,7 +609,7 @@ public:
 // nSC4UI's services: the script window builder and the window manager (the default host reaches for engine globals the app lacks)
 class UiHost final : public nSC4UI::INSC4UIHost {
 public:
-    bool PopupModalDialogsEnabled() override { return gMgr && gMgr->modalDialogs; }
+    bool PopupModalDialogsEnabled() override { return native::PopupDialogsEnabled(); }
     bool LoadExemplarString(cIGZString& out, sc4::cISCPropertyHolder* holder, std::uint32_t property, sc4::cSCStringDetokenizer* detokenizer) override {
         return native::LoadExemplarString(out, holder, property, detokenizer);
     }

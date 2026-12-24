@@ -314,7 +314,7 @@ public:
 // nSC4UI's services: the script window builder and the window manager (the default host reaches for engine globals the app lacks)
 class UiHost final : public nSC4UI::INSC4UIHost {
 public:
-    bool PopupModalDialogsEnabled() override { return gMgr && gMgr->modalDialogs; }
+    bool PopupModalDialogsEnabled() override { return gMgr && gMgr->modalDialogs && SL::spSC4 && SL::spSC4->GetPopupDialogsEnabled(); }
     bool LoadExemplarString(cIGZString&, sc4::cISCPropertyHolder*, std::uint32_t, sc4::cSCStringDetokenizer*) override { return false; }
     void MakeNumberString(std::int64_t value, cIGZString& out) override { char t[32]; std::snprintf(t, sizeof t, "%lld", (long long)value); out.AssignFromCString(t); }
     cIGZWinMgr* WindowManager() override { return gMgr.get(); }
