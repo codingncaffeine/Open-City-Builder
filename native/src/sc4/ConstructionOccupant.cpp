@@ -874,35 +874,13 @@ void cSC4ConstructionOccupant::RepositionSparks() {
             sideIterator.Reset(true);
             if (!sideIterator.Next(side)) side = 0;
         }
-        const float gaussianX = static_cast<float>(random->RandomDoubleRangeGaussianFast(roofBounds_.min[0],
-                                                                                         roofBounds_.max[0]));
-        const float gaussianZ = static_cast<float>(random->RandomDoubleRangeGaussianFast(roofBounds_.min[2],
-                                                                                         roofBounds_.max[2]));
-        const float gaussianY = static_cast<float>(random->RandomDoubleRangeGaussianFast(roofBounds_.min[1],
-                                                                                         roofBounds_.max[1]));
+        // Windows 0x005cfe20: two draws a spark, the coordinate along its face and then the height. Faces 0 and 2 are the
+        // minimum and maximum Z, faces 1 and 3 the maximum and minimum X.
+        const int along = (side & 1) ? 2 : 0, fixed = 2 - along;
         float position[3] = {0, 0, 0};
-        switch (side) {
-            case 0:
-                position[0] = gaussianX;
-                position[1] = gaussianY;
-                position[2] = roofBounds_.min[2];
-                break;
-            case 1:
-                position[0] = roofBounds_.max[0];
-                position[1] = gaussianY;
-                position[2] = gaussianZ;
-                break;
-            case 2:
-                position[0] = gaussianX;
-                position[1] = gaussianY;
-                position[2] = roofBounds_.max[2];
-                break;
-            default:
-                position[0] = roofBounds_.min[0];
-                position[1] = gaussianY;
-                position[2] = gaussianZ;
-                break;
-        }
+        position[along] = static_cast<float>(random->RandomDoubleRangeGaussianFast(roofBounds_.min[along], roofBounds_.max[along]));
+        position[fixed] = (side == 1 || side == 2) ? roofBounds_.max[fixed] : roofBounds_.min[fixed];
+        position[1] = static_cast<float>(random->RandomDoubleRangeGaussianFast(roofBounds_.min[1], roofBounds_.max[1]));
         spark->SetPosition(position);
         spark->StartEffect(true);
     }
