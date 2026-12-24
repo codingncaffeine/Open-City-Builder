@@ -280,11 +280,12 @@ void cSC4PropOccupant::SetPropTimerState(std::uint32_t mask, bool on) {
     timerBits_ = static_cast<std::uint8_t>(on ? (before | mask) : (before & ~mask));
     const bool wasAll = (before & 0xf) == 0xf, isAll = (timerBits_ & 0xf) == 0xf;
     if (wasAll == isAll) return;
+    // Windows 0x005eca50: the last timer to allow the prop turns it on (state 0) when its chance draw passes; a timer that
+    // stops allowing it turns it off (state 1)
     if (isAll) {
-        // all timers allow it: show the prop, subject to its random chance
-        if (g_host && g_host->RandomPercent() < randomChance_) PlaceInRenderer(true);
+        if (g_host && g_host->RandomPercent() < randomChance_) SetState(0);
     } else {
-        PlaceInRenderer(false);
+        SetState(1);
     }
 }
 
