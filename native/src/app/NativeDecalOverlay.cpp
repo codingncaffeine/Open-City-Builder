@@ -202,8 +202,13 @@ public:
                         if (water && g_terrain->GetAltitudeAtVertex(x, z) >= sea && g_terrain->GetAltitudeAtVertex(x + 1, z) >= sea &&
                             g_terrain->GetAltitudeAtVertex(x, z + 1) >= sea && g_terrain->GetAltitudeAtVertex(x + 1, z + 1) >= sea)
                             continue;
+                        // the terrain's own two triangles of the cell (DrawRect, Windows 0x00735720, draws the terrain's mesh:
+                        // its index table at 0x00752b48 picks the diagonal by the cell's flipped flag)
                         const Vertex a = vertex(x, z), b = vertex(x + 1, z), c = vertex(x, z + 1), d = vertex(x + 1, z + 1);
-                        triangles.insert(triangles.end(), {a, b, c, b, d, c});
+                        if (g_terrain->IsTriangulationFlipped(static_cast<std::uint32_t>(x), static_cast<std::uint32_t>(z)))
+                            triangles.insert(triangles.end(), {a, b, c, b, d, c});
+                        else
+                            triangles.insert(triangles.end(), {a, b, d, a, d, c});
                     }
                 if (triangles.empty()) continue;
                 if (!begun) {
