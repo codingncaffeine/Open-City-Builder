@@ -3276,6 +3276,9 @@ void cSC4View3DWin::HandleButtonActivated(cIGZWin* sender, cGZMessage& message) 
                     InvokeSecondaryMenu(0xaa356502u, 0xca35cbedu, 0xa9ed5617u);
                     UpdateDayNightButtons();
                     break;
+                case 0xca35cb74u: case 0xca35cb76u: case 0xca35cb78u:   // its three choices (Windows 0x007f5160)
+                    DoDayNightMenu(button);
+                    break;
                 case 0xab9537b7u:                                       // the signs palette, its toggle following the prop developer
                     if (!sender) break;
                     InvokeTertiaryMenu(0xcb95403eu, 0xab954023u, 0xab9537b7u);
@@ -3863,6 +3866,9 @@ void cSC4View3DWin::DoPreCityInit() {
 // deleted at its end.
 void cSC4View3DWin::DoPostCityInit() {
     UpdateProgressMessage();
+    // Windows 0x007ed101: the view goes behind the other windows of its parent and a click no longer pulls it to the front
+    SendToBack();
+    SetFlag(kWinFlag800, false);
     if (!simulatorToPause_ && host_) {
         simulatorToPause_ = host_->Simulator();
         if (simulatorToPause_) simulatorToPause_->AddRef();

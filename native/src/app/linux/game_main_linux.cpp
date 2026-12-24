@@ -2346,6 +2346,7 @@ int RunScenario(const std::string& path) {
             words >> id;
             sc4::cSC4View3DWin* view = gAppWindow ? gAppWindow->View3D() : nullptr;
             if (!view) { std::printf("daynight: no city view\n"); continue; }
+            if (id.empty()) { std::printf("daynight: visual time mode %d\n", native::NativeVisualTimeMode()); continue; }   // no id: only the report
             view->DoDayNightMenu(static_cast<std::uint32_t>(std::strtoul(id.c_str(), nullptr, 16)));
             std::printf("daynight %s -> visual time mode %d\n", id.c_str(), native::NativeVisualTimeMode());
         } else if (command == "clock") {   // clock: the city clock's game time and whether it is paused or hidden-paused
