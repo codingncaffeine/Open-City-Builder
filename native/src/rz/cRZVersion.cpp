@@ -1,12 +1,16 @@
 #include "rz/cRZVersion.h"
 #include "platform/SimClock.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
 #if defined(_WIN32)
 #include "ocb_windows.h"
+#if defined(__x86_64__) || defined(__i386__)
+#include <x86intrin.h>
+#endif
 #else
 #include <unistd.h>
 #endif
@@ -82,6 +86,20 @@ public:
             }
         }
         return best;
+#elif defined(_WIN32) && (defined(__x86_64__) || defined(__i386__))
+        // As the original does (Windows 0x00892ea0): the processor's cycle counter timed against the system's counter, here
+        // over a fiftieth of a second, once.
+        static const std::uint64_t measured = [] {
+            LARGE_INTEGER perSecond{}, start{}, now{};
+            if (!QueryPerformanceFrequency(&perSecond) || perSecond.QuadPart <= 0) return std::uint64_t{0};
+            QueryPerformanceCounter(&start);
+            const std::uint64_t first = __rdtsc();
+            do QueryPerformanceCounter(&now);
+            while (now.QuadPart - start.QuadPart < perSecond.QuadPart / 50);
+            const std::uint64_t cycles = __rdtsc() - first;
+            return cycles * static_cast<std::uint64_t>(perSecond.QuadPart) / static_cast<std::uint64_t>(now.QuadPart - start.QuadPart);
+        }();
+        return measured;
 #else
         return 0;
 #endif
