@@ -408,11 +408,11 @@ bool cSC4View3DWin::SetZoomAndRotation(int zoom, int rotation) {
     return changed;
 }
 
-bool cSC4View3DWin::ProcessCommand(std::uint32_t command, cIGZCommandParameterSet&, cIGZCommandParameterSet& out) {   // 0x10078e2e0
-    // The commands that read parameters take them from the second set: parameter 0 / 1 as bools (vslot 0x50), parameter 0 as the
-    // lot of 0xec3e82f8 (vslot 0x258).
-    cIGZVariant* first = out.GetParameterCount() > 0 ? out.GetParameter(0) : nullptr;
-    cIGZVariant* second = out.GetParameterCount() > 1 ? out.GetParameter(1) : nullptr;
+bool cSC4View3DWin::ProcessCommand(std::uint32_t command, cIGZCommandParameterSet& in, cIGZCommandParameterSet&) {   // Windows 0x007f1c10
+    // The commands that read parameters take them from the first set, the one a shortcut's numbers arrive in: parameter 0 / 1 as
+    // bools (save 0x007f2d1d, region 0x007f2d72, quit 0x007f2de7), parameter 0 as the lot of 0xec3e82f8 (0x007f31f8).
+    cIGZVariant* first = in.GetParameterCount() > 0 ? in.GetParameter(0) : nullptr;
+    cIGZVariant* second = in.GetParameterCount() > 1 ? in.GetParameter(1) : nullptr;
     const bool param0 = first && first->GetValBool();
     const bool param1 = second && second->GetValBool();
     const std::uint32_t item = first ? first->AsUint32() : 0;   // vslot 0x258: the stored word, no conversion
