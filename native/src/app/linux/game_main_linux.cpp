@@ -11,6 +11,11 @@
 #include "platform/SystemInfo.h"
 #if defined(_WIN32)
 #include "ocb_windows.h"
+// On a laptop with two graphics cards the drivers hand the dedicated one to a program that exports these two values.
+extern "C" {
+__declspec(dllexport) DWORD NvOptimusEnablement = 1;
+__declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
+}
 #endif
 #include <deque>
 #include <SDL3/SDL.h>
