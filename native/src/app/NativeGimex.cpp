@@ -395,10 +395,21 @@ bool DecodeGif(const std::vector<std::uint8_t>& data, Stream& s) {
             }
             return true;
         };
-        // rows in file order, or the four interlaced passes; the passes count from the image's own top, as the original does
+        // Rows in file order, or the four interlaced passes as the original walks them (0x00a07c84): a pass ends at the image's
+        // height and the next one starts at half of its step. For an image of two to four rows that start, row 4, is below the
+        // image, and on a screen of that few rows it is below the picture too: the original writes that row past the picture's
+        // memory. Here its pixels are read and dropped.
         int y = top, step = 8;
+        std::vector<std::uint8_t> dropped;
         for (int line = 0; line < height; ++line) {
-            if (!row(s.bgra.data() + static_cast<std::size_t>(y) * screenWidth + left, width)) return false;
+            std::uint8_t* out = nullptr;
+            if (y < screenHeight) {
+                out = s.bgra.data() + static_cast<std::size_t>(y) * screenWidth + left;
+            } else {
+                dropped.assign(static_cast<std::size_t>(width), 0);
+                out = dropped.data();
+            }
+            if (!row(out, width)) return false;
             if (!(flags & 0x40)) {
                 ++y;
             } else {
