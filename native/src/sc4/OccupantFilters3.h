@@ -33,15 +33,33 @@ class cSC4ActiveFireOccupantFilter : public cSC4OccupantFilter {
 public:
     bool IsOccupantIncluded(cISC4Occupant* occupant) override;
 };
-// Props, buildings, flora and the four vehicle/pedestrian types the ambience manager listens to. A bare counted object
-// (count at +8, interface 0x46a80026), not serializable.
+// The occupants the ambience manager's tick walk hears (Windows vtable 0x00a93640, the types at 0x004e8300): props, buildings,
+// flora, network pieces and three kinds of automata. A bare counted object (interface 0x46a80026), not serializable. Defined
+// here in full: the game links it without this header's source file.
 class cSC4AudioAmbienceManagerOccupantFilter final : public cISC4OccupantFilter {
 public:
-    bool QueryInterface(std::uint32_t iid, void** out) override;
+    bool QueryInterface(std::uint32_t iid, void** out) override {
+        if (iid != 1 && iid != 0x46a80026) return false;
+        *out = this;
+        AddRef();
+        return true;
+    }
     std::uint32_t AddRef() override { return ++refCount_; }
-    std::uint32_t Release() override;
+    std::uint32_t Release() override {
+        if (refCount_ > 1) return --refCount_;
+        delete this;
+        return 0;
+    }
     bool IsOccupantIncluded(cISC4Occupant* occupant) override { return IsOccupantTypeIncluded(occupant->GetType()); }
-    bool IsOccupantTypeIncluded(std::uint32_t type) override;
+    bool IsOccupantTypeIncluded(std::uint32_t type) override {
+        switch (type) {
+            case 0x897f7ec2: case kOccupantTypeProp: case kOccupantTypeNetwork: case 0xc7cc75f1:
+            case 0x278128a0: case 0x480e6151: case 0x74758926:
+                return true;
+            default:
+                return false;
+        }
+    }
     bool IsPropertyHolderIncluded(cISCPropertyHolder*) override { return true; }
 private:
     std::uint32_t refCount_ = 0;

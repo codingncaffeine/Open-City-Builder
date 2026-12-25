@@ -414,12 +414,12 @@ struct FakeOccupantManager : sc4::cISC4OccupantManager {
     }
 };
 
-// The two occupant filters the manager keeps (+0x48 tick walk, +0x190 industrial population): the
-// recovered cSC4AudioAmbienceManagerOccupantFilter accepts everything and so does this fake.
-struct FakeOccupantFilter final : sc4::cISC4OccupantFilter {
+// The industrial population filter the manager asks the framework for (+0x190). The tick walk's filter (+0x48) is the
+// manager's own class and needs no fake.
+struct FakeOccupantFilter final : sc4::cIAmbienceOccupantFilter {   // stands for the industrial filter the framework makes
     int refs = 0;
     bool QueryInterface(std::uint32_t iid, void** out) override {
-        if (iid == 1 || iid == 0x46a80026) { *out = static_cast<sc4::cISC4OccupantFilter*>(this); AddRef(); return true; }
+        if (iid == 1 || iid == 0x4a40074c) { *out = static_cast<sc4::cIAmbienceOccupantFilter*>(this); AddRef(); return true; }
         return false;
     }
     std::uint32_t AddRef() override { return static_cast<std::uint32_t>(++refs); }
@@ -427,9 +427,9 @@ struct FakeOccupantFilter final : sc4::cISC4OccupantFilter {
         if (--refs <= 0) { delete this; return 0; }
         return static_cast<std::uint32_t>(refs);
     }
-    bool IsOccupantIncluded(sc4::cISC4Occupant*) override { return true; }
-    bool IsOccupantTypeIncluded(std::uint32_t) override { return true; }
-    bool IsPropertyHolderIncluded(sc4::cISCPropertyHolder*) override { return true; }
+    bool Init() override { return true; }
+    bool Shutdown() override { return true; }
+    bool IsTrueOccupant(sc4::cISC4Occupant*) override { return true; }
 };
 
 // ---------------------------------------------------------------- ambience filters (for the layers)
@@ -881,10 +881,13 @@ void TestTuningAndLayers() {
     CHECK(f.layerHost.exemplarInstances[0] == 0x111 && f.layerHost.exemplarInstances[1] == 0x222);
     CHECK(f.server.added.size() == 12 + 2);           // the two layers registered for the reload message
     CHECK(f.host.tickServices.size() == 1);
-    // Init creates the industrial filter (+0x190); the init message creates the tick filter (+0x48)
-    // through the same factory (the original allocates that one with new, see the header)
-    CHECK(f.host.createCalls.size() == 2);
+    // Init creates the industrial filter (+0x190) through the framework; the init message makes the tick filter (+0x48)
+    // itself: the seven kinds of occupants the layers hear, and no other
+    CHECK(f.host.createCalls.size() == 1);
     CHECK(manager->TickFilter() != nullptr);
+    for (std::uint32_t type : {0x897f7ec2u, 0x278128a0u, 0x480e6151u, 0x74758926u, 0xa823821eu, 0xc772bf98u, 0xc7cc75f1u})
+        CHECK(manager->TickFilter()->IsOccupantTypeIncluded(type));
+    CHECK(!manager->TickFilter()->IsOccupantTypeIncluded(0x69d25c5fu) && !manager->TickFilter()->IsOccupantTypeIncluded(0));
     CHECK(manager->Stage() == 0);
     // this is the first attention-rect update of the process: the previous rect is seeded with it
     CHECK_EQ(manager->PreviousCells()[0], manager->CurrentCells()[0]);
@@ -1030,7 +1033,7 @@ void TestOccupantMessages() {
     insert.unknown = &occupant;
     occupant.AddRef();     // the message holds a reference
     CHECK(manager->DoMessage(&insert));
-    CHECK_EQ(manager->GetIndustrialPopulation(), 1u);      // every occupant counts (the filter ignores its argument)
+    CHECK_EQ(manager->GetIndustrialPopulation(), 1u);      // the fake industrial filter takes every occupant
     CHECK_EQ(manager->AlarmCount(), 2u);                   // one alarm per alarm sound id
     // 0xea451903 (start) then 0xca45190f (position) for the main sound and for the second sound
     CHECK(f.host.sound.posted.size() == 4);
