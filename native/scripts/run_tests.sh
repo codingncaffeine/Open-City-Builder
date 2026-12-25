@@ -1,8 +1,9 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Build and run every recovered-code test from scratch, the way the game is built (clang + libc++), with ASan + UBSan and
 # LeakSanitizer on: a leak fails its test like a failed check. Objects shared by several tests are compiled once; tests
 # build and run in parallel. Usage: scripts/run_tests.sh [NAME...]   (JOBS=n sets the parallelism: a quarter of the cores)
 set -u
+if (( BASH_VERSINFO[0] < 5 )); then echo "run_tests.sh needs bash 5 or newer (a Mac ships 3.2: brew install bash)" >&2; exit 1; fi
 cd "$(dirname "$0")/.."
 OUT="${TMPDIR:-/tmp}/sc4-tests"
 if [ $# -eq 0 ]; then rm -rf "$OUT"; fi
@@ -35,6 +36,9 @@ T=scripts/tests; S=src
 # the real Lua 5.0 library and the compiled-in compatibility script, for the tests that run scripts (lua_reallua)
 bash scripts/build_lua50.sh || exit 1
 LUA50="-I../third_party/lua-5.0.2/include -I../third_party/lua-5.0.2/src -Ibuild/generated build/lua50/liblua50.a"
+# app_nativegimex's libpng and libjpeg: a Mac has them in no default folder, so pkg-config says where they are
+PNG_JPEG="-lpng -ljpeg"
+if [ "$(uname)" = Darwin ]; then flags=$(pkg-config --cflags --libs libpng libjpeg 2>/dev/null) && PNG_JPEG=$flags; fi
 declare -a TESTS=(
  "layout:$T/audio_snd_layout_test.cpp"
  "gz_date:$T/gz_date_test.cpp $S/gz/cGZDate.cpp $S/rz/cRZDate.cpp"
@@ -278,7 +282,7 @@ declare -a TESTS=(
  "gz_filesystem:$T/gz_filesystem_test.cpp $S/gz/FileSystem.cpp $S/rz/cRZDirectory.cpp $S/gz/FileFind.cpp $S/rz/cRZFile.cpp $S/rz/cRZIniFile.cpp $S/rz/RZStringUtils.cpp $S/rz/cRZString.cpp $S/rz/RZConvert.cpp $S/rz/CharLength.cpp $S/rz/nRZHash.cpp $S/platform/MacTools.cpp $S/rz/cRZUnknownList.cpp"
  "app_nativemovie:$T/app_nativemovie_test.cpp $S/app/NativeMovie.cpp"
  "app_modrules:$T/app_modrules_test.cpp $S/app/ModRules.cpp $S/app/BuiltinModList.cpp $S/app/CamRules.cpp"
- "app_nativegimex:$T/app_nativegimex_test.cpp $S/app/NativeGimex.cpp $S/gz/GimexReaderWriter.cpp $S/gz/GimexFactory.cpp $S/gz/Buffer.cpp $S/gz/cGZPersistResourceManager.cpp $S/gz/cGZPersistResourceKeyList.cpp $S/gz/GZCOMDirector.cpp $S/gz/RZServices.cpp $S/rz/cRZFile.cpp $S/rz/cRZString.cpp $S/rz/cRZCOMDllDirector.cpp $S/rz/cRZPath.cpp -lpng -ljpeg"
+ "app_nativegimex:$T/app_nativegimex_test.cpp $S/app/NativeGimex.cpp $S/gz/GimexReaderWriter.cpp $S/gz/GimexFactory.cpp $S/gz/Buffer.cpp $S/gz/cGZPersistResourceManager.cpp $S/gz/cGZPersistResourceKeyList.cpp $S/gz/GZCOMDirector.cpp $S/gz/RZServices.cpp $S/rz/cRZFile.cpp $S/rz/cRZString.cpp $S/rz/cRZCOMDllDirector.cpp $S/rz/cRZPath.cpp $PNG_JPEG"
  "gz_gimexreaderwriter:$T/gz_gimexreaderwriter_test.cpp $S/gz/GimexReaderWriter.cpp $S/gz/GimexFactory.cpp $S/gz/cGZPersistResourceManager.cpp $S/gz/cGZPersistResourceKeyList.cpp $S/gz/GZCOMDirector.cpp $S/gz/RZServices.cpp $S/rz/cRZFile.cpp $S/rz/cRZString.cpp $S/rz/cRZCOMDllDirector.cpp $S/rz/cRZPath.cpp"
  "sc4_dialogwinprocs:$T/sc4_dialogwinprocs_test.cpp $S/sc4/DialogWinProcs.cpp $S/gz/GZCOMDirector.cpp $S/gz/RZServices.cpp $S/rz/cRZString.cpp $S/rz/cRZCOMDllDirector.cpp $S/gz/cGZPersistResourceManager.cpp $S/gz/cGZPersistResourceKeyList.cpp $S/rz/cRZFile.cpp $S/sc4/WinLocationSaver.cpp"
  "sc4_buildingselectwinproc:$T/sc4_buildingselectwinproc_test.cpp $S/sc4/BuildingSelectWinProc.cpp $S/gz/WinUtils.cpp $S/rz/cRZString.cpp"

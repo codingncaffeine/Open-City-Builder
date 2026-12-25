@@ -277,9 +277,11 @@ int main() {
             if (name == "English" || name == "German") CHECK(languages->CanSwitchToLanguage(id));
             if (name == "French") CHECK(!languages->CanSwitchToLanguage(id));
         }
-        // the folder and the ".DAT" match without regard to case, as on the PC's file system
+        // the folder and the ".DAT" match without regard to case, as on the PC's file system. A disk that ignores case itself
+        // (a Mac's usual one) finds the folder under the name it was asked for and gives that name back.
+        const std::string ukFolder = std::filesystem::exists(root + "/DATA") ? "UKEnglsh" : "ukenglsh";
         CHECK(languages->CanSwitchToLanguage(2));
-        CHECK(SC4FolderNameOnDisk(root + "/Data/", "UKEnglsh") == "ukenglsh");
+        CHECK(SC4FolderNameOnDisk(root + "/Data/", "UKEnglsh") == ukFolder);
         CHECK(SC4FolderNameOnDisk(root + "/Data/", "German") == "German");
         CHECK(SC4FolderNameOnDisk(root + "/Data/", "Swedish") == "Swedish");   // nothing on disk: the name as asked
         {
@@ -287,7 +289,7 @@ int main() {
             languages->SetCurrentLanguage(2);
             cRZString data;
             a->GetDataDirectory(data, 0);
-            CHECK(std::string(data.ToChar()) == root + "/Data/ukenglsh/");
+            CHECK(std::string(data.ToChar()) == root + "/Data/" + ukFolder + "/");
             languages->SetCurrentLanguage(current);
         }
         CHECK(languages->GetCurrentLanguage() == a->Preferences().Get<std::uint32_t>(sc4::prefs::kLanguageId));
