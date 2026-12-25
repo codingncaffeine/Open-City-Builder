@@ -2033,21 +2033,24 @@ void SortModelList(cSC4ModelSortElement* list, int count, bool frontToBack) {
 
 namespace {
 
-// The depth key the two view draws build for one element (0x100764240 / 0x100764c54): the element's projected half
-// extent plus its projected centre, rounded to 1/65535, mixed with the model's own sort value (vslot 0x88):
+// The depth key the two view draws build for one element (Windows 0x007c2eb0): the element's projected middle plus half of
+// its projected size, each axis' share of the size taken as a positive amount, rounded to 1/65535. withSortValue mixes in the
+// model's own sort value (vslot 0x88), as the static view and the first dynamic list do (0x007c7510, 0x007c7ac8):
 // key = round(value * 65535) + (sortValue & 0xffff0000) + sortValue * 0x10000.
-std::uint32_t ModelSortKey(const SC43DGridElement& element, const float* projection) {
-    const float extentX = std::fabs(element.boundsMaxX - element.boundsMinX) * projection[0];
-    const float extentY = std::fabs(element.boundsMaxY - element.boundsMinY) * projection[1];
-    const float extentZ = std::fabs(element.boundsMaxZ - element.boundsMinZ) * projection[2];
-    const float centreX = (element.boundsMinX + element.boundsMaxX) * 0.5f * projection[0];
-    const float centreY = (element.boundsMinY + element.boundsMaxY) * 0.5f * projection[1];
-    const float centreZ = (element.boundsMinZ + element.boundsMaxZ) * 0.5f * projection[2];
-    const float value = (extentX + extentY + extentZ) * 0.5f + (centreX + centreY) + centreZ + projection[3];
+std::uint32_t ModelSortKey(const SC43DGridElement& element, const float* projection, bool withSortValue) {
+    const float extentX = std::fabs((element.boundsMaxX - element.boundsMinX) * projection[0]);
+    const float extentY = std::fabs((element.boundsMaxY - element.boundsMinY) * projection[1]);
+    const float extentZ = std::fabs((element.boundsMaxZ - element.boundsMinZ) * projection[2]);
+    const float middleX = (element.boundsMinX + element.boundsMaxX) * 0.5f * projection[0];
+    const float middleY = (element.boundsMinY + element.boundsMaxY) * 0.5f * projection[1];
+    const float middleZ = (element.boundsMinZ + element.boundsMaxZ) * 0.5f * projection[2];
+    const float value = (extentX + extentY + extentZ) * 0.5f + (middleX + middleY) + middleZ + projection[3];
     std::int32_t key = RoundToInt(value * 65535.0f);
-    std::uint32_t sortValue = 0;
-    if (element.model) element.model->GetSortValue(sortValue);
-    key += static_cast<std::int32_t>((sortValue & 0xffff0000u) + (sortValue << 16));
+    if (withSortValue) {
+        std::uint32_t sortValue = 0;
+        if (element.model) element.model->GetSortValue(sortValue);
+        key += static_cast<std::int32_t>((sortValue & 0xffff0000u) + (sortValue << 16));
+    }
     return static_cast<std::uint32_t>(key);
 }
 
@@ -2555,7 +2558,7 @@ void cSC43DRender::DrawStaticView() {
                     const bool overlaps =
                         ((x - 1 - element->x0) | (x - x0 - 1)) < 0 && ((z - 1 - element->z0) | (z - z0 - 1)) < 0;
                     if (!overlaps) continue;
-                    modelSortFront_.push_back(cSC4ModelSortElement{element->model, ModelSortKey(*element, projection)});
+                    modelSortFront_.push_back(cSC4ModelSortElement{element->model, ModelSortKey(*element, projection, true)});
                 }
             }
         }
@@ -2581,12 +2584,13 @@ void cSC43DRender::DrawStaticView() {
 }
 
 void cSC43DRender::DrawDynamicView() {
-    // 0x100764240: three sorted lists (front-to-back for the plain dynamic models, back-to-front for the models that
-    // go behind them) plus the highlight list. The third list (+0x1e0) is collected but never drawn — quirk kept.
+    // Windows 0x007c7830: three sorted lists plus the highlight list. The plain dynamic models go front to back, by depth and
+    // their own sort value; the models that go behind them (element flag 0x100) and the ones whose draw attributes carry flag 4
+    // (element flag 0x1) go back to front, by depth alone. All three are drawn, in this order (0x007c7c63..0x007c7d31).
     drawContext_->SetViewPass(4);
     modelSortFront_.clear();
     modelSortBack_.clear();
-    modelSortUnused_.clear();
+    modelSortLast_.clear();
     highlightElements_.clear();
     SC4RectFloat visible;
     GetVisibleContainerRect(visible, kFrustumView);
@@ -2611,32 +2615,29 @@ void cSC43DRender::DrawDynamicView() {
                         ((x - 1 - element->x0) | (x - x0 - 1)) < 0 && ((z - 1 - element->z0) | (z - z0 - 1)) < 0;
                     if (!overlaps) continue;
                     if ((flags & 0x8) == 0) {
-                        cSC4ModelSortElement entry{element->model, ModelSortKey(*element, projection)};
-                        if ((flags & 0x1) == 0) {
-                            if ((flags & 0x100) == 0)
-                                modelSortFront_.push_back(entry);
-                            else
-                                modelSortBack_.push_back(entry);
-                        } else {
-                            modelSortUnused_.push_back(entry);
-                        }
+                        if ((flags & 0x1) != 0)
+                            modelSortLast_.push_back({element->model, ModelSortKey(*element, projection, false)});
+                        else if ((flags & 0x100) != 0)
+                            modelSortBack_.push_back({element->model, ModelSortKey(*element, projection, false)});
+                        else
+                            modelSortFront_.push_back({element->model, ModelSortKey(*element, projection, true)});
                     }
                     if ((flags & 0x80) != 0) highlightElements_.push_back(element);
                 }
                 quadrant.flags = walked;
             }
         }
-        if (!modelSortUnused_.empty())
-            SortModelList(modelSortUnused_.data(), static_cast<int>(modelSortUnused_.size()), false);
+        if (!modelSortLast_.empty())
+            SortModelList(modelSortLast_.data(), static_cast<int>(modelSortLast_.size()), false);
         if (!modelSortBack_.empty())
             SortModelList(modelSortBack_.data(), static_cast<int>(modelSortBack_.size()), false);
         if (!modelSortFront_.empty())
             SortModelList(modelSortFront_.data(), static_cast<int>(modelSortFront_.size()), true);
     }
     drawContext_->SetRenderPass(0);
-    std::vector<cSC4ModelSortElement>* lists[2] = {&modelSortFront_, &modelSortBack_};
+    std::vector<cSC4ModelSortElement>* lists[3] = {&modelSortFront_, &modelSortBack_, &modelSortLast_};
     bool passLimitReached = false;
-    for (int list = 0; list < 2 && !passLimitReached; ++list) {
+    for (int list = 0; list < 3 && !passLimitReached; ++list) {
         std::vector<cSC4ModelSortElement>& entries = *lists[list];
         if (entries.empty()) continue;
         // The survivors are compacted to the front of the same list and drawn again until none want another pass.

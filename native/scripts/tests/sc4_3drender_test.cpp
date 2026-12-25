@@ -1,6 +1,7 @@
 // cSC43DRender (src/sc4/Render3D.*): lifecycle, reference counting, interface queries, static driver plumbing, Init /
 // Shutdown, render properties, clip / camera wiring, view-object lists, dirty rectangles, backing-store flags, screen
 // shake and the stream round trip, against a recording driver and host.
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -17,6 +18,8 @@
 #include "sc4/SCProperty.h"
 #include "rz/cRZString.h"
 #include "rz/cRZVariant.h"
+#include "s3d/Camera.h"
+#include "sc4/CameraControl.h"
 
 using namespace sc4;
 static int failures = 0;
@@ -114,16 +117,19 @@ struct FakeModel final : s3d::cIS3DModelInstance {
         if (context) pickDistance = context->maxDistance;
         return pickHit;
     }
+    std::uint32_t sortValue = 0;
+    std::vector<const FakeModel*>* drawOrder = nullptr;   // where the draws without highlight are written down
     int Draw(SC4DrawContext*, bool highlight) override {
         ++draws;
         if (highlight) ++highlightDraws;
+        else if (drawOrder) drawOrder->push_back(this);
         return drawResult;
     }
     std::int32_t GetProperties() override { return properties; }
     void SetProperties(std::int32_t value) override { properties = value; }
     s3d::SC4DrawAttributes GetDrawAttributes() const override { return attributes; }
     void SetDrawAttributes(const s3d::SC4DrawAttributes&) override {}
-    void GetSortValue(std::uint32_t& out) const override { out = 0; }
+    void GetSortValue(std::uint32_t& out) const override { out = sortValue; }
     s3d::cIS3DResModel* GetResModel() const override { return nullptr; }
 };
 
@@ -1004,6 +1010,92 @@ int main() {
         render->QuadGrid()->SetQuadrantFlagsForElement(dynamicElement, 1);
         render->DrawDynamicView();
         CHECK(dynamicModel.draws == 4 && filled && (filled->flags & 1) != 0);
+
+        // The three dynamic lists under a real camera (Windows 0x007c7830). A model's depth is the greatest viewport Z of its
+        // box (0x007c2eb0); the greater it is, the nearer the model. The plain models come first, the nearest first, and a
+        // model's own sort value counts there; then the ones that go behind them (element flag 0x100) and then the ones of the
+        // third list (flag 0x1), each the farthest first and by depth alone.
+        {
+            auto* camera = new s3d::cS3DCamera();
+            auto* control = new sc4::cSC4CameraControl();
+            control->AddRef();
+            control->Init(cS3DVector3{2048.0f, 0.0f, 2048.0f}, camera);
+            control->SetViewportSize(640, 480);
+            control->SetCitySize(4096.0f, 4096.0f);
+            render->SetCamera(camera);
+            const SC4ViewUtilities* utilities = render->GetViewUtilities();
+            // a rotation with an axis along which the viewport Z falls: there a box's size must still count as a positive amount
+            int falling = -1;
+            for (int rotation = 0; rotation < 4 && falling < 0; ++rotation) {
+                control->SetRotation(rotation);
+                render->SetCameraControl(nullptr);
+                render->SetCameraControl(control);
+                const float origin[3] = {0.0f, 0.0f, 0.0f};
+                for (int axis = 0; axis < 3; axis += 2) {
+                    float point[3] = {0.0f, 0.0f, 0.0f};
+                    point[axis] = 1.0f;
+                    if (utilities->ProjectPointToViewportZ(point) < utilities->ProjectPointToViewportZ(origin)) falling = axis;
+                }
+            }
+            CHECK(falling >= 0);
+            if (falling < 0) falling = 0;
+            SC4RectFloat seen{};
+            render->GetVisibleContainerRect(seen, cISC43DRender::kFrustumView);
+            std::vector<const FakeModel*> order;
+            FakeModel models[7];
+            SC43DGridElement* elements[7] = {};
+            // where each box starts along that axis, its size along it, its element flags and its model's sort value
+            struct Row { float at, size; std::uint16_t flags; std::uint32_t sortValue; };
+            const Row rows[7] = {
+                {2000.0f, 4.0f, 0x000, 0},   {2100.0f, 4.0f, 0x000, 0},  {2050.0f, 4.0f, 0x000, 1},
+                {2000.0f, 4.0f, 0x100, 0},   {2100.0f, 4.0f, 0x100, 1},
+                {2000.0f, 4.0f, 0x101, 0},   {1990.0f, 40.0f, 0x101, 0},   // the long box reaches past the short one at both ends
+            };
+            float depth[7] = {};
+            for (int i = 0; i < 7; ++i) {
+                models[i].drawOrder = &order;
+                models[i].sortValue = rows[i].sortValue;
+                auto* element = new SC43DGridElement();     // the grid deletes it when it is removed
+                element->model = &models[i];
+                element->flags = rows[i].flags;
+                float low[3] = {2048.0f, 0.0f, 2048.0f}, high[3] = {2052.0f, 4.0f, 2052.0f};
+                low[falling] = rows[i].at;
+                high[falling] = rows[i].at + rows[i].size;
+                element->boundsMinX = low[0]; element->boundsMinY = low[1]; element->boundsMinZ = low[2];
+                element->boundsMaxX = high[0]; element->boundsMaxY = high[1]; element->boundsMaxZ = high[2];
+                depth[i] = -1.0e9f;
+                for (int corner = 0; corner < 8; ++corner) {
+                    const float point[3] = {(corner & 1) ? high[0] : low[0], (corner & 2) ? high[1] : low[1], (corner & 4) ? high[2] : low[2]};
+                    depth[i] = std::max(depth[i], utilities->ProjectPointToViewportZ(point));
+                }
+                render->QuadGrid()->SetGridRectForElement(seen, element);
+                CHECK(render->QuadGrid()->AddElement(element, 1));
+                elements[i] = element;
+            }
+            render->DrawDynamicView();
+            std::vector<const FakeModel*> mine;
+            for (const FakeModel* model : order)
+                if (model >= models && model < models + 7) mine.push_back(model);
+            const int nearPlain = depth[0] > depth[1] ? 0 : 1;      // model 2's sort value puts it before both
+            const int farBehind = depth[3] < depth[4] ? 3 : 4;      // model 4's sort value does not count: it is the farther one
+            // the long box of the third list is the nearer one: its end towards the eye is 10 closer. Were its size taken off
+            // along the falling axis instead of added, it would count as the farther one and be drawn first.
+            CHECK(depth[6] > depth[5]);
+            const std::vector<const FakeModel*> expected{&models[2], &models[nearPlain], &models[1 - nearPlain],
+                                                         &models[farBehind], &models[7 - farBehind], &models[5], &models[6]};
+            CHECK(mine == expected);
+            if (mine != expected) {
+                std::printf("  drawn:");
+                for (const FakeModel* model : mine) std::printf(" %d", static_cast<int>(model - models));
+                std::printf("\n");
+            }
+            CHECK(render->ModelSortCount(0) == 0 && render->ModelSortCount(1) == 0 && render->ModelSortCount(2) == 0);
+            for (SC43DGridElement* element : elements) CHECK(render->QuadGrid()->RemoveElement(element));
+            render->SetCameraControl(nullptr);
+            render->SetCamera(nullptr);
+            control->Shutdown();
+            control->Release();
+        }
         CHECK(render->Shutdown());
         CHECK(render->Release() == 0);
     }
