@@ -182,6 +182,13 @@ int main() {
     CHECK(window != nullptr);
     view->ChildAdd(window);
     CHECK(window->Init());   // the created message runs on_init
+    for (const std::uint32_t id : {0x67u, 0x6du}) {   // Accept and Cancel: the button and the frame around it, both 180 x 30
+        for (const std::uint32_t part : {id, id + 0x100u}) {
+            cIGZWin* win = window->GetChildWindowFromIDRecursive(part);
+            CHECK(win != nullptr);
+            if (win) CHECK(win->GetW() == 180 && win->GetH() == 30);
+        }
+    }
 
     // ---- on_init: two department rows and two item rows on the expense side, a slider per row
     CHECK(dialog->IncomeRows() == 0);
