@@ -198,7 +198,7 @@ struct FakeBtnWin final : cGZWin, gz::cIGZWinBtn {
 };
 
 // A window that also answers the cIGZWinAdviceList view (the body list of the small / large page).
-struct FakeAdviceWin final : cGZWin, IWinAdviceList {
+struct FakeAdviceWin final : cGZWin, cIGZWinAdviceList {
     explicit FakeAdviceWin(cIGZWinMgr* mgr) : cGZWin(mgr) {}
     struct Entry {
         std::string a, b, c, d, e;
@@ -215,7 +215,7 @@ struct FakeAdviceWin final : cGZWin, IWinAdviceList {
     bool lastRebuild = false;
     bool QueryInterface(std::uint32_t iid, void** out) override {
         if (iid == kGZIID_cIGZWinAdviceList) {
-            *out = static_cast<IWinAdviceList*>(this);
+            *out = static_cast<cIGZWinAdviceList*>(this);
             AddRef();
             return true;
         }
@@ -233,6 +233,7 @@ struct FakeAdviceWin final : cGZWin, IWinAdviceList {
     void SetbgImage(std::uint32_t image) override { ++background; bgImage = image; }
     void ClearList() override { ++clears; entries.clear(); }
     bool DoMessage(cGZMessage& message) override { ++messages; lastMessage = message; return true; }
+    void SetGutters(int, int, int, int) override {}
     void ScrollToAnchor(const cIGZString&) override {}
     void DisableVerticalScrollbar() override {}
     cIGZWin* AsIGZWin() override { return this; }
