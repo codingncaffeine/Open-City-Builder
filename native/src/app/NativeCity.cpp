@@ -89,6 +89,33 @@ void SaveObliteratedFlora(cIGZPersistDBSegment* segment) {
     if (sc4::cSC4FloraSimulator* flora = CityFloraSimulator(); flora && segment) flora->SaveObliterated(segment);
 }
 
+// cSC4City::Init subscribes the city to the save-started message 0x26c63343 (with its name/size/established commands); its
+// DoMessage then writes the region view thumbnails into the new file (segment = void1, the final path = void3, data4 = the
+// alternate flag). The port's city is no message target, so this one stands in for that case.
+constexpr std::uint32_t kMessageSaveStarted = 0x26c63343;
+class CitySaveTarget final : public cIGZMessageTarget2 {
+public:
+    bool QueryInterface(std::uint32_t iid, void** out) override {
+        if (iid != sc4::kGZIID_cIGZMessageTarget2 && iid != 1) return false;
+        *out = static_cast<cIGZMessageTarget2*>(this);
+        return true;
+    }
+    std::uint32_t AddRef() override { return 1; }
+    std::uint32_t Release() override { return 1; }
+    bool DoMessage(cIGZMessage2* message) override {
+        if (!message || message->GetType() != kMessageSaveStarted) return true;
+        auto* standard = static_cast<cIGZMessage2Standard*>(message);
+        auto* segment = static_cast<cIGZPersistDBSegment*>(standard->GetVoid1());
+        auto* path = static_cast<cIGZString*>(standard->GetVoid3());
+        if (std::getenv("SC4_DEBUG")) {
+            std::printf("save: thumbnails for %s (city %p)\n", path ? path->ToChar() : "?", static_cast<void*>(HostCity()));
+            PrintOccupantCensus(HostCity(), "save: occupants");
+        }
+        if (sc4::cSC4City* city = HostCity(); city && segment && path) city->WriteRegionViewThumbnail(*segment, *path, standard->GetData4() != 0);
+        return true;
+    }
+} g_citySave;
+
 // The city's cheat listener (Windows cSC4City::Init 0x0045bd20 adds the city itself for every code): a typed rename cheat
 // hands its text to cSC4City::DoCheatCode.
 class CityCheatTarget final : public cIGZMessageTarget2 {
@@ -205,15 +232,21 @@ struct CityHost final : sc4::ICityHost {
     }
     void RegisterCityCommands(sc4::cSC4City* city) override {
         g_cityCommands.city = city;
-        if (SL::spMS2)
+        if (SL::spMS2) {
+            // First the save-started message (0x0045bd3f). The view's model maker subscribed to it before the city's Init, so at a
+            // save it hears the message first and the pictures are drawn with the whole city's far-zoom models.
+            SL::spMS2->AddNotification(&g_citySave, kMessageSaveStarted);
             for (const CityCommandName& command : kCityCommands) SL::spMS2->AddNotification(&g_cityCommands, command.id);
+        }
         if (auto* server = static_cast<cIGZCommandServer*>(SL::spCommandServer))
             for (const CityCommandName& command : kCityCommands) server->RegisterCommand(command.id, command.name, nullptr);
     }
     void UnregisterCityCommands(sc4::cSC4City* city) override {
         if (g_cityCommands.city != city) return;
-        if (SL::spMS2)
+        if (SL::spMS2) {
+            SL::spMS2->RemoveNotification(&g_citySave, kMessageSaveStarted);   // cSC4City::Shutdown 0x0045b96d
             for (const CityCommandName& command : kCityCommands) SL::spMS2->RemoveNotification(&g_cityCommands, command.id);
+        }
         if (auto* server = static_cast<cIGZCommandServer*>(SL::spCommandServer))
             for (const CityCommandName& command : kCityCommands) server->UnregisterCommand(command.id);
         g_cityCommands.city = nullptr;
@@ -392,35 +425,6 @@ void RegisterExemplarFactories() {
     SL::spRM->RegisterObjectFactory(0x053429c8, sc4::kResourceTypeCohort, &cohortFactory);
 }
 
-namespace {
-// cSC4City::Init subscribes the city to the save-started message 0x26c63343 (with its name/size/established commands); its
-// DoMessage then writes the region view thumbnails into the new file (segment = void1, the final path = void3, data4 = the
-// alternate flag). The port's city is no message target, so this one stands in for that case.
-constexpr std::uint32_t kMessageSaveStarted = 0x26c63343;
-class CitySaveTarget final : public cIGZMessageTarget2 {
-public:
-    bool QueryInterface(std::uint32_t iid, void** out) override {
-        if (iid != sc4::kGZIID_cIGZMessageTarget2 && iid != 1) return false;
-        *out = static_cast<cIGZMessageTarget2*>(this);
-        return true;
-    }
-    std::uint32_t AddRef() override { return 1; }
-    std::uint32_t Release() override { return 1; }
-    bool DoMessage(cIGZMessage2* message) override {
-        if (!message || message->GetType() != kMessageSaveStarted) return true;
-        auto* standard = static_cast<cIGZMessage2Standard*>(message);
-        auto* segment = static_cast<cIGZPersistDBSegment*>(standard->GetVoid1());
-        auto* path = static_cast<cIGZString*>(standard->GetVoid3());
-        if (std::getenv("SC4_DEBUG")) {
-            std::printf("save: thumbnails for %s (city %p)\n", path ? path->ToChar() : "?", static_cast<void*>(HostCity()));
-            PrintOccupantCensus(HostCity(), "save: occupants");
-        }
-        if (sc4::cSC4City* city = HostCity(); city && segment && path) city->WriteRegionViewThumbnail(*segment, *path, standard->GetData4() != 0);
-        return true;
-    }
-} g_citySave;
-}  // namespace
-
 CityHost g_cityHostObject;
 Factory g_factoryObject;
 
@@ -508,9 +512,6 @@ void InstallCityServices(cSC4App& app) {
     hooks.destroyCurrentScreen = [] { if (g_screens.destroyCurrentScreen) g_screens.destroyCurrentScreen(); };
     hooks.createCityScreen = [] { if (g_screens.createCityScreen) g_screens.createCityScreen(); };
     hooks.createRegionScreen = [] { if (g_screens.createRegionScreen) g_screens.createRegionScreen(); };
-    static bool subscribed = false;
-    if (std::getenv("SC4_DEBUG")) std::printf("save: message server %p\n", static_cast<void*>(SL::spMS2));
-    if (!subscribed && SL::spMS2) subscribed = SL::spMS2->AddNotification(&g_citySave, kMessageSaveStarted);
     RegisterExemplarFactories();
     InstallStubHosts();
     InstallAdvisorHosts();              // the advisor system, advisors, advices and the scripts' advice API
