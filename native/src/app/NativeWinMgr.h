@@ -28,7 +28,7 @@ public:
     bool ProcessInputKeyboard(std::uint32_t type, std::uint32_t key, std::uint32_t modifiers);
     // Posted messages, the mouse ones first: GZWinMsgPost_Mouse goes through the window system's queue in the original, so
     // a move a handler posts (GZReleaseCapture re-posts the pointer) is seen after that handler returns, not inside it.
-    void Pump() { DispatchPostedMouse(); ProcessPostedMessages(); }
+    void Pump();
     std::function<void()> modalPump;   // keeps the host painting and pumping events while a modal window is up
     int modalCount = -1;               // the 0-based number of the dialog running now (RunModalLoop entries; test kits)
     bool modalDialogs = false;         // SC4GetPopupModalDialogsEnabled / Safe: true once modalPump can run a dialog
@@ -44,10 +44,12 @@ private:
     cGZMessageServer messages_;
     bool plotting_ = false;
     std::vector<cGZMessage> postedMouse_;   // posted mouse and keyboard messages, in posting order (one queue, as the window system's)
-    // One frame per running modal loop, innermost last: EndModal ends the loop of its window (null = the innermost), so a
-    // dialog's own popup (a combo's list) ending does not end the dialog under it.
-    struct ModalFrame { cIGZWin* window = nullptr; bool done = false; std::uint64_t result = 0; };
-    std::vector<ModalFrame*> modalStack_;
+    // EndModal posts its request. A modal loop ends on the first one for its window (null = the innermost loop, for scripted
+    // runs) and leaves the others posted, so a dialog's own popup (a combo's list) ending does not end the dialog under it.
+    struct PostedEnd { cIGZWin* window; std::uint64_t result; };
+    bool TakePostedEnd(cIGZWin* window, std::uint64_t& result);
+    std::vector<PostedEnd> postedEnds_;
+    int modalDepth_ = 0;   // the modal loops running now
 };
 
 // The game's window manager (RZ::WM()): set once by the host at boot, for the services that reach it outside the window tree.

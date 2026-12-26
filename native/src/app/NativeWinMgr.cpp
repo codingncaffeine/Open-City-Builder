@@ -18,13 +18,7 @@ void WinMgr::PostWinMessage(std::uint32_t type, std::uint64_t p1, std::uint64_t 
     cGZMessage message;
     message.type = type;
     if (type == gz::kWinMgrMsgEndModal) {   // EndModal(window, result): the posted words are (window, result, result)
-        auto* target = reinterpret_cast<cIGZWin*>(static_cast<std::uintptr_t>(p1));
-        for (auto it = modalStack_.rbegin(); it != modalStack_.rend(); ++it) {
-            if (target && (*it)->window != target) continue;
-            (*it)->done = true;
-            (*it)->result = p2;
-            break;
-        }
+        postedEnds_.push_back({reinterpret_cast<cIGZWin*>(static_cast<std::uintptr_t>(p1)), p2});
         return;
     }
     if (type >= kGZMsgMouseDownL && type <= kGZMsgMouseWheel) {
@@ -86,13 +80,29 @@ void WinMgr::DispatchPostedMouse() {
 std::uint64_t WinMgr::RunModalLoop(cIGZWin* window, cIGZFrameWork*, std::uint32_t noResult, std::uint32_t abortCode) {
     if (!modalPump) return abortCode;   // nothing can end the dialog
     ++modalCount;
-    ModalFrame frame;
-    frame.window = window;
-    frame.result = noResult;
-    modalStack_.push_back(&frame);
-    while (!frame.done) modalPump();
-    modalStack_.pop_back();
-    return frame.result;
+    // Windows 0x009da84f: the loop looks at the posted messages before it idles, so a dialog that was ended before its loop
+    // started ends without being drawn.
+    std::uint64_t result = noResult;
+    ++modalDepth_;
+    while (!TakePostedEnd(window, result)) modalPump();
+    --modalDepth_;
+    return result;
+}
+
+bool WinMgr::TakePostedEnd(cIGZWin* window, std::uint64_t& result) {
+    for (auto it = postedEnds_.begin(); it != postedEnds_.end(); ++it) {
+        if (it->window && it->window != window) continue;   // another dialog's: it stays posted (0x009da88f)
+        result = it->result;
+        postedEnds_.erase(it);
+        return true;
+    }
+    return false;
+}
+
+void WinMgr::Pump() {
+    if (modalDepth_ == 0) postedEnds_.clear();   // the main loop takes them off the queue and nothing answers (0x008795bd)
+    DispatchPostedMouse();
+    ProcessPostedMessages();
 }
 
 }  // namespace native
