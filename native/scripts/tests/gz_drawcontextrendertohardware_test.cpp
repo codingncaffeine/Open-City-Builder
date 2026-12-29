@@ -321,19 +321,25 @@ int main() {
         auto* engine = NewEngine(buffer, host);
         engine->SetClipRect({0, 0, 8, 4});
         cRZRect destination{};
-        // The destination rectangle is the *target's* area scaled, then shifted by the truncated origin (2.7, -1.5).
+        // The destination rectangle is the source's area scaled, then shifted by the truncated origin (2.7, -1.5).
         CHECK(engine->SetBltSource(static_cast<cIGZUnknown*>(static_cast<cIGZBuffer*>(source)), 2.7f, -1.5f, 1.0f, 1.0f, destination));
         CHECK(engine->BltSource() == source && !engine->BltScaled());
         CHECK(host.setImageCalls == 1 && host.image == source);
-        CHECK(destination.left == 2 && destination.top == -1 && destination.right == 10 && destination.bottom == 3);
+        CHECK(destination.left == 2 && destination.top == -1 && destination.right == 6 && destination.bottom == 1);
         CHECK(engine->StateDirty());
 
-        // Scaled: target area 8x4 with scale (0.75, 0.5) then shifted by the truncated origin (3, 7).
+        // Scaled: source area 4x2 with scale (0.75, 0.5) then shifted by the truncated origin (3, 7).
         CHECK(engine->SetBltSource(static_cast<cIGZUnknown*>(static_cast<cIGZBuffer*>(source)), 3.0f, 7.0f, 0.75f, 0.5f, destination));
         CHECK(engine->BltScaled());
-        CHECK(destination.left == 3 && destination.top == 7 && destination.right == 9 && destination.bottom == 9);
+        CHECK(destination.left == 3 && destination.top == 7 && destination.right == 6 && destination.bottom == 8);
 
-        // Exact .5 ties round toward -infinity: a 4x2 target at scale 0.875 has a right edge of exactly 3.5 -> 3.
+        // A source larger than the target, drawn at half size, is not cut at half the target.
+        auto* large = MakeBuffer(16, 6);
+        CHECK(engine->SetBltSource(static_cast<cIGZUnknown*>(static_cast<cIGZBuffer*>(large)), 0.0f, 1.0f, 0.5f, 0.5f, destination));
+        CHECK(destination.left == 0 && destination.top == 1 && destination.right == 8 && destination.bottom == 4);
+        large->Release();
+
+        // Exact .5 ties round toward -infinity: a 4x2 source at scale 0.875 has a right edge of exactly 3.5 -> 3.
         auto* smallTarget = MakeBuffer(4, 2);
         RecordingHardware tieHost;
         auto* tieEngine = NewEngine(smallTarget, tieHost);
