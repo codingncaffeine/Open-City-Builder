@@ -361,6 +361,42 @@ public:
     virtual bool DoMessage(cIGZMessage2* message) = 0;                          // [16] 0x80
 };
 
+// The time, date and power lists. As in the original (Windows 0x006f31c5, 0x006f322c, 0x006f329b), the last entry takes the
+// place of a removed one. The original looks for the prop from the start of the list; here its place is known.
+class PropSwapList {
+public:
+    void push_back(cISC4PropOccupant* prop);
+    bool Remove(cISC4PropOccupant* prop);   // the prop's first entry; false when it isn't listed
+    void clear() { props_.clear(); places_.clear(); }
+    bool empty() const { return props_.empty(); }
+    std::size_t size() const { return props_.size(); }
+    cISC4PropOccupant* operator[](std::size_t i) const { return props_[i]; }
+    std::vector<cISC4PropOccupant*>::const_iterator begin() const { return props_.begin(); }
+    std::vector<cISC4PropOccupant*>::const_iterator end() const { return props_.end(); }
+
+private:
+    struct Place { std::size_t first = 0, entries = 0; };
+    std::vector<cISC4PropOccupant*> props_;
+    std::unordered_map<cISC4PropOccupant*, Place> places_;
+};
+
+// The state list. The original closes the gap a removed prop leaves (Windows 0x006f3051), so the order stays. Here a removal
+// is only counted, and the gaps are closed together before the list is next read.
+class PropOrderedList {
+public:
+    void push_back(cISC4PropOccupant* prop);
+    bool Remove(cISC4PropOccupant* prop);   // the prop's first entry; false when it isn't listed
+    void clear();
+    std::vector<cISC4PropOccupant*>& Entries() const { CloseGaps(); return props_; }   // may be reordered, or lose null entries
+
+private:
+    struct Count { std::size_t listed = 0, removed = 0; };
+    void CloseGaps() const;
+    mutable std::vector<cISC4PropOccupant*> props_;
+    mutable std::unordered_map<cISC4PropOccupant*, Count> counts_;
+    mutable std::size_t gaps_ = 0;
+};
+
 // ---------------------------------------------------------------------------------------------------------
 // The object.
 // ---------------------------------------------------------------------------------------------------------
@@ -418,10 +454,10 @@ public:
         std::int64_t tracts = 0, lotsFound = 0, lotsLivable = 0, networkLots = 0, tractsWithLots = 0, noShare = 0, slots = 0, kept = 0, removed = 0, createCalls = 0, created = 0;
     };
     const WalkStats& Stats() const { return stats_; }
-    const std::vector<cISC4PropOccupant*>& StateProps() const { return stateProps_; }
-    const std::list<cISC4PropOccupant*>& TimeProps() const { return timeProps_; }
-    const std::list<cISC4PropOccupant*>& DateProps() const { return dateProps_; }
-    const std::list<cISC4PropOccupant*>& PowerProps() const { return powerProps_; }
+    const std::vector<cISC4PropOccupant*>& StateProps() const { return stateProps_.Entries(); }
+    const PropSwapList& TimeProps() const { return timeProps_; }
+    const PropSwapList& DateProps() const { return dateProps_; }
+    const PropSwapList& PowerProps() const { return powerProps_; }
     const std::list<cISC4PropOccupant*>& SignProps() const { return signProps_; }
     const std::unordered_map<std::uint32_t, std::list<cISC4PropOccupant*>>& EffectProps() const {
         return effectProps_;
@@ -437,7 +473,7 @@ private:
     static constexpr std::uint32_t kIntMin = 0x80000000u;
 
     void PushRequesterVector(std::vector<cISC4PropRequester*>& list, cISC4PropRequester* requester);
-    void ReleaseList(std::list<cISC4PropOccupant*>& list, bool clear);
+    void ReleaseList(PropSwapList& list, bool clear);
     void ReleaseEffectProps();
     void ApplyTimeOfDay(float time);
 
@@ -472,7 +508,7 @@ private:
     IPropNetworkLotManagerApi* networkLotManager_ = nullptr;   // +0xa50
     // +0xa58
     WalkStats stats_;
-    std::vector<cISC4PropOccupant*> stateProps_;
+    PropOrderedList stateProps_;
     // +0xa70
     std::uint32_t animationIndex_ = 0;
     std::int32_t animationMode_ = 0;    // +0xa74
@@ -486,11 +522,11 @@ private:
     // +0xa90
     std::unordered_map<std::uint32_t, std::list<cISC4PropOccupant*>> effectProps_;
     // +0xab8
-    std::list<cISC4PropOccupant*> dateProps_;
+    PropSwapList dateProps_;
     // +0xad0
-    std::list<cISC4PropOccupant*> timeProps_;
+    PropSwapList timeProps_;
     // +0xae8
-    std::list<cISC4PropOccupant*> powerProps_;
+    PropSwapList powerProps_;
     // +0xb00
     bool signsVisible_ = true;
     std::uint8_t padB01_[7] = {};

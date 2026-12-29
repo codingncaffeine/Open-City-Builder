@@ -1532,6 +1532,42 @@ void TestShutdownReleasesProps() {
 
 }  // namespace
 
+// The order after a removal is saved with the city: the last entry fills the gap in the time, date and power lists (Windows
+// 0x006f31c5), and the state list closes up (0x006f3051). Checked against both rules written out plainly, with props listed twice.
+void TestListOrderAfterRemovals() {
+    Fixture fixture;
+    std::vector<cISC4PropOccupant*> props;
+    for (int i = 0; i < 40; ++i) props.push_back(&fixture.MakeProp(0x2977aa47, 0.0f, 0.0f, 0.0f)->prop);
+    PropSwapList swapped;
+    PropOrderedList ordered;
+    std::vector<cISC4PropOccupant*> plainSwapped, plainOrdered;
+    std::uint32_t random = 12345;
+    for (int step = 0; step < 20000; ++step) {
+        random = random * 1664525u + 1013904223u;
+        cISC4PropOccupant* prop = props[(random >> 8) % props.size()];
+        if ((random >> 24) % 2 == 0) {
+            swapped.push_back(prop);
+            ordered.push_back(prop);
+            plainSwapped.push_back(prop);
+            plainOrdered.push_back(prop);
+        } else {
+            const auto it = std::find(plainSwapped.begin(), plainSwapped.end(), prop);
+            const bool listed = it != plainSwapped.end();
+            CHECK(swapped.Remove(prop) == listed);
+            CHECK(ordered.Remove(prop) == listed);
+            if (listed) {
+                *it = plainSwapped.back();
+                plainSwapped.pop_back();
+                plainOrdered.erase(std::find(plainOrdered.begin(), plainOrdered.end(), prop));
+            }
+        }
+        CHECK(std::equal(swapped.begin(), swapped.end(), plainSwapped.begin(), plainSwapped.end()));
+        if ((random >> 16) % 7 == 0) CHECK(ordered.Entries() == plainOrdered);
+        if (g_failures > 20) return;
+    }
+    CHECK(ordered.Entries() == plainOrdered);
+}
+
 int main() {
     TestConstructionAndViews();
     TestInitAndShutdown();
@@ -1552,6 +1588,7 @@ int main() {
     TestUpdateAllOptionalProps();
     TestStreams();
     TestShutdownReleasesProps();
+    TestListOrderAfterRemovals();
     if (g_failures != 0) {
         std::fprintf(stderr, "%d check(s) failed\n", g_failures);
         return 1;
