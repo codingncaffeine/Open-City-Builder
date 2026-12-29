@@ -97,7 +97,7 @@ std::vector<IDemolishable*> cSC4Demolition::GetDemolishableRectOccupants(const D
 
 // Network pieces (type 0xc772bf98) are collected, told to the neighbour simulator and handed to the network
 // manager in one batch; poles (0x2890d4de) only get the demolished message and are removed from the manager.
-void cSC4Demolition::UpdateNetworks(const std::set<IDemolishable*>& occupants) {
+void cSC4Demolition::UpdateNetworks(const OccupantSet& occupants) {
     std::vector<IDemolishable*> networks;
     for (IDemolishable* occupant : occupants) {
         if (!occupant->HasRemovalFlag(1)) continue;
@@ -164,12 +164,16 @@ bool cSC4Demolition::DemolishRegion(bool commit, const DemolitionRegion& region,
     filter_.active = true;
     filter_.mode = privilege == 0 ? 1 : 2;
 
-    std::set<IDemolishable*> occupantSet;
+    platform::StableRanks ranks;
+    OccupantSet occupantSet(OccupantOrder{&ranks});
     std::set<IDemolishableLot*> lotSet;
     std::list<IDemolishableLot*> lotList;
     int newOccupants = 0;
     bool success = true;
-    auto addOccupant = [&](IDemolishable* o) { if (occupantSet.insert(o).second) ++newOccupants; };
+    auto addOccupant = [&](IDemolishable* o) {
+        ranks.Add(o);
+        if (occupantSet.insert(o).second) ++newOccupants;
+    };
 
     const DemolitionCellRect& b = region.bounds;
     for (int x = b.x0; x <= b.x1; ++x) {
@@ -272,6 +276,7 @@ bool cSC4Demolition::DemolishRegion(bool commit, const DemolitionRegion& region,
     while (!released.empty()) {
         IDemolishable* o = released.back();
         released.pop_back();
+        ranks.Add(o);
         occupantSet.insert(o);
         if (demolished) demolished->insert(o);
     }
