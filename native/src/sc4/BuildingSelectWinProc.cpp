@@ -87,12 +87,13 @@ bool cSC4BuildingSelectWinProc::Init() {
         window_->SetFlag(0x800, false);
         collapsedPanel_->SetFlag(0x800, false);
         expandedPanel_->SetFlag(0x800, false);
-        // the two mode buttons sit one after the other: the second is placed beside the first
+        // The years field and its label would follow the mode button, but only as direct children of this window (Windows
+        // 0x0076954b and 0x0076955d, slot 0x88). The shipped layout nests the label deeper, so nothing moves with it.
         gz::cIGZWinBtn* mode = nullptr;
         if (window_->GetChildAsRecursive(kButtonOneAtATime, gz::kGZIID_cIGZWinBtn, reinterpret_cast<void**>(&mode))) {
             mode->FitSizeToContent();
-            cIGZWin* first = window_->GetChildWindowFromIDRecursive(0xcbc3c2b9);
-            cIGZWin* second = window_->GetChildWindowFromIDRecursive(0xcbc61581);
+            cIGZWin* first = window_->GetChildWindowFromID(0xcbc3c2b9);
+            cIGZWin* second = window_->GetChildWindowFromID(0xcbc61581);
             if (first && second) {
                 first->GZWinMoveTo(first->GetT(), mode->AsIGZWin()->GetR() + 2);
                 second->GZWinMoveTo(second->GetT(), first->GetR() + 8);
