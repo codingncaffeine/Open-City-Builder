@@ -497,10 +497,11 @@ public:
             return;
         }
     }
-    ITrafficLot* LotFromMessage(cIGZUnknown* object) override {
+    ITrafficLot* LotFromMessage(cIGZUnknown* object, bool wantCopy) override {
         void* raw = nullptr;
         if (!object || !object->QueryInterface(kGZIID_PlainObject, &raw) || !raw) return nullptr;
         auto* copy = static_cast<cSC4Lot*>(raw);
+        if (wantCopy) return View(copy);
         std::int32_t r[4];
         copy->GetBoundingRect(r);
         cSC4ZoneDeveloper* developer = ZoneDeveloper();
