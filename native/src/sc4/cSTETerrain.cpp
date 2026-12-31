@@ -2203,7 +2203,8 @@ void cSTETerrain::DecideSurfaceCover(const TerrainRect& r) {
                 }
             } else {                                                          // water
                 textureId = (depth < statics.minWaterDepthForDeepSeaBedTexture) ? 0x14u : 0x13u;
-                selectLand = false;
+                selectLand = false;                                          // Windows 0x00748463: onto water vertices only
+                selectWater = true;
             }
             const std::uint16_t textureKey = textureKeyFor(textureId, index);
 

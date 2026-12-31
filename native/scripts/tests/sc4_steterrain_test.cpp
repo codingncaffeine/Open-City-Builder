@@ -2294,6 +2294,13 @@ int main() {
         surface.DecideSurfaceCover(TerrainRect{3, 3, 3, 3});
         CHECK(!hasKey(surface.Vertices()[static_cast<std::size_t>(surface.GetVertIndex(3, 3))], 0x14));
         CHECK(hasKey(surface.Vertices()[static_cast<std::size_t>(surface.GetVertIndex(3, 3))], 17));
+        // with an info it covers the water vertex, and its spread leaves the dry one beside it alone (0x00748463)
+        cSTETerrain::SurfaceCoverTextures()[0x14] = cover;
+        for (int x = 2; x <= 3; ++x) std::memset(surface.Vertices()[static_cast<std::size_t>(surface.GetVertIndex(x, 3))].surface, 0, 18);
+        surface.DecideSurfaceCover(TerrainRect{2, 3, 3, 3});
+        CHECK(hasKey(surface.Vertices()[static_cast<std::size_t>(surface.GetVertIndex(3, 3))], 0x14));
+        CHECK(!hasKey(surface.Vertices()[static_cast<std::size_t>(surface.GetVertIndex(2, 3))], 0x14));
+        cSTETerrain::SurfaceCoverTextures().erase(0x14);
     }
     {
         // ---- CalculateNormalsAndAssignCliffTextures: flat normals, then a step becomes a cliff
