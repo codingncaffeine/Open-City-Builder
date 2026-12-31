@@ -183,10 +183,7 @@ bool cSC4MySimDispatch::Init() {
             server->AddNotification(this, kMySimDispatchMsgView2);
         }
         host->RegisterInputControlTarget(this);
-        if (cISC4PathFinder* pathFinder = host->PathFinder()) {
-            pathFinder->AddRef();
-            pathFinder_ = pathFinder;
-        }
+        pathFinder_ = host->CreatePathFinder();   // Windows 0x00433f42: one of its own for every dispatch
     }
     if (!initPending_) {
         if (host) {
