@@ -1206,22 +1206,24 @@ void cSC4TrafficAutomataManager::ChooseRandomModel(std::uint32_t group, ITraffic
 
 // ---- automaton registry -------------------------------------------------------------------------------------------------
 void cSC4TrafficAutomataManager::RecalculateLeaders(ITrafficAutomataAutomaton* automaton) {
-    // 0x100115ac0: every automaton that followed `automaton` re-runs its FindLeader.
+    // Windows 0x0054fbc0: every automaton that followed `automaton` looks for its own new leader. Only the address of
+    // `automaton` counts: RemoveAutomaton passes one that may be gone already.
     if (!automaton) return;
     for (IAutomataAutomaton* candidate : Automata()) {
         ITrafficAutomataAutomaton* traffic = TrafficHostOrGlobal() ? TrafficHostOrGlobal()->AsTrafficAutomaton(candidate)
                                                                    : nullptr;
         if (!traffic) continue;
         if (traffic->Leader() != automaton) continue;
-        traffic->SetLeader(automaton->FindLeader());
+        traffic->SetLeader(traffic->FindLeader());
     }
 }
 
 bool cSC4TrafficAutomataManager::RemoveAutomaton(IAutomataAutomaton* automaton, bool force) {
-    // 0x1001159c4
-    const bool result = cSC4AutomataManager::RemoveAutomaton(automaton, force);
+    // Windows 0x0054d690. The removal can delete the automaton, so its traffic view is taken first.
     ITrafficAutomataManagerHost* host = TrafficHostOrGlobal();
-    if (host) RecalculateLeaders(host->AsTrafficAutomaton(automaton));
+    ITrafficAutomataAutomaton* removed = host ? host->AsTrafficAutomaton(automaton) : nullptr;
+    const bool result = cSC4AutomataManager::RemoveAutomaton(automaton, force);
+    RecalculateLeaders(removed);
     return result;
 }
 

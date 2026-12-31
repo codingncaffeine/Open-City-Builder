@@ -1031,12 +1031,12 @@ int main() {
         manager->AddAutomaton(follower);
         follower->AddRef();   // the test's own reference
         automaton->AddRef();
-        automaton->findLeaderResult = newLeader;
+        follower->findLeaderResult = newLeader;   // the follower looks, not the automaton it followed
         follower->leader = automaton;
         follower->leader->AddRef();
         manager->RecalculateLeaders(automaton);
         CHECK(follower->leader == newLeader);
-        automaton->findLeaderResult = nullptr;
+        follower->findLeaderResult = nullptr;
         follower->SetLeader(automaton);
         manager->RemoveAutomaton(automaton, true);
         CHECK(follower->leader == nullptr);   // RecalculateLeaders ran through the traffic view
