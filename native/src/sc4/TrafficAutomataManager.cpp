@@ -758,8 +758,8 @@ void cSC4TrafficAutomataManager::PopulateNetworkOccupant(ITrafficNetworkMapOccup
     for (std::uint8_t entry = 0; entry < 4; ++entry) {
         const bool offscreen = IsOffscreenEntryEdge(tile, cellX, cellZ, entry);
         for (std::uint8_t exit = 0; exit < 4; ++exit) {
-            float& density = network->OccupantPathDensity(occupant, static_cast<std::uint32_t>(layer),
-                                                          static_cast<std::uint32_t>(pathType));
+            float& density = network->EdgeAutosPerSecond(occupant, static_cast<std::uint32_t>(layer),
+                                                         static_cast<std::uint32_t>(pathType), entry, exit);
             std::uint16_t& count = network->OccupantPathEdgeCount(
                 occupant, static_cast<std::uint32_t>(layer), static_cast<std::uint32_t>(pathType), entry, exit);
             density = (static_cast<float>(count) * elapsed + density) / (elapsed + 1.0f);
@@ -825,7 +825,7 @@ void cSC4TrafficAutomataManager::PopulateNetworkOccupant(ITrafficNetworkMapOccup
         const int travelType = kTravelTypeForPathType[pathType];
         const int networkType = ChooseNetworkTypeForPathType(occupant, pathType);
         if (travelType < 0 || networkType == -1) continue;
-        float& smoothed = network->OccupantPathDensity(occupant, 0, pathType);
+        float& smoothed = network->OccupantAutosPerSecond(occupant, pathType);
         smoothed = (static_cast<float>(network->OccupantAutomataCount(occupant, pathType)) * w + smoothed) / (w + 1.0f);
         struct LayerWeights { PopulateLayer layer; float weights[4][4]; float sum; };
         std::vector<LayerWeights> layers;
@@ -901,7 +901,7 @@ void cSC4TrafficAutomataManager::PopulateNetworkOccupant(ITrafficNetworkMapOccup
 // The train layers (4, 5, 6, 9, 10) spawn nothing while any train is on a tile within two cells of the occupant (both entry
 // points), and a train that MaybeSpawnAutomaton makes is told how many cars to pull: one per `f21a50` of the edge's density,
 // within its kind's range. SpawnAutomaton makes nothing near the automaton the camera follows. Layers 7 and 8 get a random
-// cell lifespan. The accumulator is never reset (as in the original's code).
+// cell lifespan. A trip that starts on the edge sets the accumulator back to zero (StartTrip).
 bool cSC4TrafficAutomataManager::SpawnOnEdge(ITrafficNetworkMapOccupant* occupant, PopulateLayer layer, std::uint8_t entry,
                                              std::uint8_t exit, bool gated, float elapsedSeconds, double density, float weight) {
     ITrafficAutomataManagerHost* host = TrafficHostOrGlobal();

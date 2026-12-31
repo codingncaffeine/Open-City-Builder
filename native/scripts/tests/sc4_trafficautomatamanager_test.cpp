@@ -554,7 +554,8 @@ struct FakeTrafficNetwork final : ITrafficNetworkManagerApi {
     std::vector<ITrafficNetworkMapOccupant*> responseOccupants;
     bool responseFound = true;
     int responseCalls = 0;
-    std::map<std::pair<std::uint32_t, std::uint32_t>, float> pathDensity;
+    std::map<std::uint32_t, float> typeDensity;
+    std::map<std::tuple<std::uint32_t, std::uint32_t, std::uint32_t>, float> edgeDensity;
     std::map<std::tuple<std::uint32_t, std::uint32_t, std::uint32_t>, std::uint16_t> edgeCounts;
     std::uint32_t randomKey = 0, randomKeyType = 0;
     bool anyPath = false;   // every key has a path starting at pathStart
@@ -595,9 +596,11 @@ struct FakeTrafficNetwork final : ITrafficNetworkManagerApi {
         for (ITrafficNetworkMapOccupant* occupant : out) occupant->AddRef();
         return responseFound;
     }
-    float& OccupantPathDensity(ITrafficNetworkMapOccupant*, std::uint32_t layer, std::uint32_t pathType) override {
-        return pathDensity[{layer, pathType}];
+    float& EdgeAutosPerSecond(ITrafficNetworkMapOccupant*, std::uint32_t layer, std::uint32_t pathType, std::uint8_t entry,
+                              std::uint8_t exit) override {
+        return edgeDensity[{(layer << 8) | pathType, static_cast<std::uint32_t>(entry), static_cast<std::uint32_t>(exit)}];
     }
+    float& OccupantAutosPerSecond(ITrafficNetworkMapOccupant*, std::uint32_t pathType) override { return typeDensity[pathType]; }
     std::uint16_t& OccupantPathEdgeCount(ITrafficNetworkMapOccupant*, std::uint32_t layer, std::uint32_t pathType,
                                          std::uint8_t entry, std::uint8_t exit) override {
         return edgeCounts[{(layer << 8) | pathType, static_cast<std::uint32_t>(entry), static_cast<std::uint32_t>(exit)}];
