@@ -837,6 +837,11 @@ void SC4DrawContext::RenderMesh(const SC4Mesh& mesh) {
     }
 }
 
+// Port: a building's flat base lies exactly on its lot's surface, and of two surfaces at the same depth the one drawn later has to show.
+// The rounding of a model's own matrix would break that tie either way from row to row, seen as thin strips of the other surface. Models
+// are therefore one centimeter closer to the camera, which has no perspective: only the depth changes.
+constexpr float kModelDepthStep = 0.01f;
+
 void SC4DrawContext::SetModelTransform(const cS3DTransform& transform) {
     if (!modelViewValid_) UpdateViewTransformFromCamera();
     modelTransform_.changeCounter = static_cast<std::uint8_t>(modelTransform_.changeCounter + 1);
@@ -847,6 +852,7 @@ void SC4DrawContext::SetModelTransform(const cS3DTransform& transform) {
     modelTransform_.flags = transform.flags;
     nS3D::MultiplyTransform(viewTransform_, transform);
     BuildModelViewMatrix(viewTransform_, modelViewMatrix_);
+    modelViewMatrix_[14] += kModelDepthStep;
     driver_->LoadMatrix(modelViewMatrix_);
     modelViewValid_ = false;
 }
