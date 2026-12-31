@@ -91,6 +91,9 @@ public:
     void GetTerrainCullingInfo(int& rowBegin, int& rowEnd, const std::int32_t*& colStart, const std::int32_t*& colEnd) override {
         rowBegin = rowEnd = 0;
         colStart = colEnd = nullptr;
+        if (!g_terrain || !TerrainViewCullingInfo(rowBegin, rowEnd, colStart, colEnd)) return;   // the shadow pass's list (SDSFindOverlaysToDraw)
+        rowBegin = std::max(0, rowBegin);
+        rowEnd = std::min(static_cast<int>(g_terrain->CellCountZ()), rowEnd);
     }
     void DrawTerrainMeshSubset(bool, const cRZRect&, ITerrainVertBufExtn*) override {}
     void DrawWaterSurfaceSubset(bool, const cRZRect&) override {}
@@ -215,9 +218,9 @@ public:
                 if (x1 <= x0 || z1 <= z0) continue;
                 const std::uint8_t rgba[4] = {Byte(overlay.color[0]), Byte(overlay.color[1]), Byte(overlay.color[2]), Byte(overlay.alpha)};
                 if (rgba[3] == 0) continue;
-                auto vertex = [&](int x, int z) {
+                auto vertex = [&](int x, int z, const TerrainViewCell& mesh) {
                     const float wx = static_cast<float>(x) * 16.0f, wz = static_cast<float>(z) * 16.0f;
-                    float wy = g_terrain->GetAltitudeAtVertex(x, z);
+                    float wy = mesh.level ? mesh.height : g_terrain->GetAltitudeAtVertex(x, z);
                     if (water) wy = std::max(wy, sea);
                     const cS3DMatrix4& m = overlay.texMatrix;   // row vectors: (x, y, z, 1) * m
                     Vertex out{wx, wy, wz, {rgba[0], rgba[1], rgba[2], rgba[3]}, 0, 0, 0, 0};
@@ -228,12 +231,13 @@ public:
                 triangles.clear();
                 const auto cell = [&](int x, int z) {
                         // the terrain's own two triangles of the cell (DrawRect, Windows 0x00735720, draws the terrain's mesh:
-                        // its index table at 0x00752b48 picks the diagonal by the cell's flipped flag)
-                        const Vertex a = vertex(x, z), b = vertex(x + 1, z), c = vertex(x, z + 1), d = vertex(x + 1, z + 1);
-                        if (g_terrain->IsTriangulationFlipped(static_cast<std::uint32_t>(x), static_cast<std::uint32_t>(z)))
-                            triangles.insert(triangles.end(), {a, b, c, b, d, c});
-                        else
-                            triangles.insert(triangles.end(), {a, b, d, a, d, c});
+                        // its index table at 0x00752b48 picks the diagonal by the cell's flipped flag; the cells of a raised lot
+                        // are flat at the lot's altitude)
+                        const TerrainViewCell mesh = water ? TerrainViewCell{} : TerrainViewCellMesh(x, z);
+                        const Vertex a = vertex(x, z, mesh), b = vertex(x + 1, z, mesh), c = vertex(x, z + 1, mesh), d = vertex(x + 1, z + 1, mesh);
+                        const bool flipped = g_terrain->IsTriangulationFlipped(static_cast<std::uint32_t>(x), static_cast<std::uint32_t>(z));
+                        if (mesh.even) { if (flipped) triangles.insert(triangles.end(), {a, b, c}); else triangles.insert(triangles.end(), {a, d, c}); }
+                        if (mesh.odd) { if (flipped) triangles.insert(triangles.end(), {b, d, c}); else triangles.insert(triangles.end(), {a, b, d}); }
                 };
                 for (int z = z0; z < z1; ++z) {
                     int from = x0, to = x1;

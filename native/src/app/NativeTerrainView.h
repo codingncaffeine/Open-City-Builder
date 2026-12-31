@@ -31,6 +31,10 @@ bool TerrainCullingInfo(int& rowBegin, int& rowEnd, const std::int32_t*& colStar
 // textures that lie on the ground. Nothing without a terrain view.
 void DrawTerrainViewTexturedQuad(SC4DrawContext& dc, std::uint32_t x, std::uint32_t z, const float* uvs, float alpha, bool force);
 // The same for the whole viewport (the view frustum): for passes drawn every frame outside the terrain draw.
+// How the terrain view draws a cell: flat at `height` (a cell of a lot that has its own altitude), or the ground's two triangles, of which
+// a tunnel mouth or the like can hide either (`even`, `odd`: the ones SetTriangleIndicesForCell keeps). An overlay is drawn on the same mesh.
+struct TerrainViewCell { bool level = false, even = true, odd = true; float height = 0.0f; };
+TerrainViewCell TerrainViewCellMesh(int x, int z);
 bool TerrainViewCullingInfo(int& rowBegin, int& rowEnd, const std::int32_t*& colStart, const std::int32_t*& colEnd);
 
 }  // namespace native

@@ -5,7 +5,8 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
-#include <map>
+#include <numeric>
+#include <unordered_map>
 #include <vector>
 
 #include "sc4/DrawContext.h"
@@ -80,10 +81,10 @@ public:
     IOverlayTextureFactory* TextureFactory() override { return nullptr; }   // the decal textures (0xaa592b77) are not needed for model shadows
     IOverlayShadowService* ShadowService() override { return &service_; }
     // cSTEOverlayManager::DoMessage i386 0x004d701e: render ints 12 (kShadowQuality) and 4 (kShadowDebug), bool 27
-    // (kUseOverlayCulling). Culling stays off: GetTerrainCullingInfo has no rows yet, and drawing every overlay shows the same.
+    // (kUseOverlayCulling).
     int RenderQuality() override { const char* q = std::getenv("SC4_SHADOWQ"); return q ? std::atoi(q) : native::RenderInt(native::kRenderShadowQuality); }
     int RenderSecondTextureStage() override { return native::RenderInt(native::kRenderShadowDebug); }
-    bool RenderSpatialIndexValid() override { return false; }
+    bool RenderSpatialIndexValid() override { return native::RenderBool(native::kRenderUseOverlayCulling); }
     int TerrainCellCountX() override { return g_terrain ? static_cast<int>(g_terrain->CellCountX()) : 0; }
     int TerrainCellCountZ() override { return g_terrain ? static_cast<int>(g_terrain->CellCountZ()) : 0; }
     float TerrainCellSize() override { return 16.0f; }
@@ -91,6 +92,9 @@ public:
     void RedisplayTerrain(int, const cRZRect&) override {}
     void GetTerrainCullingInfo(int& rowBegin, int& rowEnd, const std::int32_t*& colStart, const std::int32_t*& colEnd) override {
         rowBegin = rowEnd = 0; colStart = colEnd = nullptr;
+        if (!g_terrain || !TerrainViewCullingInfo(rowBegin, rowEnd, colStart, colEnd)) return;
+        rowBegin = std::max(0, rowBegin);
+        rowEnd = std::min(static_cast<int>(g_terrain->CellCountZ()), rowEnd);
     }
     void DrawTerrainMeshSubset(bool, const cRZRect&, ITerrainVertBufExtn*) override {}
     void DrawWaterSurfaceSubset(bool, const cRZRect&) override {}
@@ -191,8 +195,16 @@ public:
         // dev: SC4_SHADOWDBG=1 draws the rectangles untextured in red, =2 keeps the textures and the mask but draws red at full strength
         static const int dbgMode = std::getenv("SC4_SHADOWDBG") ? std::atoi(std::getenv("SC4_SHADOWDBG")) : 0;
         static const bool dbg = dbgMode == 1, red = dbgMode != 0;
-        // one draw per (texture, faded strength): DrawShadows sets the alpha reference per overlay to strength * falloff * threshold
-        std::map<std::pair<int, std::uint8_t>, std::vector<Vertex>> byTexture;
+        // The shadows in the order the spatial index finds them (SDSFindOverlaysToDraw: the cells in view row by row, the newest of a
+        // cell first): each pixel keeps the first shadow drawn on it (the depth test), so the order decides which
+        // one that is. Shadows with the same texture and faded strength share a draw (DrawShadows sets the alpha reference per
+        // overlay to strength * falloff * threshold) where that changes no pixel: a shadow joins the last draw of its kind unless
+        // a later one has touched one of its cells (`touched`: the last draw on each cell, counted from 1).
+        struct Batch { int texture; std::uint8_t alpha; std::vector<Vertex> triangles; };
+        std::vector<Batch> batches;
+        std::unordered_map<std::uint64_t, std::uint32_t> latest;   // texture and strength -> its last draw, counted from 1
+        static std::vector<std::uint32_t> touched;
+        touched.assign(static_cast<std::size_t>(maxX) * static_cast<std::size_t>(maxZ), 0u);
         std::size_t live = 0;
         // The model shadows (this manager), then the shadow decals of the terrain view's static land and water managers (0 and 1,
         // where the pre-built network pieces' UpdateShadow puts them). Those take DrawRect's inclusive cell rectangle, and the water
@@ -207,13 +219,17 @@ public:
         // rules only set the qualities 0, 3 and 5.
         if (!native::RenderBool(native::kRenderShadows)) return;
         const bool plain = g_host.RenderQuality() <= 2 || !native::RenderBool(native::kRenderUseSecondStage);
+        const bool byCell = culled && rowBegin < rowEnd && native::RenderBool(native::kRenderUseOverlayCulling);
         for (const auto& layer : layers) {
           if (!layer.manager) continue;
           if (snapshot && layer.manager->IsDynamic()) continue;   // Windows DrawOverlays 0x00738a50: dynamic managers draw nothing in a snapshot
           if (layer.decals && !pieceShadows) continue;
           auto& slots = layer.manager->Overlays();
           const int grow = layer.decals ? 1 : 0;
-          for (std::uint32_t i = 0; i < slots.size(); ++i) {
+          static std::vector<std::uint32_t> order;
+          if (byCell) layer.manager->SDSFindOverlaysToDraw(order);
+          else { order.resize(slots.size()); std::iota(order.begin(), order.end(), 0u); }
+          for (const std::uint32_t i : order) {
             const cOverlay& overlay = slots[i];
             if (overlay.freeLink == -1 && (overlay.flags & kOverlayFlagShadow)) ++live;
             if (overlay.freeLink != -1 || (overlay.flags & 9u) != 9u || !overlay.texture) continue;
@@ -225,7 +241,21 @@ public:
             const float strengthHere = std::clamp(layer.water || plain ? strength : strength * service->ShadowFalloff(centre), 0.0f, 1.0f);
             if (!plain && strengthHere < 0.05f) continue;
             const std::uint8_t overlayAlpha = static_cast<std::uint8_t>(strengthHere * 255.0f);
-            std::vector<Vertex>& triangles = byTexture[{dbg ? 0 : plain ? MaskTexture() : overlay.texture->GlTextureId(), overlayAlpha}];
+            const int texture = dbg ? 0 : plain ? MaskTexture() : overlay.texture->GlTextureId();
+            const auto eachCell = [&](auto&& visit) {
+                for (int z = z0; z < z1; ++z)
+                    for (int x = std::max(x0, culled ? static_cast<int>(colStart[z]) : 0); x < std::min(x1, culled ? static_cast<int>(colEnd[z]) : maxX); ++x) visit(x, z);
+            };
+            const auto touch = [&](int x, int z) -> std::uint32_t& { return touched[static_cast<std::size_t>(z) * static_cast<std::size_t>(maxX) + static_cast<std::size_t>(x)]; };
+            std::uint32_t after = 0;
+            eachCell([&](int x, int z) { after = std::max(after, touch(x, z)); });
+            std::uint32_t& draw = latest[static_cast<std::uint64_t>(static_cast<std::uint32_t>(texture)) << 8 | overlayAlpha];
+            if (draw == 0 || draw < after) {
+                batches.push_back({texture, overlayAlpha, {}});
+                draw = static_cast<std::uint32_t>(batches.size());
+            }
+            eachCell([&](int x, int z) { touch(x, z) = draw; });
+            std::vector<Vertex>& triangles = batches[draw - 1].triangles;
             // world position -> texture coordinates through a row-vector matrix (the texture transform of DrawShadows, which the
             // original applies to the camera-space position after the inverse view: the same as applying it to the world position)
             auto project = [](const cS3DMatrix4& m, float wx, float wy, float wz, float& u, float& v) {
@@ -234,25 +264,26 @@ public:
                 u = (wx * m.m[0][0] + wy * m.m[1][0] + wz * m.m[2][0] + m.m[3][0]) * inverseW;
                 v = (wx * m.m[0][1] + wy * m.m[1][1] + wz * m.m[2][1] + m.m[3][1]) * inverseW;
             };
-            auto vertex = [&](int x, int z) {
-                const float wx = x * 16.0f, wz = z * 16.0f, wy = layer.water ? std::max(g_terrain->GetAltitudeAtVertex(x, z), sea) : g_terrain->GetAltitudeAtVertex(x, z);
+            auto vertex = [&](int x, int z, const TerrainViewCell& cell) {
+                const float ground = cell.level ? cell.height : g_terrain->GetAltitudeAtVertex(x, z);
+                const float wx = x * 16.0f, wz = z * 16.0f, wy = layer.water ? std::max(ground, sea) : ground;
                 Vertex out{wx, wy, wz, {red ? std::uint8_t(255) : rgb[0], red ? std::uint8_t(0) : rgb[1], red ? std::uint8_t(0) : rgb[2], red ? std::uint8_t(255) : overlayAlpha}, 0, 0, 0, 0};
                 project(plain ? overlay.shadowMatrix : overlay.texMatrix, wx, wy, wz, out.u, out.v);
                 project(overlay.shadowMatrix, wx, wy, wz, out.u1, out.v1);
                 return out;
             };
-            for (int z = z0; z < z1; ++z)
-                for (int x = std::max(x0, culled ? static_cast<int>(colStart[z]) : 0); x < std::min(x1, culled ? static_cast<int>(colEnd[z]) : maxX); ++x) {
-                    // the terrain's own two triangles of the cell, as the decals (DrawRect, Windows 0x00735720)
-                    const Vertex a = vertex(x, z), b = vertex(x + 1, z), c = vertex(x, z + 1), d = vertex(x + 1, z + 1);
-                    if (g_terrain->IsTriangulationFlipped(static_cast<std::uint32_t>(x), static_cast<std::uint32_t>(z)))
-                        triangles.insert(triangles.end(), {a, b, c, b, d, c});
-                    else
-                        triangles.insert(triangles.end(), {a, b, d, a, d, c});
-                }
+            eachCell([&](int x, int z) {
+                    // the terrain's own mesh of the cell, as the decals (DrawRect, Windows 0x00735720): a raised lot's cells are flat at
+                    // the lot's altitude, and a shadow laid on the ground below them would be hidden by the lot
+                    const TerrainViewCell cell = layer.water ? TerrainViewCell{} : TerrainViewCellMesh(x, z);
+                    const Vertex a = vertex(x, z, cell), b = vertex(x + 1, z, cell), c = vertex(x, z + 1, cell), d = vertex(x + 1, z + 1, cell);
+                    const bool flipped = g_terrain->IsTriangulationFlipped(static_cast<std::uint32_t>(x), static_cast<std::uint32_t>(z));
+                    if (cell.even) { if (flipped) triangles.insert(triangles.end(), {a, b, c}); else triangles.insert(triangles.end(), {a, d, c}); }
+                    if (cell.odd) { if (flipped) triangles.insert(triangles.end(), {b, d, c}); else triangles.insert(triangles.end(), {a, b, d}); }
+            });
           }
         }
-        if (byTexture.empty()) return;
+        if (batches.empty()) return;
         context.ResetModelViewTransform();
         // the setup of cSTEOverlayManager::DrawShadows (0x10072aee0): shadow colour, alpha test at intensity * strength, combiner 0 on stage 0
         context.SetRenderState(state);
@@ -273,16 +304,17 @@ public:
         }
         context.SetDepthOffset(std::getenv("SC4_SHADOWDEPTH") ? std::atoi(std::getenv("SC4_SHADOWDEPTH")) : 3);   // DrawShadows (0x10072aee0): 3, toward the camera like the decals' 2
         std::size_t total = 0;
-        for (const auto& batch : byTexture) {
+        for (const Batch& batch : batches) {
+            if (batch.triangles.empty()) continue;
             // Windows stage 0 (combiner 0x01030200 / 0x01020001) multiplies the texture's alpha by the shadow color's, a = strength * falloff,
             // and the test compares the result with threshold * a; a is in the vertex alpha here.
-            const float a = static_cast<float>(batch.first.second) / 255.0f;
+            const float a = static_cast<float>(batch.alpha) / 255.0f;
             if (threshold > 0.0f) context.SetAlphaFunc(6, threshold * a);
-            context.SetTexture(batch.first.first, 0);
+            context.SetTexture(batch.texture, 0);
             context.SetTexWrapModes(2, 2, 0);   // Windows 0x00736dbb: repeat only for an overlay with flag 2 (repeated decals); a shadow has flag 8 alone, so clamp
-            for (std::size_t n = 0; n < batch.second.size(); n += 3000)
-                context.DrawPrims(0, 11, static_cast<int>(std::min<std::size_t>(3000, batch.second.size() - n)), batch.second.data() + n);
-            total += batch.second.size();
+            for (std::size_t n = 0; n < batch.triangles.size(); n += 3000)
+                context.DrawPrims(0, 11, static_cast<int>(std::min<std::size_t>(3000, batch.triangles.size() - n)), batch.triangles.data() + n);
+            total += batch.triangles.size();
         }
         context.EnableTextureStateFlag(false, 1);   // DrawShadows' last call
         context.SetDepthOffset(0);
@@ -291,7 +323,7 @@ public:
         context.SetDefaultRenderState();
         static int reported = 0;
         if (std::getenv("SC4_DEBUG") && (reported++ < 3 || reported % 300 == 0))
-            std::fprintf(stderr, "shadow overlay: %zu live, %zu vertices in %zu texture batches, colour %.2f %.2f %.2f strength %.2f threshold %.2f mask %d\n", live, total, byTexture.size(), colour.x, colour.y, colour.z, strength, threshold, mask);
+            std::fprintf(stderr, "shadow overlay: %zu live, %zu vertices in %zu texture batches, colour %.2f %.2f %.2f strength %.2f threshold %.2f mask %d\n", live, total, batches.size(), colour.x, colour.y, colour.z, strength, threshold, mask);
     }
 private:
     std::uint32_t refs_ = 1;
