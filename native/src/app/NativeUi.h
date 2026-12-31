@@ -72,7 +72,7 @@ struct DisplaySettings {
     DisplayMode mode = DisplayMode::Windowed;   // display-mode= windowed | borderless | fullscreen
     FullscreenSize size;                      // fullscreen-size= WxH@HZ (Fullscreen only; 0x0 = none chosen)
     RendererChoice renderer = RendererChoice::Automatic;   // renderer= opengl | vulkan (none: automatic)
-    std::string effects;                      // effects= the built-in visual effects on (gd::ParseViewEffects: "ao,sharpen,grade,bloom")
+    std::string effects;                      // effects= the built-in visual effects on (gd::ParseViewEffects: "ao,sharpen,grade,bloom,aa")
 };
 DisplaySettings LoadDisplaySettings();
 void SaveDisplaySettings(const DisplaySettings& settings);

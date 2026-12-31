@@ -26,6 +26,7 @@ struct RendererFacts {
     std::string card;          // the device's name
     int textureStages = 0;     // the image units a fragment can sample (capped at the era's 8 by the reader)
     bool dxt = false;          // S3TC / BC1-3 textures
+    bool antiAliasing = false; // the device can draw with more than one sample per pixel
     float videoMemoryMB = 0;   // 0: not known here
     bool valid = false;
 };
@@ -77,6 +78,11 @@ public:
     }
     // The built-in visual effects' pass over the city view (ViewEffects.h); null: the driver has none.
     virtual IViewEffects* ViewEffects() { return nullptr; }
+    // Takes CurrentAntiAliasing() (ViewEffects.h): true when the samples per pixel changed. The frame target and the backing store
+    // are then new and empty, so the caller has everything drawn again.
+    virtual bool ApplyAntiAliasing() { return false; }
+    // The samples per pixel in use (1: no anti-aliasing).
+    virtual int Samples() const { return 1; }
     // The color-buffer extension object the host provides (it reads this driver's frame back); the driver does not own it.
     void SetColorBufferExtension(void* extension) { colorBufferExtension_ = extension; }
 

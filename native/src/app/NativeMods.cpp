@@ -548,24 +548,24 @@ bool PatchGraphicOptionsScript(std::uint32_t group, std::string& text) {
     }
 #endif
     // The Effects group (phase 21): the options page and its background grow by one section, the button bar moves down with them,
-    // and under the Resolution / Renderer rows come a separator, the heading and four check boxes in two columns, each copied from
+    // and under the Resolution / Renderer rows come a separator, the heading and five check boxes in two columns, each copied from
     // the shipped lines (the separator, the Renderer heading, the Clouds/Fog check box and its caption).
     {
-        constexpr int kGrow = 68;
+        constexpr int kGrow = 88;
         const int page = FindLine(lines, "area=(88,85,583,520)"), panel = FindLine(lines, "area=(15,37,479,393)"),
                   bar = FindLine(lines, "area=(9,397,487,427)"), separator = FindLine(lines, "area=(9,252,457,253)"),
                   rendererHeading = FindLine(lines, "captionres={0a554ae8,0ab6c444}"), cloudsBox = FindLine(lines, "id=0x6a57da54"),
                   cloudsLabel = FindLine(lines, "area=(29,149,243,170)"), lastBox = FindLine(lines, "id=0x0a8b7e00");
         if (page >= 0 && panel >= 0 && bar >= 0 && separator >= 0 && rendererHeading >= 0 && cloudsBox >= 0 && cloudsLabel >= 0 && lastBox >= 0 &&
             FindLine(lines, Hex(sc4::kEffectIds[0])) < 0) {
-            lines[std::size_t(page)] = SetKey(lines[std::size_t(page)], "area", Area(88, 85, 583, 520 + kGrow));
+            lines[std::size_t(page)] = SetKey(lines[std::size_t(page)], "area", Area(88, 73, 583, 508 + kGrow));
             lines[std::size_t(panel)] = SetKey(lines[std::size_t(panel)], "area", Area(15, 37, 479, 393 + kGrow));
             lines[std::size_t(bar)] = SetKey(lines[std::size_t(bar)], "area", Area(9, 397 + kGrow, 487, 427 + kGrow));
             std::vector<std::string> added;
             added.push_back(SetKey(lines[std::size_t(separator)], "area", Area(9, 359, 457, 360)));
             added.push_back(SetKey(caption(lines[std::size_t(rendererHeading)], sc4::kEffectsHeadingId, "Effects"), "area", Area(4, 362, 246, 383)));
-            static const char* const kNames[4] = {"Ambient Occlusion", "Sharpening", "Color Grading", "Bloom"};
-            for (int i = 0; i < 4; ++i) {
+            static const char* const kNames[5] = {"Ambient Occlusion", "Sharpening", "Color Grading", "Bloom", "Anti-Aliasing"};
+            for (int i = 0; i < 5; ++i) {
                 const int column = i % 2 == 0 ? 0 : 262, row = 384 + 20 * (i / 2);
                 added.push_back(SetKey(caption(lines[std::size_t(cloudsLabel)], sc4::kEffectLabelIds[i], kNames[i]), "area",
                                        Area(29 + column, row - 2, 243 + column, row + 19)));

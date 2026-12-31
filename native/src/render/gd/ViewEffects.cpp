@@ -8,6 +8,7 @@ namespace gd {
 
 namespace {
 ViewEffectSettings g_settings;
+int ValidSamples(int n) { return n >= 8 ? 8 : n >= 4 ? 4 : n >= 2 ? 2 : 1; }
 }  // namespace
 
 void SetViewEffectSettings(const ViewEffectSettings& settings) { g_settings = settings; }
@@ -21,6 +22,12 @@ ViewEffectSettings CurrentViewEffectSettings() {
     return g_settings;
 }
 
+int CurrentAntiAliasing() {
+    static const char* const forced = std::getenv("SC4_MSAA");
+    if (forced && *forced) return ValidSamples(std::atoi(forced));
+    return CurrentViewEffectSettings().antiAliasing ? 4 : 1;
+}
+
 ViewEffectSettings ParseViewEffects(const std::string& text) {
     ViewEffectSettings s;
     std::stringstream in(text);
@@ -32,6 +39,7 @@ ViewEffectSettings ParseViewEffects(const std::string& text) {
         else if (word == "sharpen") s.sharpen = true;
         else if (word == "grade") s.colorGrade = true;
         else if (word == "bloom") s.bloom = true;
+        else if (word == "aa") s.antiAliasing = true;
         else if (word == "test") s.test = true;
         else if (word == "depth") s.depth = true;
     }
@@ -49,6 +57,7 @@ std::string FormatViewEffects(const ViewEffectSettings& s) {
     add(s.sharpen, "sharpen");
     add(s.colorGrade, "grade");
     add(s.bloom, "bloom");
+    add(s.antiAliasing, "aa");
     return out;
 }
 

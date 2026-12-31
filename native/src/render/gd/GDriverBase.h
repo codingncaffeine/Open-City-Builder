@@ -36,6 +36,11 @@ struct StateMirror {
     int clearStencil = 0;
 };
 
+// Anti-aliasing (render/shaders/multisample.glsl): whether a draw is an opaque picture cut out by the alpha of its first texture
+// (buildings, trees, props), whose alpha is a mask. `stageOn` / `ops`: stage 0 and its color op, args, alpha op, args; `linear`:
+// its magnification filter (the windows' pictures are drawn with the nearest texel and stay as they are).
+bool IsCutout(const StateMirror& m, bool stageOn, const std::uint8_t ops[6], bool linear);
+
 class cGDriverBase : public cIGZGDriver {
 public:
     // Calls that reached a back end which does not implement them yet (name -> count).

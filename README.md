@@ -31,7 +31,7 @@ In the city, that covers:
 - the tutorials, cheats, snapshots and their album, and the loading screen
 
 The display runs at any window size and interface scale, windowed, borderless fullscreen or fullscreen, on Vulkan or
-OpenGL (macOS: OpenGL), with optional ambient occlusion, sharpening, color grading and bloom in Graphic Options.
+OpenGL (macOS: OpenGL), with optional ambient occlusion, sharpening, color grading, bloom and anti-aliasing in Graphic Options.
 
 ## Mods
 

@@ -52,9 +52,11 @@ struct VideoPreferencesServices {
     platform::Hook<"VideoPreferencesServices::renderer", int()> renderer;
     platform::Hook<"VideoPreferencesServices::applyRenderer", void(int choice)> applyRenderer;
     // The Effects group (a port addition, phase 21): the built-in visual effects on now (bits 1 ambient occlusion, 2 sharpening,
-    // 4 color grading, 8 bloom) and the change, applied at once on Accept and kept. Unset: the group is not there.
+    // 4 color grading, 8 bloom, 16 anti-aliasing) and the change, applied at once on Accept and kept. Unset: the group is not there.
     platform::Hook<"VideoPreferencesServices::viewEffects", int()> viewEffects;
     platform::Hook<"VideoPreferencesServices::applyViewEffects", void(int bits)> applyViewEffects;
+    // Whether the renderer running can smooth outlines. Unset or false: the Anti-Aliasing check box is hidden.
+    platform::Hook<"VideoPreferencesServices::antiAliasingOffered", bool()> antiAliasingOffered;
 };
 // The Display group's controls (port ids in the Graphic Options script, laid out by the host's script patch).
 constexpr std::uint32_t kDisplayHeadingId = 0x4f43b500;
@@ -63,10 +65,11 @@ constexpr std::uint32_t kDisplayLabelIds[3] = {0x4f43b504, 0x4f43b505, 0x4f43b50
 constexpr std::uint32_t kDisplaySizeComboId = 0x4f43b507;
 // The Renderer group's OpenGL row (its radio button and caption) and the Hardware row's caption, re-captioned Vulkan.
 constexpr std::uint32_t kRendererOpenGLId = 0x4f43b508, kRendererOpenGLLabelId = 0x4f43b509, kRendererVulkanLabelId = 0x4f43b50a;
-// The Effects group: its heading and the four check boxes with their captions (ambient occlusion, sharpening, color grading, bloom).
+// The Effects group: its heading and the check boxes with their captions (ambient occlusion, sharpening, color grading, bloom,
+// anti-aliasing).
 constexpr std::uint32_t kEffectsHeadingId = 0x4f43b510;
-constexpr std::uint32_t kEffectIds[4] = {0x4f43b511, 0x4f43b512, 0x4f43b513, 0x4f43b514};
-constexpr std::uint32_t kEffectLabelIds[4] = {0x4f43b515, 0x4f43b516, 0x4f43b517, 0x4f43b518};
+constexpr std::uint32_t kEffectIds[5] = {0x4f43b511, 0x4f43b512, 0x4f43b513, 0x4f43b514, 0x4f43b519};
+constexpr std::uint32_t kEffectLabelIds[5] = {0x4f43b515, 0x4f43b516, 0x4f43b517, 0x4f43b518, 0x4f43b51a};
 VideoPreferencesServices& GetVideoPreferencesServices();
 
 class cSC4VideoPreferencesWinProc final : public gz::cIGZWinProc {

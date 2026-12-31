@@ -13,17 +13,23 @@ struct ViewEffectSettings {
     bool sharpen = false;            // contrast-adaptive sharpening
     bool colorGrade = false;         // a gentle contrast / vibrance / warmth preset
     bool bloom = false;              // bright parts glow
+    bool antiAliasing = false;       // smooth outlines: not a pass over the picture but how the drivers draw it (CurrentAntiAliasing)
     bool test = false;               // dev (SC4_VIEWFX=test): halves the picture, to see an effect never compounds
     bool depth = false;              // dev (SC4_VIEWFX=depth): the view distance as gray bands, the ambient occlusion as red
+    // Whether the pass over the city view has anything to do.
     bool Any() const { return ambientOcclusion || sharpen || colorGrade || bloom || test || depth; }
 };
-// The settings in force (the host sets them at start and when Graphic Options are accepted). SC4_VIEWFX=ao,sharpen,grade,bloom,
+// The settings in force (the host sets them at start and when Graphic Options are accepted). SC4_VIEWFX=ao,sharpen,grade,bloom,aa,
 // test (or "none") overrides whatever is set, for kits.
 void SetViewEffectSettings(const ViewEffectSettings& settings);
 ViewEffectSettings CurrentViewEffectSettings();
-// "ao,sharpen,grade,bloom" <-> settings (display.conf's effects= line)
+// "ao,sharpen,grade,bloom,aa" <-> settings (display.conf's effects= line)
 ViewEffectSettings ParseViewEffects(const std::string& text);
 std::string FormatViewEffects(const ViewEffectSettings& settings);
+
+// The samples per pixel of the frame target: 4 with anti-aliasing on (8 look the same, and every Vulkan device has 4), else 1. The
+// driver takes the most the device offers up to it (cHostGDriver::ApplyAntiAliasing). SC4_MSAA=1|2|4|8 overrides it, for kits.
+int CurrentAntiAliasing();
 
 // The driver extension the renderer asks for with Punt(kViewEffectsExtension, &pointer).
 constexpr std::uint32_t kViewEffectsExtension = 0x0cb2f0e1;   // a port code (not the original's)

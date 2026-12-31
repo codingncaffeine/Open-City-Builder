@@ -5,6 +5,15 @@
 // directly in both (bottom-up rows with OpenGL's bottom-left origin, top-down rows with Vulkan's top-left one), and every
 // neighborhood below is symmetric, so the one body serves both.
 vec3 sceneAt(vec2 uv) { return texture(uScene, uv).rgb; }
+// The frame's depth; with anti-aliasing (DEPTH_MULTISAMPLE: uDepth is a sampler2DMS) the first sample of the pixel.
+#ifdef DEPTH_MULTISAMPLE
+float depthAt(vec2 uv) {
+    ivec2 size = textureSize(uDepth);
+    return texelFetch(uDepth, clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1), 0).r;
+}
+#else
+float depthAt(vec2 uv) { return texture(uDepth, uv).r; }
+#endif
 
 // The view distance of a depth-buffer value, from the projection's z and w rows (ortho or perspective alike).
 float viewDistance(float depth) {
@@ -18,7 +27,7 @@ float viewDistance(float depth) {
 // the crease against the neighborhood's size in the world. A pair with a neighbor far in front (a tall tree over the ground
 // beside it) does not count, so there is no halo. Background (depth 1) neither shades nor is shaded.
 float occlusion(vec2 uv, vec2 texel) {
-    float d0 = texture(uDepth, uv).r;
+    float d0 = depthAt(uv);
     if (d0 >= 0.99999) return 0.0;
     float z0 = viewDistance(d0);
     // world size of one pixel at this distance: perspective (w row = -z) scales with the distance, ortho does not
@@ -31,7 +40,7 @@ float occlusion(vec2 uv, vec2 texel) {
         float r = mix(1.5, radius, sqrt(t));
         float a = float(i) * 2.39996323;   // the golden angle
         vec2 o = vec2(cos(a), ROWS_UP * sin(a)) * r * texel;   // the same neighbors whichever way the API counts rows
-        float da = texture(uDepth, uv + o).r, db = texture(uDepth, uv - o).r;
+        float da = depthAt(uv + o), db = depthAt(uv - o);
         if (da >= 0.99999 || db >= 0.99999) continue;
         float za = viewDistance(da), zb = viewDistance(db);
         float crease = z0 - 0.5 * (za + zb);                 // > 0: the pixel lies behind the surface around it
@@ -77,7 +86,7 @@ void main() {
     if ((flags & 4) != 0) c = graded(c);
     if ((flags & 16) != 0) c *= 0.5;
     if ((flags & 32) != 0) {   // dev: the view distance / 65536 in 24 bits (red the high byte, blue the low), background black
-        float d = texture(uDepth, uv).r;
+        float d = depthAt(uv);
         float v = d >= 0.99999 ? 0.0 : clamp(viewDistance(d) / 65536.0, 0.0, 1.0) * 16777215.0;
         c = vec3(floor(v / 65536.0), mod(floor(v / 256.0), 256.0), mod(v, 256.0)) / 255.0;
     }
