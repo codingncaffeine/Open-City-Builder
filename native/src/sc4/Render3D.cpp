@@ -2943,6 +2943,7 @@ void cSC43DRender::Draw() {
     // 0x1007659f6: one frame. A pending translated update is tried first; the static view is restored from (or saved
     // into) the backing store, the dynamic view and the two view-object lists follow, then the UI camera is restored.
     IRender3DSettings& settings = RendererSettings();
+    if (gd::IViewEffects* effects = camera_ ? ViewEffects() : nullptr) effects->BeginScene();   // until ApplyViewEffects
     // Port: at a UI scale other than 1 the frame is finer than the logical viewport; the store then moves by the exact frame pixels
     // and the logical offset (for the uncovered strips and the dirty rectangles) is the pixel movement rounded away from zero.
     const float pixelScale = cSC4CameraControl::DevicePixelScale();
@@ -3100,14 +3101,21 @@ void cSC43DRender::Draw() {
     ApplyViewEffects();
 }
 
+// Port: the driver's visual effects and anti-aliasing. The driver decides what is on: a setting may change while a dialog is open,
+// and the driver's targets follow it at the next frame of the main loop.
+gd::IViewEffects* cSC43DRender::ViewEffects() {
+    if (!mpGDriver) return nullptr;
+    gd::IViewEffects* effects = nullptr;
+    return mpGDriver->Punt(gd::kViewEffectsExtension, &effects) ? effects : nullptr;
+}
+
 // Port (phase 21): the built-in visual effects over the finished city view, before the windows over it are drawn. The picture the
 // renderer keeps (the frame between frames, the backing store) is its own: every frame restores or redraws the whole view
 // before this runs, so an effect never applies to its own output.
 void cSC43DRender::ApplyViewEffects() {
-    if (!mpGDriver || !camera_ || !gd::CurrentViewEffectSettings().Any()) return;
-    gd::IViewEffects* effects = nullptr;
-    if (!mpGDriver->Punt(gd::kViewEffectsExtension, &effects) || !effects) return;
-    effects->ApplyToView(0, 0, static_cast<int>(viewportWidth_), static_cast<int>(viewportHeight_), camera_->ProjectionMatrix());
+    if (!camera_) return;
+    if (gd::IViewEffects* effects = ViewEffects())
+        effects->ApplyToView(0, 0, static_cast<int>(viewportWidth_), static_cast<int>(viewportHeight_), camera_->ProjectionMatrix());
 }
 
 // ---------------------------------------------------------------------------------------------

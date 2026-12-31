@@ -56,6 +56,9 @@ vec4 cutoutAt(vec2 o, bool enlarged, vec4 dcx, vec4 dcy, vec2 d0x, vec2 d0y, vec
     vec4 texel1 = STAGE1 != 0 ? textureGrad(t1, vUv1 + d1x * o.x + d1y * o.y, d1x, d1y) : vec4(0.0);
     return shade(clamp(vColor + dcx * o.x + dcy * o.y, 0.0, 1.0), texel0, texel1);
 }
+// Large pictures are cut into tiles on polygons that overlap by a fraction of a texel, and each tile ends in its hidden (black) border
+// there. At a polygon's edge a sample in that border is left to the tile next to it; it would show as a thin dark line.
+bool mostlyHidden(vec2 o, vec2 d0x, vec2 d0y) { return textureGrad(t0, vUv0 + d0x * o.x + d0y * o.y, d0x, d0y).a < 0.5; }
 // `color`: the pixel's color at its center on entry, its final color on return. False: nothing of the pixel is covered.
 bool multisampled(inout vec4 color) {
     vec4 dcx = dFdx(vColor), dcy = dFdy(vColor);
@@ -85,6 +88,7 @@ bool multisampled(inout vec4 color) {
         if ((covered & (1 << i)) == 0) continue;
         vec4 s = CUTOUT != 0 ? cutoutAt(sampleOffset(i), enlarged, dcx, dcy, d0x, d0y, d1x, d1y) : shadeAt(sampleOffset(i), dcx, dcy, d0x, d0y, d1x, d1y);
         if (!alphaPasses(s.a)) continue;
+        if (CUTOUT != 0 && covered != full && mostlyHidden(sampleOffset(i), d0x, d0y)) continue;
         passed |= 1 << i;
         sum += s;
         n += 1.0;

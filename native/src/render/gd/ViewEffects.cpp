@@ -25,6 +25,12 @@ ViewEffectSettings CurrentViewEffectSettings() {
 
 void SetCityOnScreen(bool city) { g_cityOnScreen = city; }
 
+ViewEffectSettings ActiveViewEffectSettings() {
+    ViewEffectSettings s = CurrentViewEffectSettings();
+    if (!g_cityOnScreen) s.antiAliasing = false;
+    return s;
+}
+
 int CurrentAntiAliasing() {
     if (!g_cityOnScreen) return 1;
     static const char* const forced = std::getenv("SC4_MSAA");
@@ -69,7 +75,7 @@ ViewEffectParams MakeViewEffectParams(const ViewEffectSettings& s, std::uint32_t
                                       const float* m, float pixelScale) {
     ViewEffectParams p{};
     const int flags = (s.ambientOcclusion ? kFxAO : 0) | (s.sharpen ? kFxSharpen : 0) | (s.colorGrade ? kFxGrade : 0) |
-                      (s.bloom ? kFxBloom : 0) | (s.test ? kFxTest : 0) | (s.depth ? kFxDepth : 0);
+                      (s.bloom ? kFxBloom : 0) | (s.test ? kFxTest : 0) | (s.depth ? kFxDepth : 0) | (s.antiAliasing ? kFxSmooth : 0);
     p.p0[0] = 1.0f / float(frameWidth ? frameWidth : 1);
     p.p0[1] = 1.0f / float(frameHeight ? frameHeight : 1);
     p.p0[2] = float(flags);

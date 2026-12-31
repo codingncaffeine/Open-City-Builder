@@ -5,6 +5,11 @@
 // directly in both (bottom-up rows with OpenGL's bottom-left origin, top-down rows with Vulkan's top-left one), and every
 // neighborhood below is symmetric, so the one body serves both.
 vec3 sceneAt(vec2 uv) { return texture(uScene, uv).rgb; }
+// Whether the pixel shows a model (gd::DrawMark).
+bool modelAt(vec2 uv) {
+    ivec2 size = textureSize(uScene, 0);
+    return texelFetch(uScene, clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1), 0).a < 0.5;
+}
 // The frame's depth; with anti-aliasing (DEPTH_MULTISAMPLE: uDepth is a sampler2DMS) the first sample of the pixel.
 #ifdef DEPTH_MULTISAMPLE
 float depthAt(vec2 uv) {
@@ -36,7 +41,7 @@ float occlusion(vec2 uv, vec2 texel) {
     float worldPerPixel = 2.0 / (abs(P2.x) * P0.w) * (abs(P1.z) > 0.5 ? z0 : 1.0);
     float radius = P2.y;
     float range = radius * worldPerPixel;   // the neighborhood's size in the world
-    bool model = texture(uScene, uv).a < 0.5;
+    bool model = modelAt(uv);
     float sum = 0.0;
     for (int i = 0; i < 8; ++i) {
         float t = (float(i) + 0.5) / 8.0;
@@ -45,7 +50,7 @@ float occlusion(vec2 uv, vec2 texel) {
         vec2 o = vec2(cos(a), ROWS_UP * sin(a)) * r * texel;   // the same neighbors whichever way the API counts rows
         float da = depthAt(uv + o), db = depthAt(uv - o);
         if (da >= 0.99999 || db >= 0.99999) continue;
-        if (model && texture(uScene, uv + o).a < 0.5 && texture(uScene, uv - o).a < 0.5) continue;
+        if (model && modelAt(uv + o) && modelAt(uv - o)) continue;
         float za = viewDistance(da), zb = viewDistance(db);
         float crease = z0 - 0.5 * (za + zb);                 // > 0: the pixel lies behind the surface around it
         float front = max(z0 - za, z0 - zb);                 // the nearer neighbor's lead
@@ -67,6 +72,41 @@ vec3 sharpened(vec2 uv, vec2 texel, vec3 c) {
     return clamp((c + (n + s + e + w) * weight) / (1.0 + 4.0 * weight), 0.0, 1.0);
 }
 
+// The rest of the anti-aliasing, over the finished picture. The drivers smooth the outlines of models (multisample.glsl), but
+// most edges in the city are painted inside a model's picture (balconies, window frames, ledges), stair steps included. The
+// gradients around a pixel say whether one clear edge runs through it and in which direction (the structure tensor); such a pixel
+// takes the mean color along that edge, which evens out the steps and leaves the contrast across the edge. Where there is no edge,
+// or several that cross, the pixel stays as it is. The colors it averages are sharpened first when that effect is on.
+vec3 detailAt(vec2 uv, vec2 texel, bool sharpen) {
+    vec3 c = sceneAt(uv);
+    return sharpen ? sharpened(uv, texel, c) : c;
+}
+vec3 smoothed(vec2 uv, vec2 texel, bool sharpen) {
+    ivec2 at = ivec2(gl_FragCoord.xy), last = textureSize(uScene, 0) - 1;
+    float l[25];
+    for (int i = 0; i < 25; ++i)
+        l[i] = dot(texelFetch(uScene, clamp(at + ivec2(i % 5 - 2, i / 5 - 2), ivec2(0), last), 0).rgb, vec3(0.299, 0.587, 0.114));
+    float xx = 0.0, yy = 0.0, xy = 0.0;
+    for (int y = 1; y <= 3; ++y)
+        for (int x = 1; x <= 3; ++x) {
+            int i = y * 5 + x;
+            float gx = 0.5 * (l[i + 1] - l[i - 1]), gy = 0.5 * (l[i + 5] - l[i - 5]);
+            float weight = float((2 - abs(x - 2)) * (2 - abs(y - 2))) / 16.0;
+            xx += weight * gx * gx;
+            yy += weight * gy * gy;
+            xy += weight * gx * gy;
+        }
+    vec3 c = detailAt(uv, texel, sharpen);
+    float clear = length(vec2(xx - yy, 2.0 * xy)) / (xx + yy + 1e-5);   // 1: one direction only, 0: none
+    float amount = smoothstep(0.45, 0.8, clear) * smoothstep(0.02, 0.07, sqrt(xx + yy));
+    if (amount <= 0.0) return c;
+    float across = 0.5 * atan(2.0 * xy, xx - yy);
+    vec2 along = vec2(-sin(across), cos(across)) * texel;
+    vec3 mean = c + 0.717 * (detailAt(uv + along, texel, sharpen) + detailAt(uv - along, texel, sharpen)) +
+                0.264 * (detailAt(uv + 2.0 * along, texel, sharpen) + detailAt(uv - 2.0 * along, texel, sharpen));
+    return mix(c, mean / 2.962, amount);
+}
+
 // A gentle grade: a little more contrast around the city's typical mid-dark tones (so the whole picture does not darken),
 // vibrance (more saturation where there is little), a touch warmer.
 vec3 graded(vec3 c) {
@@ -84,7 +124,8 @@ void main() {
     int flags = int(P0.z + 0.5);
     vec4 scene = texture(uScene, uv);
     vec3 c = scene.rgb;
-    if ((flags & 2) != 0) c = sharpened(uv, texel, c);
+    if ((flags & 64) != 0) c = smoothed(uv, texel, (flags & 2) != 0);
+    else if ((flags & 2) != 0) c = sharpened(uv, texel, c);
     if ((flags & 1) != 0) c *= 1.0 - P2.z * occlusion(uv, texel);
     if ((flags & 8) != 0) c += texture(uBloom, uv).rgb * P3.y;
     if ((flags & 4) != 0) c = graded(c);

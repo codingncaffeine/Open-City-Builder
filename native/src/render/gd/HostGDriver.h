@@ -78,7 +78,7 @@ public:
     }
     // The built-in visual effects' pass over the city view (ViewEffects.h); null: the driver has none.
     virtual IViewEffects* ViewEffects() { return nullptr; }
-    // Takes CurrentAntiAliasing() (ViewEffects.h): true when the samples per pixel changed. The frame target and the backing store
+    // Takes CurrentAntiAliasing() (ViewEffects.h): true when the samples per pixel changed. The target the city is drawn into and the backing store
     // are then new and empty, so the caller has everything drawn again.
     virtual bool ApplyAntiAliasing() { return false; }
     // The samples per pixel in use (1: no anti-aliasing).

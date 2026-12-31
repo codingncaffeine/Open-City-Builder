@@ -139,6 +139,8 @@
 #include "sc4/SCProperty.h"
 #include "sc4/ViewUtilities.h"
 
+namespace gd { class IViewEffects; }
+
 namespace sc4 { class cISC4OccupantFilter; }   // sc4/OccupantManager.h
 class cISC4ViewObject3D;
 class cIGZBuffer;
@@ -564,6 +566,7 @@ public:
     void DoTranslatedViewUpdate(int dx, int dy);                    // @ 0x100763ac6
     void DoPartialViewUpdate(const cRZRect& rect, ViewUpdateReason reason);   // @ 0x100764a6c
     void DoViewCleanup();                                           // @ 0x1007660ee
+    gd::IViewEffects* ViewEffects();                                // Port: the driver's, or none
     void ApplyViewEffects();                                        // Port (phase 21): the built-in visual effects over the view
     void ProcessDirtyRectangleQueue();                              // @ 0x1007661ba
     void GetVisibleContainerRect(SC4RectFloat& out, FrustumType frustum);        // @ 0x100765194
