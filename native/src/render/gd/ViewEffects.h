@@ -30,6 +30,10 @@ std::string FormatViewEffects(const ViewEffectSettings& settings);
 // The samples per pixel of the frame target: 4 with anti-aliasing on (8 look the same, and every Vulkan device has 4), else 1. The
 // driver takes the most the device offers up to it (cHostGDriver::ApplyAntiAliasing). SC4_MSAA=1|2|4|8 overrides it, for kits.
 int CurrentAntiAliasing();
+// Whether a city is on screen (the host says so every frame; false at start). Only a city is drawn with anti-aliasing. The other
+// screens are flat pictures with nothing to smooth, and the region view's map is drawn in tiles, each clipped to whole pixels: at a
+// UI scale that puts a tile's edge inside a pixel, some of that pixel's samples would belong to no tile and stay black.
+void SetCityOnScreen(bool city);
 
 // The driver extension the renderer asks for with Punt(kViewEffectsExtension, &pointer).
 constexpr std::uint32_t kViewEffectsExtension = 0x0cb2f0e1;   // a port code (not the original's)

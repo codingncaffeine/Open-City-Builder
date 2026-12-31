@@ -8,6 +8,7 @@ namespace gd {
 
 namespace {
 ViewEffectSettings g_settings;
+bool g_cityOnScreen = false;
 int ValidSamples(int n) { return n >= 8 ? 8 : n >= 4 ? 4 : n >= 2 ? 2 : 1; }
 }  // namespace
 
@@ -22,7 +23,10 @@ ViewEffectSettings CurrentViewEffectSettings() {
     return g_settings;
 }
 
+void SetCityOnScreen(bool city) { g_cityOnScreen = city; }
+
 int CurrentAntiAliasing() {
+    if (!g_cityOnScreen) return 1;
     static const char* const forced = std::getenv("SC4_MSAA");
     if (forced && *forced) return ValidSamples(std::atoi(forced));
     return CurrentViewEffectSettings().antiAliasing ? 4 : 1;

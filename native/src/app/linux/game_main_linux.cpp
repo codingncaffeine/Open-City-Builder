@@ -1237,7 +1237,8 @@ void Frame() {
     }
     gMgr->Pump();
     gLaps.Lap("pump");
-    if (gDriver->ApplyAntiAliasing()) {   // changed in Graphic Options: the driver's frame is new and empty, so everything is drawn again
+    gd::SetCityOnScreen(gAppWindow && gAppWindow->View3D() && !regionScreen);
+    if (gDriver->ApplyAntiAliasing()) {   // changed in Graphic Options, or a city came or went: the driver's frame is new and empty, so everything is drawn again
         std::printf("anti-aliasing: %d\n", gDriver->Samples());
         if (sc4::cSC43DRender* render = native::CityRenderer()) render->ForceFullRedraw();
         gDriver->SetViewport();
