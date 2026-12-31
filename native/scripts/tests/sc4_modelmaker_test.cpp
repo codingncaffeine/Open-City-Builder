@@ -728,10 +728,14 @@ struct FakeHost final : sc4::IModelMakerHost {
     float TextureTintAlpha() override { return textureAlpha; }
     std::map<std::uint64_t, std::uint64_t> swapped;     // base binding -> its +delta binding
     std::uint32_t swapDelta = 0;
-    std::uint64_t SwappedTexture(std::uint64_t binding, std::uint32_t delta) override {
+    std::weak_ptr<void> swapHold;   // the last swapped texture's reference
+    std::uint64_t SwappedTexture(std::uint64_t binding, std::uint32_t delta, std::shared_ptr<void>& hold) override {
         swapDelta = delta;
         auto it = swapped.find(binding);
-        return it == swapped.end() ? 0 : it->second;
+        if (it == swapped.end()) return 0;
+        hold = std::make_shared<int>(0);
+        swapHold = hold;
+        return it->second;
     }
     std::uint64_t dynamicBinding = 0;
     std::uint32_t dynamicInstance = 0, dynamicTint = 0;
@@ -1920,7 +1924,9 @@ int main() {
         CHECK(material(0).layerCount == 2 && material(0).layers[1].texture == 0x9990 && material(0).layers[1].textureId == 0x9000);
         CHECK(material(0).layers[1].sampler[0] == 2 && material(0).layers[1].sampler[2] == 0 && material(0).layers[1].pad16 == 0);
         CHECK(material(1).layerCount == 1);
+        CHECK(!host.swapHold.expired());   // held while it shows, given back with the static textures
         CHECK(sc4::cSC4ModelMaker::RestoreStaticTextures(placeable) && material(0).layerCount == 1);
+        CHECK(host.swapHold.expired());
         // an exemplar that keeps its models (0x09f00e59) is left alone
         occupant->hasProperties = true;
         occupant->properties.AddRef();

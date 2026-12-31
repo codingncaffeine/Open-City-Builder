@@ -35,7 +35,8 @@ cSTEOverlayManager* g_manager = nullptr;
 // The model material's texture binding (frame ids) as the overlay manager holds it.
 class Texture final : public IOverlayTexture {
 public:
-    explicit Texture(const CellTextureBinding* binding) : binding_(binding) {}
+    explicit Texture(const CellTextureBinding* binding) : binding_(binding) { AddRefModelTexture(binding_); }
+    ~Texture() override { ReleaseModelTexture(binding_); }
     void AddRef() override { ++refs_; }
     void Release() override { if (--refs_ == 0) delete this; }
     int GlTextureId() const override { return binding_ && binding_->frameCount ? static_cast<int>(binding_->frames[0]) : 0; }

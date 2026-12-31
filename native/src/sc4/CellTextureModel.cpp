@@ -48,6 +48,10 @@ bool cSC4CellTextureModel::QueryInterface(std::uint32_t iid, void** out) {
     return s3d::cS3DModelInstanceBasic::QueryInterface(iid, out);
 }
 
+cSC4CellTextureModel::~cSC4CellTextureModel() {
+    if (binding_ && g_host) g_host->ReleaseTextureBinding(binding_);
+}
+
 void cSC4CellTextureModel::Init(const LotBaseTextureSpecification& spec) {
     initialized_ = true;
     spec_ = spec;
@@ -88,6 +92,7 @@ bool cSC4CellTextureModel::LoadTextures(int zoom) {
         }
         found = binding != nullptr;
     }
+    if (binding_ && g_host) g_host->ReleaseTextureBinding(binding_);   // after the new one: the same binding stays loaded
     binding_ = binding;
     textureHasAlpha_ = binding_ && binding_->hasAlpha;
     return found;

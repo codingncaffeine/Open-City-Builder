@@ -4,6 +4,7 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 #include "gz/cIGZUnknown.h"
@@ -36,11 +37,17 @@ public:
     const MaterialRecord& Material(unsigned index) const { return materials_[index]; }
     std::vector<MeshRecord>& Meshes() { return meshes_; }
     std::vector<MaterialRecord>& Materials() { return materials_; }
+    // Port: the reference to the texture a material's second layer was swapped to (the original counts it in the record).
+    std::shared_ptr<void>& SwappedTextureHold(std::size_t material) {
+        if (swappedTextures_.size() <= material) swappedTextures_.resize(material + 1);
+        return swappedTextures_[material];
+    }
 
 protected:
     std::vector<MeshRecord> meshes_;           // +8
     std::vector<MaterialRecord> materials_;    // +0x20
     std::uint32_t refCount_ = 0;               // +0x38
+    std::vector<std::shared_ptr<void>> swappedTextures_;   // port
 };
 
 }  // namespace s3d

@@ -9,13 +9,33 @@
 namespace gd { class cIGZGDriver; }
 namespace s3d { class cIS3DModelInstance; }
 class cIGZUnknown;
-namespace sc4 { class cSC43DRender; class cSC4City; class cISC4Occupant; class cSC4ModelMaker; class INetworkOccupantLighting; }
+namespace sc4 { struct CellTextureBinding; class cSC43DRender; class cSC4City; class cISC4Occupant; class cSC4ModelMaker; class INetworkOccupantLighting; }
 
 namespace native {
 
-// Registers the S3D model factory with the resource manager (once) and makes the driver the texture target.
+// Registers the S3D model factory with the resource manager (once) and makes the driver the texture target; null when the
+// driver goes: textures given back after that are not deleted.
 void InstallModelResources(gd::cIGZGDriver* driver);
-// The driver texture of an FSH resource {0x7ab50e44, group, instance} (0 when it is missing).
+struct TextureBinding;   // app/TextureBindingPool.h
+// A reference to the texture of an FSH resource {0x7ab50e44, group, instance}: the driver keeps the texture while one exists.
+class FshTextureRef {
+public:
+    FshTextureRef(std::uint32_t group, std::uint32_t instance);
+    ~FshTextureRef();
+    FshTextureRef(const FshTextureRef&) = delete;
+    FshTextureRef& operator=(const FshTextureRef&) = delete;
+    unsigned int Id() const;   // 0 when the resource is missing
+    int Width() const;
+    int Height() const;
+private:
+    TextureBinding* binding_;
+};
+// One reference more or less to the texture binding of a model's material or of a lot cell.
+void AddRefModelTexture(const sc4::CellTextureBinding* binding);
+void ReleaseModelTexture(const sc4::CellTextureBinding* binding);
+// Every frame of an FSH, with a reference for the caller; null when it is missing or a frame does not decode.
+const sc4::CellTextureBinding* AcquireFshFrames(std::uint32_t group, std::uint32_t instance);
+// The driver texture of an FSH resource {0x7ab50e44, group, instance} (0 when it is missing), kept for the life of the process.
 unsigned int FshTextureId(unsigned int group, unsigned int instance);
 // Its size in texels (false when it is missing).
 bool FshTextureSize(unsigned int group, unsigned int instance, int& width, int& height);

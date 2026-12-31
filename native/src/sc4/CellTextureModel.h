@@ -53,8 +53,10 @@ public:
         (void)position; (void)normal; (void)rgb;
         return false;
     }
-    // SL::spTextureBindingFactory vslot 0x20 with {0x7ab50e44, 0x0986135e, instance}; null when missing. Not owned.
+    // SL::spTextureBindingFactory vslot 0x20 with {0x7ab50e44, 0x0986135e, instance}; null when missing. One reference,
+    // given back with ReleaseTextureBinding.
     virtual const CellTextureBinding* TextureBinding(std::uint32_t instance) = 0;
+    virtual void ReleaseTextureBinding(const CellTextureBinding* binding) = 0;
 };
 ICellTextureModelHost* CellTextureModelHost();
 void SetCellTextureModelHost(ICellTextureModelHost* host);
@@ -62,7 +64,7 @@ void SetCellTextureModelHost(ICellTextureModelHost* host);
 class cSC4CellTextureModel final : public s3d::cS3DModelInstanceBasic, public ILotCellTextureModel {
 public:
     cSC4CellTextureModel() = default;   // @ 0x1000b5146
-    ~cSC4CellTextureModel() override = default;
+    ~cSC4CellTextureModel() override;
 
     bool QueryInterface(std::uint32_t iid, void** out) override;   // @ 0x1000b5408
     std::uint32_t AddRef() override { return s3d::cS3DModelInstanceBasic::AddRef(); }     // @ 0x1000b5f26

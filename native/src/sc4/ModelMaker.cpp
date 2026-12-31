@@ -1456,7 +1456,7 @@ bool cSC4ModelMaker::ApplyStateEffectToModels(cISC4Occupant* occupant, std::uint
 }
 
 // Every material record of every model instance of `models` (cS3DMeshAndMaterial, iid 0x26a68448), copied out, changed
-// by `edit` and written back when it reports a change. The draw reads the records every frame, so the change shows at once.
+// by `edit` and written back when it reports a change. `edit` also gets the material's hold on a swapped texture. The draw reads the records every frame, so the change shows at once.
 namespace {
 constexpr std::uint32_t kNetworkFlagLit = 0x20000000;   // sc4/NetworkOccupant.h
 template <class Edit> bool EditMaterials(cISC43DPlaceableObject* models, Edit edit) {
@@ -1468,10 +1468,11 @@ template <class Edit> bool EditMaterials(cISC43DPlaceableObject* models, Edit ed
         void* raw = nullptr;
         if (!instance || !instance->QueryInterface(s3d::kGZIID_cIS3DMeshAndMaterial, &raw) || !raw) continue;
         auto* meshes = static_cast<s3d::cS3DMeshAndMaterial*>(raw);
-        for (s3d::MaterialRecord& record : meshes->Materials()) {
+        for (std::size_t m = 0; m < meshes->Materials().size(); ++m) {
+            s3d::MaterialRecord& record = meshes->Materials()[m];
             s3d::cS3DMaterial material;
             std::memcpy(&material, record.data(), sizeof material);
-            if (edit(material)) {
+            if (edit(material, meshes->SwappedTextureHold(m))) {
                 std::memcpy(record.data(), &material, sizeof material);
                 changed = true;
             }
@@ -1501,8 +1502,9 @@ void SetSwapLayer(s3d::cS3DMaterial& m, std::uint32_t textureId, std::uint64_t b
 
 // i386 0x0048F380 (model-maker.md 12.4): a material showing a swapped layer goes back to its static one.
 bool cSC4ModelMaker::RestoreStaticTextures(cISC43DPlaceableObject* models) {
-    return EditMaterials(models, [](s3d::cS3DMaterial& m) {
+    return EditMaterials(models, [](s3d::cS3DMaterial& m, std::shared_ptr<void>& hold) {
         if (m.layerCount <= 1) return false;
+        hold.reset();
         m.layerCount = 1;
         m.layers[1].texture = 0;
         return true;
@@ -1511,7 +1513,8 @@ bool cSC4ModelMaker::RestoreStaticTextures(cISC43DPlaceableObject* models) {
 
 // i386 0x004906B0 as the state effect calls it (a = 2, b = 0): every material shows `binding` on its second layer.
 void cSC4ModelMaker::ApplyTextureToModels(cISC43DPlaceableObject* models, std::uint64_t binding, float scale) {
-    EditMaterials(models, [&](s3d::cS3DMaterial& m) {
+    EditMaterials(models, [&](s3d::cS3DMaterial& m, std::shared_ptr<void>& hold) {
+        hold.reset();
         SetSwapLayer(m, 0, binding, false, scale);
         return true;
     });
@@ -1522,11 +1525,11 @@ void cSC4ModelMaker::ApplyTextureToModels(cISC43DPlaceableObject* models, std::u
 bool cSC4ModelMaker::SwapTexturesByOffset(cISC43DPlaceableObject* models, std::uint32_t delta) {
     if (!g_host) return false;
     bool loaded = false;
-    EditMaterials(models, [&](s3d::cS3DMaterial& m) {
+    EditMaterials(models, [&](s3d::cS3DMaterial& m, std::shared_ptr<void>& hold) {
         if (m.layerCount == 0 || m.layers[0].texture == 0) return false;
         m.layerCount = 1;
         m.layers[1].texture = 0;
-        const std::uint64_t swapped = g_host->SwappedTexture(m.layers[0].texture, delta);
+        const std::uint64_t swapped = g_host->SwappedTexture(m.layers[0].texture, delta, hold);
         if (swapped) {
             SetSwapLayer(m, m.layers[0].textureId + delta, swapped, true, 1.0f);
             loaded = true;

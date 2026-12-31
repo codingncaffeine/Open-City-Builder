@@ -467,8 +467,18 @@ void cMetalGDriver::GenTextures(int count, std::uint32_t* ids) {
     for (int i = 0; i < count; ++i) ids[i] = impl_->table.NewTexture();
 }
 void cMetalGDriver::DeleteTextures(int count, const std::uint32_t* ids) {
-    for (int i = 0; i < count; ++i)
-        if (ids[i] != 0) impl_->table.FreeTexture(ids[i]);
+    for (int i = 0; i < count; ++i) {
+        if (ids[i] == 0) continue;
+        impl_->table.FreeTexture(ids[i]);
+        // the next new texture gets this id again: a stage that still has it must not take that one for already set
+        for (auto& r : impl_->records) {
+            if (r.textureId != ids[i]) continue;
+            r.textureId = 0;
+            r.textureHasAlpha = 0;
+            r.dirty = 1;
+            impl_->anyStageDirty = true;
+        }
+    }
 }
 bool cMetalGDriver::IsTexture(std::uint32_t id) { return impl_->table.IsValid(id); }
 

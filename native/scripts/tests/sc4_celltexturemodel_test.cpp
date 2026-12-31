@@ -37,7 +37,9 @@ struct Host final : sc4::ICellTextureModelHost {
         quadAlpha = alpha;
         quadForced = force;
     }
-    const sc4::CellTextureBinding* TextureBinding(std::uint32_t) override { return &binding; }
+    int bindingRefs = 0;
+    const sc4::CellTextureBinding* TextureBinding(std::uint32_t) override { ++bindingRefs; return &binding; }
+    void ReleaseTextureBinding(const sc4::CellTextureBinding*) override { --bindingRefs; }
     int lightQueries = 0;
     float normalY = 0.0f;
     bool LightColor(const cS3DVector3& position, const cS3DVector3& normal, std::uint8_t rgb[3]) override {

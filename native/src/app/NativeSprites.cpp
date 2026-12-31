@@ -12,14 +12,14 @@
 #include "app/NativeUi.h"
 #include "s3d/ModelInstanceAnimatedSprite.h"
 #include "s3d/ResSpriteAnim.h"
+#include "app/NativeModelMaker.h"
 #include "sc4/CameraControl.h"
+#include "sc4/CellTextureModel.h"
 #include "sc4/DrawContext.h"
 #include "sc4/Render3D.h"
 #include "sc4/ViewUtilities.h"
 
 namespace native {
-const std::vector<std::uint32_t>* NativeFshFrameTextures(std::uint32_t group, std::uint32_t instance);   // app/NativeModelMaker.cpp
-
 namespace {
 using namespace s3d;
 
@@ -76,16 +76,18 @@ private:
     long drawn_ = 0;
 };
 
-// A sprite sheet: the driver textures of the sheet's frames. The cache keeps them for the process (as the binding
-// factory's key table does), so a sprite's Release has nothing to free.
+// A sprite's reference to its sheet: the driver textures of the sheet's frames.
 class SheetBinding final : public ISpriteTextureBinding {
 public:
-    explicit SheetBinding(const std::vector<std::uint32_t>* ids) : ids_(ids) {}
-    const std::uint32_t* TextureIds() override { return ids_->data(); }
-    void Release() override {}
+    explicit SheetBinding(const sc4::CellTextureBinding* sheet) : sheet_(sheet) {}
+    const std::uint32_t* TextureIds() override { return sheet_->frames; }
+    void Release() override {
+        ReleaseModelTexture(sheet_);
+        delete this;
+    }
 
 private:
-    const std::vector<std::uint32_t>* ids_;
+    const sc4::CellTextureBinding* sheet_;
 };
 
 class Host final : public ISpriteInstanceHost {
@@ -126,14 +128,9 @@ public:
         return slot.table;
     }
     ISpriteTextureBinding* CreateTextureBinding(const std::uint32_t key[3]) override {
-        auto& slot = sheets_[{key[1], key[2]}];   // the binding factory's key table ignores the type
-        if (!slot) {
-            const std::vector<std::uint32_t>* ids = NativeFshFrameTextures(key[1], key[2]);
-            if (Trace()) std::fprintf(stderr, "sprites: sheet %08x/%08x -> %zu textures\n", key[1], key[2], ids ? ids->size() : 0);
-            if (!ids || ids->empty()) return nullptr;
-            slot = std::make_unique<SheetBinding>(ids);
-        }
-        return slot.get();
+        const sc4::CellTextureBinding* sheet = AcquireFshFrames(key[1], key[2]);   // the binding factory's key table ignores the type
+        if (Trace()) std::fprintf(stderr, "sprites: sheet %08x/%08x -> %u textures\n", key[1], key[2], sheet ? sheet->frameCount : 0);
+        return sheet ? new SheetBinding(sheet) : nullptr;
     }
     bool TrianglePick(cSC4PickContext* context, const float* a, const float* b, const float* c) override {
         return SC4ViewUtilities::TrianglePick(context, a, b, c);
@@ -147,7 +144,6 @@ private:
     DrawContextFace face_;
     std::map<Key, AnimSlot> anims_;
     std::map<Key, TableSlot> tables_;
-    std::map<Key, std::unique_ptr<SheetBinding>> sheets_;
 };
 Host g_host;
 
