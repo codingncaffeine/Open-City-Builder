@@ -925,6 +925,8 @@ void SC4DrawContext::RenderModelInstance(s3d::cIS3DModelInstance* instance, s3d:
         shadeOverride_ = true;
     }
 
+    bool model = true;   // port: the ambient occlusion tells models from the ground
+    driver_->Punt(gd::kModelDrawsExtension, &model);
     for (int index = 0; index < materialCount; ++index) {
         s3d::cS3DMaterial material;
         std::memcpy(&material, meshes->Material(index).data(), sizeof material);
@@ -941,6 +943,8 @@ void SC4DrawContext::RenderModelInstance(s3d::cIS3DModelInstance* instance, s3d:
             RenderMesh(mesh);
         }
     }
+    model = false;
+    driver_->Punt(gd::kModelDrawsExtension, &model);
     if (shadeOverride_) {
         driver_->ColorMultiplier(ambientLight_[0], ambientLight_[1], ambientLight_[2]);
         shadeOverride_ = false;

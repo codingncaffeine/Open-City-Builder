@@ -70,6 +70,10 @@ public:
             *static_cast<IViewEffects**>(data) = effects;
             return effects != nullptr;
         }
+        if (code == kModelDrawsExtension && data) {
+            mirror_.model = *static_cast<const bool*>(data);
+            return true;
+        }
         if (code == 0xe69bfe2a && data && colorBufferExtension_) {
             *static_cast<void**>(data) = colorBufferExtension_;
             return true;
