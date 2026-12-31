@@ -102,6 +102,7 @@ struct StageCfg {
     int colorOp = 1, colorArg1 = 2, colorArg2 = 1, alphaOp = 1, alphaArg1 = 2, alphaArg2 = 1;   // the shim's start-up values
     int magFilter = 1, minFilter = 1, mipFilter = 1, addressU = 1, addressV = 1;
     bool Active() const { return colorOp > 1; }
+    StageCfg Blended() const { StageCfg c = *this; c.magFilter = c.minFilter = 2; return c; }
     std::uint32_t SamplerKey() const {
         return std::uint32_t(magFilter) | std::uint32_t(minFilter) << 4 | std::uint32_t(mipFilter) << 8 | std::uint32_t(addressU) << 12 |
                std::uint32_t(addressV) << 16;
@@ -2332,7 +2333,7 @@ void cVKGDriver::Encode(VkPrimitiveTopology topology, const std::uint8_t* vertic
     key.layout = s.format == vf::V3F_T2F ? 0 : 1;
     key.stride = std::uint32_t(s.stride);
     key.samples = std::uint8_t(s.At().samples);
-    key.mark = MarkOf(mirror_, key.on[0], key.ops[0], s.cfg[0].magFilter == 2);
+    key.mark = MarkOf(mirror_, key.on[0], key.ops[0]);
     const VkPipeline pipeline = s.Pipeline(key);
     if (!pipeline) return;
 
@@ -2388,7 +2389,7 @@ void cVKGDriver::Encode(VkPrimitiveTopology topology, const std::uint8_t* vertic
     static const StageCfg kDefaultStage;
     for (int st = 0; st < 2; ++st) {
         Texture& t = *stageTexture[st];
-        const VkDescriptorSet set = s.TextureSet(t, key.on[st] ? s.cfg[st] : kDefaultStage);
+        const VkDescriptorSet set = s.TextureSet(t, !key.on[st] ? kDefaultStage : ReadsBlended(mirror_, st, key.samples) ? s.cfg[st].Blended() : s.cfg[st]);
         if (!set) { Unsupported("draw without a texture descriptor"); return; }
         t.lastDrawn = s.segment;
         if (b.textureSet[st] != set) {

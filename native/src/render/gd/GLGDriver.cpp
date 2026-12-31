@@ -166,6 +166,7 @@ struct StageCfg {
     int colorOp = 1, colorArg1 = 2, colorArg2 = 1, alphaOp = 1, alphaArg1 = 2, alphaArg2 = 1;   // the shim's start-up values
     int magFilter = 1, minFilter = 1, mipFilter = 1, addressU = 1, addressV = 1;
     bool Active() const { return colorOp > 1; }
+    StageCfg Blended() const { StageCfg c = *this; c.magFilter = c.minFilter = 2; return c; }
 };
 
 struct ProgramKey {
@@ -1415,7 +1416,7 @@ void cGLGDriver::Encode(unsigned primitive, const std::uint8_t* vertices, int ve
         std::memcpy(key.ops[st], ops, 6);
     }
     key.samples = std::uint8_t(s.At().samples);
-    key.mark = MarkOf(mirror_, key.on[0], key.ops[0], s.cfg[0].magFilter == 2);
+    key.mark = MarkOf(mirror_, key.on[0], key.ops[0]);
     if (s.lastProgram == 0 || std::memcmp(&key, &s.lastKey, sizeof key) != 0) {
         s.lastProgram = s.Program(key);
         s.lastInfo = &s.programInfo[s.lastProgram];
@@ -1477,7 +1478,7 @@ void cGLGDriver::Encode(unsigned primitive, const std::uint8_t* vertices, int ve
     }
 
     for (int st = 0; st < 2; ++st) {
-        const GLuint sampler = key.on[st] ? s.Sampler(s.cfg[st]) : s.DefaultSampler();
+        const GLuint sampler = !key.on[st] ? s.DefaultSampler() : s.Sampler(ReadsBlended(mirror_, st, key.samples) ? s.cfg[st].Blended() : s.cfg[st]);
         if (h.texture[st] != stageTexture[st]) {
             if (st) glActiveTexture(GL_TEXTURE1);
             glBindTexture(GL_TEXTURE_2D, stageTexture[st]);
