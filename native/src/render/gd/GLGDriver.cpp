@@ -146,7 +146,7 @@ void main() {
     if ((c.texMode & 0x200u) != 0u) { fragColor = vec4(vColor.rgb, 1.0); return; }        // debug: the vertex colour only
     if ((c.texMode & 0x400u) != 0u) { fragColor = vec4(texture(t0, vUv0).rgb, 1.0); return; }   // debug: the first texture only
     if ((c.texMode & 0x800u) != 0u) { fragColor = vec4(fract(vUv0), 0.0, 1.0); return; }  // debug: the first coordinate set
-    fragColor = color;
+    fragColor = vec4(color.rgb, MARK == 0 ? color.a : MARK == 1 ? 0.0 : 1.0);
 }
 )";
 
@@ -173,7 +173,7 @@ struct ProgramKey {
     std::uint8_t alphaFunc;
     bool on[2];
     std::uint8_t ops[2][6];   // colour op, args, alpha op, args
-    bool cutout;              // with anti-aliasing: an opaque picture cut out by its texture's alpha (IsCutout)
+    std::uint8_t mark;        // DrawMark
     bool operator<(const ProgramKey& o) const { return std::memcmp(this, &o, sizeof *this) < 0; }
 };
 
@@ -813,7 +813,7 @@ struct cGLGDriver::Impl {
         if (it != programs.end()) return it->second;
         std::string defines = samples > 1 ? "#version 400 core\n" : "#version 330 core\n";
         char line[96];
-        std::snprintf(line, sizeof line, "#define SAMPLES %d\n#define CUTOUT %d\n", samples, int(k.cutout));
+        std::snprintf(line, sizeof line, "#define SAMPLES %d\n#define MARK %d\n#define CUTOUT %d\n", samples, int(k.mark), int(k.mark == kDrawCutout));
         defines += line;
         if (samples > 1) {   // where this driver puts the samples, from the pixel's center
             glBindFramebuffer(GL_FRAMEBUFFER, frameFbo);
@@ -924,7 +924,7 @@ struct cGLGDriver::Impl {
         if (m.blend != h.blend) { if (m.blend) glEnable(GL_BLEND); else glDisable(GL_BLEND); h.blend = m.blend; }
         if (m.blend) {
             const GLenum src = Factor(m.blendSrc), dst = Factor(m.blendDst);
-            if (src != h.blendSrc || dst != h.blendDst) { glBlendFunc(src, dst); h.blendSrc = src; h.blendDst = dst; }
+            if (src != h.blendSrc || dst != h.blendDst) { glBlendFuncSeparate(src, dst, GL_ZERO, GL_ONE); h.blendSrc = src; h.blendDst = dst; }
         }
         // depth is only written while the depth test is on; GL skips depth writes too with the test off, so keep it on with ALWAYS
         bool test = m.depthTest, write = m.depthWrite;
@@ -1372,7 +1372,7 @@ void cGLGDriver::Encode(unsigned primitive, const std::uint8_t* vertices, int ve
                                      std::uint8_t(c.alphaOp), std::uint8_t(c.alphaArg1), std::uint8_t(c.alphaArg2)};
         std::memcpy(key.ops[st], ops, 6);
     }
-    key.cutout = s.samples > 1 && IsCutout(mirror_, key.on[0], key.ops[0], s.cfg[0].magFilter == 2);
+    key.mark = MarkOf(mirror_, key.on[0], key.ops[0], s.cfg[0].magFilter == 2);
     if (s.lastProgram == 0 || std::memcmp(&key, &s.lastKey, sizeof key) != 0) {
         s.lastProgram = s.Program(key);
         s.lastInfo = &s.programInfo[s.lastProgram];
@@ -1521,6 +1521,7 @@ bool cGLGDriver::ReadBack(std::vector<std::uint8_t>& bgra, std::uint32_t& width,
     bgra.resize(bottomUp.size());
     for (std::uint32_t y = 0; y < s.pixelHeight; ++y)
         std::memcpy(&bgra[y * rowBytes], &bottomUp[(s.pixelHeight - 1 - y) * rowBytes], rowBytes);
+    for (std::size_t i = 3; i < bgra.size(); i += 4) bgra[i] = 0xff;   // the frame's alpha is not part of the picture (DrawMark)
     return glGetError() == GL_NO_ERROR;
 }
 

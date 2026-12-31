@@ -26,6 +26,8 @@ float viewDistance(float depth) {
 // the tilted camera), so only a crease, a pixel farther than the surface around it, is shaded, in proportion to the depth of
 // the crease against the neighborhood's size in the world. A pair with a neighbor far in front (a tall tree over the ground
 // beside it) does not count, so there is no halo. Background (depth 1) neither shades nor is shaded.
+// A model (the frame's alpha is 0, gd::DrawMark) is a picture on a few plain boxes, and the corners between the boxes are not where
+// the picture has its own: a pair counts only where a model meets something else.
 float occlusion(vec2 uv, vec2 texel) {
     float d0 = depthAt(uv);
     if (d0 >= 0.99999) return 0.0;
@@ -34,6 +36,7 @@ float occlusion(vec2 uv, vec2 texel) {
     float worldPerPixel = 2.0 / (abs(P2.x) * P0.w) * (abs(P1.z) > 0.5 ? z0 : 1.0);
     float radius = P2.y;
     float range = radius * worldPerPixel;   // the neighborhood's size in the world
+    bool model = texture(uScene, uv).a < 0.5;
     float sum = 0.0;
     for (int i = 0; i < 8; ++i) {
         float t = (float(i) + 0.5) / 8.0;
@@ -42,6 +45,7 @@ float occlusion(vec2 uv, vec2 texel) {
         vec2 o = vec2(cos(a), ROWS_UP * sin(a)) * r * texel;   // the same neighbors whichever way the API counts rows
         float da = depthAt(uv + o), db = depthAt(uv - o);
         if (da >= 0.99999 || db >= 0.99999) continue;
+        if (model && texture(uScene, uv + o).a < 0.5 && texture(uScene, uv - o).a < 0.5) continue;
         float za = viewDistance(da), zb = viewDistance(db);
         float crease = z0 - 0.5 * (za + zb);                 // > 0: the pixel lies behind the surface around it
         float front = max(z0 - za, z0 - zb);                 // the nearer neighbor's lead

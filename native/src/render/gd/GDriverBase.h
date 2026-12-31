@@ -40,6 +40,12 @@ struct StateMirror {
 // (buildings, trees, props), whose alpha is a mask. `stageOn` / `ops`: stage 0 and its color op, args, alpha op, args; `linear`:
 // its magnification filter (the windows' pictures are drawn with the nearest texel and stay as they are).
 bool IsCutout(const StateMirror& m, bool stageOn, const std::uint8_t ops[6], bool linear);
+// What the shaders are told about a draw (MARK). The frame's alpha is not part of the picture; it says what a pixel shows: 0 a
+// model's cutout, 1 anything else. A blended draw (a shadow, an overlay) leaves the alpha as it is. The ambient occlusion reads it.
+enum DrawMark : std::uint8_t { kDrawBlended = 0, kDrawCutout = 1, kDrawOpaque = 2 };
+inline DrawMark MarkOf(const StateMirror& m, bool stageOn, const std::uint8_t ops[6], bool linear) {
+    return m.blend ? kDrawBlended : IsCutout(m, stageOn, ops, linear) ? kDrawCutout : kDrawOpaque;
+}
 
 class cGDriverBase : public cIGZGDriver {
 public:

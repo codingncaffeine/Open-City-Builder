@@ -113,7 +113,7 @@ struct PipelineKey {
     std::uint8_t alphaTest, alphaFunc, on[2], ops[2][6];
     std::uint8_t blend, blendSrc, blendDst, depthTest, depthWrite, depthFunc, cull, topology;
     std::uint8_t layout;      // 0: V3F_T2F (no colour), 1: colour, then texture coordinates by stride
-    std::uint8_t cutout;   // with anti-aliasing: an opaque picture cut out by its texture's alpha (IsCutout)
+    std::uint8_t mark;        // DrawMark
     std::uint8_t pad[2];
     std::uint32_t stride;
     bool operator<(const PipelineKey& o) const { return std::memcmp(this, &o, sizeof *this) < 0; }
@@ -1010,8 +1010,10 @@ struct cVKGDriver::Impl {
         depth.depthCompareOp = Compare(k.depthFunc);
         VkPipelineColorBlendAttachmentState blend{};
         blend.blendEnable = k.blend;
-        blend.srcColorBlendFactor = blend.srcAlphaBlendFactor = Factor(k.blendSrc);
-        blend.dstColorBlendFactor = blend.dstAlphaBlendFactor = Factor(k.blendDst);
+        blend.srcColorBlendFactor = Factor(k.blendSrc);
+        blend.dstColorBlendFactor = Factor(k.blendDst);
+        blend.srcAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;   // the frame's alpha stays (DrawMark)
+        blend.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
         blend.colorBlendOp = blend.alphaBlendOp = VK_BLEND_OP_ADD;
         blend.colorWriteMask = 0xf;
         auto blendState = Make<VkPipelineColorBlendStateCreateInfo>(VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO);
@@ -1023,10 +1025,10 @@ struct cVKGDriver::Impl {
         dynamic.pDynamicStates = dynamics;
         // the fragment shader's specialization (gd.frag's constant ids)
         std::int32_t values[18] = {k.alphaTest, k.alphaFunc, k.on[0], k.ops[0][0], k.ops[0][1], k.ops[0][2], k.ops[0][3], k.ops[0][4], k.ops[0][5],
-                                   k.on[1], k.ops[1][0], k.ops[1][1], k.ops[1][2], k.ops[1][3], k.ops[1][4], k.ops[1][5], std::int32_t(samples), k.cutout};
+                                   k.on[1], k.ops[1][0], k.ops[1][1], k.ops[1][2], k.ops[1][3], k.ops[1][4], k.ops[1][5], std::int32_t(samples), k.mark};
         VkSpecializationMapEntry entries[18];
         for (std::uint32_t i = 0; i < 18; ++i) entries[i] = {i, i * 4, 4};
-        VkSpecializationInfo spec{Multisampled() ? 18u : 16u, entries, sizeof values, values};
+        VkSpecializationInfo spec{18, entries, sizeof values, values};
         VkPipelineShaderStageCreateInfo stages[2]{};
         stages[0].sType = stages[1].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
         stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
@@ -2291,7 +2293,7 @@ void cVKGDriver::Encode(VkPrimitiveTopology topology, const std::uint8_t* vertic
     key.topology = std::uint8_t(topology);
     key.layout = s.format == vf::V3F_T2F ? 0 : 1;
     key.stride = std::uint32_t(s.stride);
-    key.cutout = s.Multisampled() && IsCutout(mirror_, key.on[0], key.ops[0], s.cfg[0].magFilter == 2);
+    key.mark = MarkOf(mirror_, key.on[0], key.ops[0], s.cfg[0].magFilter == 2);
     const VkPipeline pipeline = s.Pipeline(key);
     if (!pipeline) return;
 
@@ -2456,6 +2458,7 @@ bool cVKGDriver::ReadBack(std::vector<std::uint8_t>& bgra, std::uint32_t& width,
     const VkMappedMemoryRange mr{VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE, nullptr, memory, 0, VK_WHOLE_SIZE};
     s.f.vkInvalidateMappedMemoryRanges(s.device, 1, &mr);
     bgra.assign(mapped, mapped + bytes);   // the frame target is top-down and B, G, R, A already
+    for (std::size_t i = 3; i < bgra.size(); i += 4) bgra[i] = 0xff;   // the frame's alpha is not part of the picture (DrawMark)
     width = s.pixelWidth;
     height = s.pixelHeight;
     s.f.vkDestroyBuffer(s.device, buffer, nullptr);

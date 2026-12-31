@@ -18,9 +18,10 @@ layout(constant_id = 12) const int S1_CA2 = 1;
 layout(constant_id = 13) const int S1_AOP = 1;
 layout(constant_id = 14) const int S1_AA1 = 2;
 layout(constant_id = 15) const int S1_AA2 = 1;
+layout(constant_id = 17) const int MARK = 2;   // gd::DrawMark
+const int CUTOUT = MARK == 1 ? 1 : 0;
 #ifdef GD_MULTISAMPLE
 layout(constant_id = 16) const int SAMPLES = 4;
-layout(constant_id = 17) const int CUTOUT = 0;
 #endif
 layout(std140, set = 0, binding = 0) uniform RenderState {
     mat4 world, view, projection, texMat0, texMat1;
@@ -101,5 +102,5 @@ void main() {
     if ((c.texMode & 0x200u) != 0u) { fragColor = vec4(vColor.rgb, 1.0); return; }        // debug: the vertex colour only
     if ((c.texMode & 0x400u) != 0u) { fragColor = vec4(texture(t0, vUv0).rgb, 1.0); return; }   // debug: the first texture only
     if ((c.texMode & 0x800u) != 0u) { fragColor = vec4(fract(vUv0), 0.0, 1.0); return; }  // debug: the first coordinate set
-    fragColor = color;
+    fragColor = vec4(color.rgb, MARK == 0 ? color.a : MARK == 1 ? 0.0 : 1.0);
 }
