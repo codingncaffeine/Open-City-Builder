@@ -23,6 +23,8 @@ namespace {
 // gd.vert / gd.frag compiled to SPIR-V by the build (scripts/build_linux_game.sh: glslangValidator --vn)
 #include "vk_gd_vert.inc"
 #include "vk_gd_frag.inc"
+#include "vk_gd_bounds_geom.inc"
+#include "vk_gd_ms_bounds_frag.inc"
 #include "vk_gd_ms_frag.inc"
 #include "vk_fx_vert.inc"
 #include "vk_fx_frag.inc"
@@ -290,6 +292,8 @@ struct cVKGDriver::Impl {
     VkDescriptorSetLayout stateLayout = VK_NULL_HANDLE, textureLayout = VK_NULL_HANDLE;
     VkPipelineLayout pipelineLayout = VK_NULL_HANDLE;
     VkShaderModule vertexShader = VK_NULL_HANDLE, fragmentShader = VK_NULL_HANDLE, multisampleShader = VK_NULL_HANDLE;
+    VkShaderModule boundsShader = VK_NULL_HANDLE, boundedShader = VK_NULL_HANDLE;   // a cutout's bounds in its texture; null without geometry shaders
+    bool geometryShaders = false;
     VkPipelineCache pipelineCache = VK_NULL_HANDLE;
     VkDescriptorPool statePool = VK_NULL_HANDLE;
     std::vector<VkDescriptorPool> texturePools;
@@ -1072,8 +1076,8 @@ struct cVKGDriver::Impl {
         VkSpecializationMapEntry entries[18];
         for (std::uint32_t i = 0; i < 18; ++i) entries[i] = {i, i * 4, 4};
         VkSpecializationInfo spec{18, entries, sizeof values, values};
-        VkPipelineShaderStageCreateInfo stages[2]{};
-        stages[0].sType = stages[1].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+        VkPipelineShaderStageCreateInfo stages[3]{};
+        stages[0].sType = stages[1].sType = stages[2].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
         stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
         stages[0].module = vertexShader;
         stages[0].pName = "main";
@@ -1081,8 +1085,16 @@ struct cVKGDriver::Impl {
         stages[1].module = k.samples > 1 ? multisampleShader : fragmentShader;
         stages[1].pName = "main";
         stages[1].pSpecializationInfo = &spec;
+        // anti-aliased cutouts: each triangle's part of the texture (picture_bounds.glsl)
+        const bool bounds = boundsShader && k.samples > 1 && k.mark == kDrawCutout && k.topology >= VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+        if (bounds) {
+            stages[1].module = boundedShader;
+            stages[2].stage = VK_SHADER_STAGE_GEOMETRY_BIT;
+            stages[2].module = boundsShader;
+            stages[2].pName = "main";
+        }
         auto pi = Make<VkGraphicsPipelineCreateInfo>(VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO);
-        pi.stageCount = 2;
+        pi.stageCount = bounds ? 3 : 2;
         pi.pStages = stages;
         pi.pVertexInputState = &vertexInput;
         pi.pInputAssemblyState = &assembly;
@@ -1636,6 +1648,9 @@ struct cVKGDriver::Impl {
         qi.pQueuePriorities = &priority;
         VkPhysicalDeviceFeatures features{};
         features.textureCompressionBC = VK_TRUE;
+        VkPhysicalDeviceFeatures offered{};
+        f.vkGetPhysicalDeviceFeatures(physical, &offered);
+        features.geometryShader = geometryShaders = offered.geometryShader;
         const char* extensions[] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
         auto di = Make<VkDeviceCreateInfo>(VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO);
         di.queueCreateInfoCount = 1;
@@ -1733,6 +1748,14 @@ struct cVKGDriver::Impl {
         si.codeSize = sizeof kGdMsFrag;
         si.pCode = kGdMsFrag;
         if (!Check(f.vkCreateShaderModule(device, &si, nullptr, &multisampleShader), "vkCreateShaderModule (anti-aliasing)")) return false;
+        if (geometryShaders) {
+            si.codeSize = sizeof kGdBoundsGeom;
+            si.pCode = kGdBoundsGeom;
+            if (!Check(f.vkCreateShaderModule(device, &si, nullptr, &boundsShader), "vkCreateShaderModule (picture bounds)")) return false;
+            si.codeSize = sizeof kGdMsBoundsFrag;
+            si.pCode = kGdMsBoundsFrag;
+            if (!Check(f.vkCreateShaderModule(device, &si, nullptr, &boundedShader), "vkCreateShaderModule (anti-aliasing in bounds)")) return false;
+        }
         auto ci = Make<VkPipelineCacheCreateInfo>(VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO);
         f.vkCreatePipelineCache(device, &ci, nullptr, &pipelineCache);
 
@@ -1898,6 +1921,8 @@ struct cVKGDriver::Impl {
         if (vertexShader) f.vkDestroyShaderModule(device, vertexShader, nullptr);
         if (fragmentShader) f.vkDestroyShaderModule(device, fragmentShader, nullptr);
         if (multisampleShader) f.vkDestroyShaderModule(device, multisampleShader, nullptr);
+        if (boundsShader) f.vkDestroyShaderModule(device, boundsShader, nullptr);
+        if (boundedShader) f.vkDestroyShaderModule(device, boundedShader, nullptr);
         if (pipelineLayout) f.vkDestroyPipelineLayout(device, pipelineLayout, nullptr);
         if (stateLayout) f.vkDestroyDescriptorSetLayout(device, stateLayout, nullptr);
         if (textureLayout) f.vkDestroyDescriptorSetLayout(device, textureLayout, nullptr);

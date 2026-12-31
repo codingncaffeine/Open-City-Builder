@@ -57,6 +57,20 @@ void main() {
 }
 )";
 
+// with anti-aliasing, for cutouts: each triangle's part of the texture (render/shaders/picture_bounds.glsl)
+const char* const kBoundsHeader = R"(
+layout(triangles) in;
+layout(triangle_strip, max_vertices = 3) out;
+in vec4 gColor[];
+in vec2 gUv0[], gUv1[];
+out vec4 vColor;
+out vec2 vUv0, vUv1;
+flat out vec4 vBounds;
+)";
+const char* const kBoundsBody =
+#include "picture_bounds_glsl.inc"
+    ;
+
 const char* const kFragmentShader = R"(
 in vec4 vColor;
 in vec2 vUv0, vUv1;
@@ -176,6 +190,7 @@ struct ProgramKey {
     std::uint8_t ops[2][6];   // colour op, args, alpha op, args
     std::uint8_t mark;        // DrawMark
     std::uint8_t samples;     // per pixel of the target drawn into
+    bool bounds;              // an anti-aliased cutout made of triangles: blends only inside each triangle's part of the texture
     bool operator<(const ProgramKey& o) const { return std::memcmp(this, &o, sizeof *this) < 0; }
 };
 
@@ -878,13 +893,18 @@ struct cGLGDriver::Impl {
                 defines += line;
             }
         }
-        const GLuint vs = Compile(GL_VERTEX_SHADER, defines + kStateBlock + kVertexShader);
-        const GLuint fs = Compile(GL_FRAGMENT_SHADER, defines + kStateBlock + kFragmentShader + (samples > 1 ? kMultisampleBody : "") + kFragmentMain);
+        const std::string vertexNames = k.bounds ? "#define vColor gColor\n#define vUv0 gUv0\n#define vUv1 gUv1\n" : "";
+        const std::string boundsIn = k.bounds ? "#define PICTURE_BOUNDS 1\nflat in vec4 vBounds;\n" : "";
+        const GLuint vs = Compile(GL_VERTEX_SHADER, defines + vertexNames + kStateBlock + kVertexShader);
+        const GLuint gs = k.bounds ? Compile(GL_GEOMETRY_SHADER, defines + kBoundsHeader + kBoundsBody) : 0;
+        const GLuint fs = Compile(GL_FRAGMENT_SHADER, defines + boundsIn + kStateBlock + kFragmentShader + (samples > 1 ? kMultisampleBody : "") + kFragmentMain);
         const GLuint p = glCreateProgram();
         glAttachShader(p, vs);
+        if (gs) glAttachShader(p, gs);
         glAttachShader(p, fs);
         glLinkProgram(p);
         glDeleteShader(vs);
+        if (gs) glDeleteShader(gs);
         glDeleteShader(fs);
         GLint ok = 0;
         glGetProgramiv(p, GL_LINK_STATUS, &ok);
@@ -1417,6 +1437,7 @@ void cGLGDriver::Encode(unsigned primitive, const std::uint8_t* vertices, int ve
     }
     key.samples = std::uint8_t(s.At().samples);
     key.mark = MarkOf(mirror_, key.on[0], key.ops[0]);
+    key.bounds = key.mark == kDrawCutout && key.samples > 1 && primitive >= GL_TRIANGLES && primitive <= GL_TRIANGLE_FAN;
     if (s.lastProgram == 0 || std::memcmp(&key, &s.lastKey, sizeof key) != 0) {
         s.lastProgram = s.Program(key);
         s.lastInfo = &s.programInfo[s.lastProgram];

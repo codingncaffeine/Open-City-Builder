@@ -30,8 +30,17 @@ vec4 shadeAt(vec2 o, vec4 dcx, vec4 dcy, vec2 d0x, vec2 d0y, vec2 d1x, vec2 d1y)
 //
 // The blend stays inside the picture's own copy of the texture (`tile`, the whole part of its coordinates): the textures repeat, and a
 // read across the end would mix in the opposite edge. Large pictures are cut into tiles, and that would show as a line between two of them.
+// It also stays inside the part of the texture that the triangle shows (PICTURE_BOUNDS: vBounds, from picture_bounds.glsl): the picture next
+// to it in the same texture would show as a line at the triangle's edge.
 vec2 tile = vec2(0.0);
-vec2 inTile(vec2 uv, vec2 size) { return clamp(uv, tile + 0.5 / size, tile + 1.0 - 0.5 / size); }
+vec2 inTile(vec2 uv, vec2 size) {
+    uv = clamp(uv, tile + 0.5 / size, tile + 1.0 - 0.5 / size);
+#ifdef PICTURE_BOUNDS
+    vec2 from = ceil(vBounds.xy * size - 0.5), to = max(floor(vBounds.zw * size + 0.5), from + 1.0);   // whole texels
+    uv = clamp(uv, (from + 0.5) / size, (to - 0.5) / size);
+#endif
+    return uv;
+}
 // A texel's color counts by its alpha, so the hidden texels around the picture (mostly black) do not darken its outline.
 vec4 visibleTexel(vec2 uv, vec4 plain) {
     if (plain.a > 0.999) return plain;
