@@ -211,8 +211,13 @@ const std::vector<BuiltinMod>& BuiltinMods() {
          kFixes, {}, OperaHouse()},
         {"ihjobs", "High-Tech Industry $$$ Jobs Fix",
          "High-tech industry offers the high-wealth jobs it was designed to: its job mix becomes 10/78/12 instead of 10/80/10, "
-         "whose two equal shares made the game drop the $$$ jobs.",
+         "whose two equal shares made the game drop the $$$ jobs. As in the original game with this fix, the job mix is counted "
+         "twice, so high-tech industry asks for twice as many workers. If you'd rather not have that, turn on the option below.",
          kFixes, {}, {Set(0xc7bb4816, 0x00004401, 0x47bb3f30, kUint32, true, {8208, 10, 8224, 78, 8240, 12, 19456, 100, 18688, 100})}},
+        {"ihjobsonce", "High-Tech Jobs Counted Once",
+         "Goes with the High-Tech Industry $$$ Jobs Fix: the job mix is counted once, so high-tech industry doesn't ask for "
+         "twice as many workers. It has no effect while CAM Demand is on.",
+         kFixes, {}, {}, "ihjobs", true},
         {"hippotankdemand", "Clinic and Power Plant Jobs Fix",
          "The Medical Clinic, Solar Power Plant and Nuclear Power Plant employ every wealth level they ask for: their job "
          "mixes lose the equal shares the game drops (HippoTank Demand Fix).",
@@ -356,7 +361,7 @@ int ModSlot(const std::string& key) {
                                         "lowbridges", "privateschoolfunding", "viewmovesim", "hugecities",
                                         "nodemolitionanim", "noplopsmoke", "quietcrews", "gamblingincome",
                                         "nopower", "nowater", "unlimitedmoney", "mayorterraform", "allrewards",
-                                        "camdemand", "cambudget", "campolice", "camresidential", "camutilities", "camplaystyle"};
+                                        "camdemand", "cambudget", "campolice", "camresidential", "camutilities", "camplaystyle", "ihjobsonce"};
     for (int i = 0; i < static_cast<int>(std::size(slots)); ++i)
         if (key == slots[i]) return i;
     return -1;

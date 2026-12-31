@@ -9,6 +9,7 @@
 // simulator's GetTrafficArrived (vslot 0x54) and the port trips the city's airport / seaport developers (cSC4City vslots
 // 0x134 / 0x130, then vslot 0x34) (EvaluateConnectionUtilization, i386 0x001931da).
 #include "platform/SimClock.h"
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -20,6 +21,7 @@
 #include "app/NativeBoot.h"
 #include "app/NativeCity.h"
 #include "app/NativeDemolition.h"
+#include "app/NativeMods.h"
 #include "app/NativeSimHosts.h"
 #include "sc4/App.h"
 #include "app/NativeGrowthDevelopers.h"
@@ -214,6 +216,12 @@ public:
         if (!list) return;
         for (std::uint32_t i = 0; i < list->Size(); ++i) out.push_back(*list->GetKey(i));
         list->Release();
+        // The High-Tech Jobs Counted Once option: the list names a record once for each file that has it, so the job mix the
+        // built-in fix changes is listed again for the fix's own file. CAM Demand sets this record for two listings.
+        if (BuiltinModOn("ihjobsonce") && !BuiltinModOn("camdemand")) {
+            const auto isJobMix = [](const cGZPersistResourceKey& key) { return key.group == 0xc7bb4816 && key.instance == 0x00004401; };
+            if (std::count_if(out.begin(), out.end(), isJobMix) > 1) out.erase(std::find_if(out.begin(), out.end(), isJobMix));
+        }
     }
     sc4::cISCPropertyHolder* LoadExemplar(const cGZPersistResourceKey& key) override {
         if (!SL::spRM) return nullptr;
