@@ -438,6 +438,7 @@ bool cSC4App::LoadCity(const cRZString& path, cRZAutoRefCount<cISC4RegionalCity>
                     }
                     PostCityMessage(city_, 0x26d31ec0, 0, 0, false);
                     city_->Init();
+                    if (cityHooks_.readOwnRecords) cityHooks_.readOwnRecords(segment);
                     PostCityMessage(city_, 0x2b96b3ea, 0, 0, true);
                     PostCityMessage(city_, 0x26d31ec1, 0, 0, true);
                     PostCityMessage(city_, 0xab96b05f, 0, 0, true);
@@ -669,6 +670,7 @@ bool cSC4App::SaveCityTo(const cRZString& path, bool alternate, const cRZString*
             sendProgress(kSaveStartedMessage);
             sendProgress(kSaveDataWrittenMessage);
             if (cityHooks_.writeLoadSaveVersion) (void)cityHooks_.writeLoadSaveVersion(segment);
+            if (cityHooks_.writeOwnRecords) cityHooks_.writeOwnRecords(segment);
             {
                 sc4::cSC4AutoSaveStream record(segment, kSaveVersionStream[0], kSaveVersionStream[1], kSaveVersionStream[2], 3);
                 if (sc4::cISC4DBSegmentOStream* stream = record.GetStream()) {

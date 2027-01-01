@@ -206,6 +206,9 @@ public:
 
     // ---- statistics (cISC4PlumbingSimulator getters) ----
     std::int64_t GetWaterDemand() const { return demand_; }
+    // Port: what the city's buildings use with today's figures, and the total set to it.
+    std::int64_t CountWaterDemand();
+    void SetWaterDemand(std::int64_t demand) { demand_ = demand; }
     int GetNumWaterSources() const { return int(producers_.size()); }
     int GetNumPollutedWaterSources() const { return pollutedSources_; }
     std::int64_t GetWaterProductionCapacity() const { return last_.production; }

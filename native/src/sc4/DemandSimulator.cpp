@@ -1,6 +1,7 @@
 #include "sc4/DemandSimulator.h"
 #include "sc4/StlportSort.h"
 
+#include <cstring>
 #include <cstdio>
 #include <cstdlib>
 
@@ -1242,6 +1243,131 @@ void cSC4DemandSimulator::UpdateCapacity(std::uint32_t buildingType, std::uint32
     if (!demand) return;
     const std::int32_t delta = add ? total : -total;
     demand->AddToSupplyValue(static_cast<float>(delta));
+}
+
+namespace {
+constexpr std::uint32_t kCountedRecordVersion = 1;
+bool PassesOnChanges(std::uint32_t linkType) { return linkType == 0x47bb3f30 || linkType == 0x47bb3f31 || linkType == 0x47bb3f32 || linkType == 0x47bb3f50; }
+std::uint32_t FloatBits(float value) { std::uint32_t bits; std::memcpy(&bits, &value, 4); return bits; }
+float BitsFloat(std::uint32_t bits) { float value; std::memcpy(&value, &bits, 4); return value; }
+}  // namespace
+
+// What the lots in use add to the totals with today's figures: the same sums as the lot-state message (DoMessage), without the
+// share of a port that depends on its traffic.
+DemandCounted cSC4DemandSimulator::Counted() const {
+    DemandCounted out;
+    IDemandSimulatorHost* h = host();
+    if (!h) return out;
+    h->LotsInUse([&](std::uint32_t buildingType, std::uint32_t wealth, cISCPropertyHolder* building) {
+        bool ignore = false;
+        if (building) cSCPropertyHelp::GetPropertyValue(building, kDemandPropBuildingIgnoreCapacity, ignore);
+        if (buildingType == 0 || ignore) return;
+        if (const auto effects = g_agentEffectMap.find(buildingType); effects != g_agentEffectMap.end())
+            for (const DemandAgentEffect& effect : effects->second) {
+                out.buildings[effect.id].supply += effect.supply;
+                out.buildings[effect.id].demand += effect.demand;
+            }
+        const DemandBuildingProfile* profile = h->BuildingProfile(buildingType);
+        if (!profile || profile->purpose == 0) return;
+        const std::uint32_t developerType = h->DeveloperType(profile->purpose, static_cast<std::int32_t>(wealth));
+        for (const auto& capacities : profile->capacities)
+            if (const auto it = capacities.find(developerType); it != capacities.end()) out.buildings[developerType].supply += it->second;
+    });
+    for (const auto& [owner, link] : links_) {
+        if (!PassesOnChanges(link.type)) continue;
+        if (float& share = out.links[{owner, link.type, link.targetId}]; link.type == kDemandPropLinkSum) share = 1;
+        else share += link.percent;
+    }
+    return out;
+}
+
+std::vector<std::uint32_t> cSC4DemandSimulator::CountedRecord() const {
+    const DemandCounted counted = Counted();
+    std::vector<std::uint32_t> words{kCountedRecordVersion, static_cast<std::uint32_t>(counted.buildings.size())};
+    for (const auto& [id, totals] : counted.buildings)
+        words.insert(words.end(), {id, FloatBits(static_cast<float>(totals.supply)), FloatBits(static_cast<float>(totals.demand))});
+    words.push_back(static_cast<std::uint32_t>(counted.links.size()));
+    for (const auto& [link, share] : counted.links)
+        words.insert(words.end(), {std::get<0>(link), std::get<1>(link), std::get<2>(link), FloatBits(share)});
+    return words;
+}
+
+bool cSC4DemandSimulator::ReadCountedRecord(const std::vector<std::uint32_t>& words, DemandCounted& out) {
+    out = {};
+    if (words.size() < 3 || words[0] != kCountedRecordVersion) return false;
+    std::size_t at = 2;
+    const std::size_t buildings = words[1];
+    if (buildings > (words.size() - 3) / 3) return false;
+    for (std::size_t i = 0; i < buildings; ++i, at += 3) out.buildings[words[at]] = {BitsFloat(words[at + 1]), BitsFloat(words[at + 2])};
+    const std::size_t links = words[at++];
+    if (words.size() - at != links * 4) return false;
+    for (std::size_t i = 0; i < links; ++i, at += 4) out.links[{words[at], words[at + 1], words[at + 2]}] = BitsFloat(words[at + 3]);
+    for (const auto& [id, totals] : out.buildings) if (!std::isfinite(totals.supply) || !std::isfinite(totals.demand)) return false;
+    for (const auto& [link, share] : out.links) if (!std::isfinite(share)) return false;
+    return true;
+}
+
+int cSC4DemandSimulator::CorrectTotals(const DemandCounted& saved) {
+    const DemandCounted now = Counted();
+    std::map<std::uint32_t, DemandCounted::Totals> change;
+    // the sums go through the record as floats, so they are compared as floats
+    const auto add = [&change](const std::map<std::uint32_t, DemandCounted::Totals>& totals, int sign) {
+        for (const auto& [id, t] : totals) {
+            change[id].supply += sign * static_cast<double>(static_cast<float>(t.supply));
+            change[id].demand += sign * static_cast<double>(static_cast<float>(t.demand));
+        }
+    };
+    add(now.buildings, 1);
+    add(saved.buildings, -1);
+    // what a link passed on so far is its share of the owner's total
+    const auto addLinks = [&](const DemandCounted& counted, int sign) {
+        for (const auto& [link, share] : counted.links) {
+            const auto& [owner, type, target] = link;
+            if (type == 0x47bb3f50) {   // the owner is the sum of its targets
+                const cSC4Demand* part = DemandAt(target);
+                if (!part) continue;
+                change[owner].supply += sign * static_cast<double>(part->QuerySupplyValue());
+                change[owner].demand += sign * static_cast<double>(part->QueryDemandValue());
+                continue;
+            }
+            const cSC4Demand* source = DemandAt(owner);
+            if (!source) continue;
+            const double passed = sign * static_cast<double>(share) * (type == 0x47bb3f32 ? source->QueryDemandValue() : source->QuerySupplyValue());
+            (type == 0x47bb3f31 ? change[target].supply : change[target].demand) += passed;
+        }
+    };
+    addLinks(now, 1);
+    addLinks(saved, -1);
+    int changed = 0;
+    for (const auto& [id, t] : change) {
+        cSC4Demand* demand = DemandAt(id);
+        const bool supply = std::fabs(t.supply) > 0.01, wanted = std::fabs(t.demand) > 0.01;
+        if (!demand || (!supply && !wanted)) continue;
+        if (supply) demand->AddToSupplyValue(static_cast<float>(t.supply));
+        if (wanted) demand->AddToDemandValue(static_cast<float>(t.demand));
+        ++changed;
+    }
+    if (changed) DoDemandIndexLinks();
+    return changed;
+}
+
+// In a city nothing interfered with, industry's totals are its buildings' jobs, give or take a few. A total further off than that,
+// or below zero, was counted with other figures than the buildings have now.
+int cSC4DemandSimulator::CorrectIndustryTotals() {
+    const DemandCounted now = Counted();
+    int changed = 0;
+    for (std::uint32_t id : {0x4100u, 0x4200u, 0x4300u, 0x4400u}) {
+        cSC4Demand* demand = DemandAt(id);
+        if (!demand) continue;
+        const auto it = now.buildings.find(id);
+        const double jobs = it == now.buildings.end() ? 0 : it->second.supply;
+        const double total = demand->QuerySupplyValue() + demand->QueryNewSupply();
+        if (!FarFromBuildings(total, jobs, std::fabs(total - jobs))) continue;
+        demand->AddToSupplyValue(static_cast<float>(jobs - total));
+        ++changed;
+    }
+    if (changed) DoDemandIndexLinks();
+    return changed;
 }
 
 void cSC4DemandSimulator::GetLocalPopulationSummary(std::map<std::uint32_t, int>& out) const {

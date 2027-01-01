@@ -272,6 +272,12 @@ public:
     std::uint32_t GetMonthlyExport() const { return std::uint32_t(last.exported); }
     std::uint32_t GetMonthlyDemand() const { return std::uint32_t(last.demand); }
     std::uint32_t GetPowerRequirement() const { return std::uint32_t(totalConsumption); }   // every consumer's need, powered or not
+    // Port: what the city's buildings consume with today's figures, per cell [x][z], and how far the saved figures are from it.
+    struct Consumption { std::vector<std::vector<std::int16_t>> map; std::int32_t total = 0; };
+    Consumption CountConsumption();
+    struct ConsumptionDifference { int cells = 0; std::int32_t total = 0; std::int64_t sum = 0; bool negative = false; };   // sum: over the cells, unsigned
+    ConsumptionDifference CompareConsumption(const Consumption& counted) const;
+    void SetConsumption(Consumption counted) { consumptionMap_ = std::move(counted.map); totalConsumption = counted.total; }
     std::uint32_t GetUnpoweredConsumerCount() const { return std::uint32_t(unpoweredConsumers); }
     std::uint32_t GetPoweredConsumerCount() const { return std::uint32_t(poweredConsumers); }
     std::uint32_t GetPowerPlantCount() const { return std::uint32_t(plantCount); }

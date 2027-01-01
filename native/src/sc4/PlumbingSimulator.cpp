@@ -2,6 +2,7 @@
 #include "sc4/PlumbingSimulator.h"
 #include "platform/Unwired.h"
 
+#include <set>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -855,6 +856,25 @@ int cSC4PlumbingSimulator::BuildingConsumption(int x, int z) {
         std::uint32_t demand = 0;
         if (cSCPropertyHelp::GetPropertyValue(building->AsPropertyHolder(), kPropBuildingWaterDemand, demand)) total += int(demand);
     }
+    return total;
+}
+
+// The same sum as DoBuildingChanged makes, over every building that stands.
+std::int64_t cSC4PlumbingSimulator::CountWaterDemand() {
+    std::set<cISC4Occupant*> seen;
+    std::vector<cISC4Occupant*> buildings;
+    std::int64_t total = 0;
+    for (int x = 0; x < cellsX_; ++x)
+        for (int z = 0; z < cellsZ_; ++z) {
+            buildings.clear();
+            host_->OccupantsAtCell(x, z, kPlumbingOccupantBuilding, buildings);
+            for (cISC4Occupant* building : buildings) {
+                cISCPropertyHolder* holder = building ? building->AsPropertyHolder() : nullptr;
+                std::uint32_t demand = 0;
+                if (!holder || !seen.insert(building).second || holder->HasProperty(0x029244db)) continue;
+                if (cSCPropertyHelp::GetPropertyValue(holder, kPropBuildingWaterDemand, demand)) total += std::int32_t(demand);
+            }
+        }
     return total;
 }
 

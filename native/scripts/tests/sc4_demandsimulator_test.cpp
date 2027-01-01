@@ -121,6 +121,10 @@ struct FakeHost final : IDemandSimulatorHost {
         building = lot->occupant.holder;
         return true;
     }
+    int buildingsInUse = 0;   // lots of building type 0x50
+    void LotsInUse(const std::function<void(std::uint32_t, std::uint32_t, cISCPropertyHolder*)>& each) override {
+        for (int i = 0; i < buildingsInUse; ++i) each(0x50, 1, nullptr);
+    }
     std::map<cGZPersistResourceKey, std::unique_ptr<Exemplar>, cGZPersistResourceKeyOrder> exemplars;
     std::map<std::uint32_t, cGZPersistResourceKey> buildingKeys;
     std::vector<std::uint32_t> buildingTypes;
@@ -283,7 +287,105 @@ void AddIntProperty(FakeHost& host, const cGZPersistResourceKey& key, std::uint3
 
 }  // namespace
 
+// A mod changes a factory's jobs, or the share a link passes on, between two sessions: the totals follow.
+void TestChangedFigures() {
+    cSC4DemandSimulator::ResetStaticStateForTest();
+    FakeHost host;
+    SetDemandSimulatorHost(&host);
+    for (std::uint32_t id : {0x4200u, 0x4201u, 0x2010u, 0x24200u, 0x24000u}) AddDemandExemplar(host, id);
+    const auto setShare = [&](std::uint32_t percent) {
+        cSCPropertyHelp::SetPropertyValue(&host.MakeExemplar(Key(0x6534284a, 1, 0x4200)).holder, kDemandPropLinkSupply,
+                                          std::vector<std::uint32_t>{0x2010, percent});
+    };
+    setShare(50);
+    cSCPropertyHelp::SetPropertyValue(&host.MakeExemplar(Key(0x6534284a, 1, 0x24000)).holder, kDemandPropLinkSum, std::vector<std::uint32_t>{0x4200});
+    DemandBuildingProfile factory;
+    factory.purpose = 6;
+    factory.capacities.push_back({{0x4200, 40}});
+    host.profiles[0x50] = &factory;
+    const auto jobs = [&](std::uint16_t count) { factory.capacities[0][0x4200] = count; };
+
+    auto* city = new cSC4DemandSimulator();
+    city->AddRef();
+    CHECK(city->Init());
+    const auto total = [&] { return city->GetDemand(0x4200, 0)->QuerySupplyValue(); };
+    const auto workers = [&] { return city->GetDemand(0x2010, 0)->QueryDemandValue(); };
+    const auto sum = [&] { return city->GetDemand(0x24000, 0)->QuerySupplyValue(); };
+    const auto factories = [&](int change) {   // built (1) or bulldozed (-1)
+        host.buildingsInUse += change;
+        city->UpdateCapacity(0x50, 1, change > 0);
+        city->DoDemandIndexLinks();
+    };
+    DemandCounted saved;
+    const auto save = [&] { CHECK(cSC4DemandSimulator::ReadCountedRecord(city->CountedRecord(), saved)); };
+    factories(1);
+    CHECK_NEAR(total(), 40.0);
+    CHECK_NEAR(workers(), 20.0);
+    save();
+    CHECK(city->CorrectTotals(saved) == 0);      // nothing changed: nothing moves
+    CHECK(city->CorrectIndustryTotals() == 0);
+
+    jobs(80);                                    // the multiplier at x2
+    CHECK(city->CorrectTotals(saved) == 1);
+    CHECK_NEAR(total(), 80.0);
+    CHECK_NEAR(workers(), 40.0);
+    CHECK_NEAR(sum(), 80.0);
+    factories(-1);
+    CHECK_NEAR(total(), 0.0);
+    CHECK_NEAR(workers(), 0.0);
+    factories(1);
+    factories(1);
+    CHECK_NEAR(total(), 160.0);
+    save();
+    jobs(40);                                    // and off again
+    CHECK(city->CorrectTotals(saved) == 1);
+    CHECK_NEAR(total(), 80.0);
+    CHECK_NEAR(workers(), 40.0);
+
+    // a link's share: the demand it fed follows
+    save();
+    for (auto& [link, share] : saved.links) if (std::get<1>(link) == kDemandPropLinkSupply) share = 0.25f;   // as if the city was saved with 25%
+    CHECK(city->CorrectTotals(saved) == 1);
+    CHECK_NEAR(workers(), 60.0);
+    // a sum that took the place of a share: the total was the same before, so it stays
+    save();
+    saved.links.erase({0x24000, kDemandPropLinkSum, 0x4200});
+    saved.links[{0x4200, kDemandPropLinkLo, 0x24000}] = 1.0f;
+    CHECK(city->CorrectTotals(saved) == 0);
+    CHECK_NEAR(sum(), 80.0);
+
+    // a city without the record, damaged earlier: far from the buildings' jobs, or below zero
+    city->GetDemand(0x4200, 0)->SetSupplyValue(70.0f);
+    CHECK(city->CorrectIndustryTotals() == 0);   // a few jobs of drift are the city's own
+    city->GetDemand(0x4200, 0)->SetSupplyValue(20.0f);
+    CHECK(city->CorrectIndustryTotals() == 1);
+    CHECK_NEAR(total(), 80.0);
+    host.buildingsInUse = 0;
+    city->GetDemand(0x4200, 0)->SetSupplyValue(-10.0f);
+    CHECK(city->CorrectIndustryTotals() == 1);
+    CHECK_NEAR(total(), 0.0);
+
+    // a damaged record is refused whole
+    host.buildingsInUse = 1;
+    const std::vector<std::uint32_t> good = city->CountedRecord();
+    for (std::size_t length = 0; length < good.size(); ++length)
+        CHECK(!cSC4DemandSimulator::ReadCountedRecord({good.begin(), good.begin() + static_cast<std::ptrdiff_t>(length)}, saved));
+    std::vector<std::uint32_t> bad = good;
+    bad[0] = 2;
+    CHECK(!cSC4DemandSimulator::ReadCountedRecord(bad, saved));
+    bad = good;
+    bad[1] = 0xffffffffu;
+    CHECK(!cSC4DemandSimulator::ReadCountedRecord(bad, saved));
+    bad = good;
+    bad[3] = 0x7fc00000u;   // not a number
+    CHECK(!cSC4DemandSimulator::ReadCountedRecord(bad, saved));
+    CHECK(city->Shutdown());
+    city->Release();
+    SetDemandSimulatorHost(nullptr);
+}
+
 int main() {
+    TestChangedFigures();
     cSC4DemandSimulator::ResetStaticStateForTest();
 
     FakeHost host;

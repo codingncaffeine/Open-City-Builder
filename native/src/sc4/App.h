@@ -209,6 +209,8 @@ struct AppCityHooks {
     std::function<ILoadHeightFieldDialog*()> createLoadHeightFieldDialog;
     // SC4WriteAppLoadSaveVersion(segment) @ 0x1001e9585: the save version record of a city file
     std::function<bool(cIGZPersistDBSegment*)> writeLoadSaveVersion;
+    // Port: records of our own in a city file. The first writes them, the second reads them right after the city's Init.
+    std::function<void(cIGZPersistDBSegment*)> writeOwnRecords, readOwnRecords;
 };
 
 }  // namespace sc4

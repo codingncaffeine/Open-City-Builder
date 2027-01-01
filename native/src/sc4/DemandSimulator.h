@@ -45,8 +45,11 @@
 //   * a link of type 0x47bb3f30 adds the owner's new supply to the *demand* of the target, while
 //     0x47bb3f31 adds it to the supply (recovered from the switch, not the type names).
 #pragma once
+#include <algorithm>
 #include <cstdint>
 #include <list>
+#include <functional>
+#include <tuple>
 #include <map>
 #include <set>
 #include <string>
@@ -255,6 +258,8 @@ public:
         building = nullptr;
         return false;
     }
+    // Port: every lot of the city whose building is in use (state 2 or 3), with what its lot-state message would carry.
+    virtual void LotsInUse(const std::function<void(std::uint32_t buildingType, std::uint32_t wealth, cISCPropertyHolder* building)>&) {}
     virtual float MillisecondsToCycles() = 0;                                       // cSC4LimitTimer::sMillisecsToCyclesCoeff
     // persistence / exemplars
     virtual void ExemplarKeysOfType(std::uint32_t type, std::vector<cGZPersistResourceKey>& out) = 0;  // RM +0x90
@@ -303,6 +308,20 @@ struct DemandAgentEffect {
     std::uint32_t id = 0;
     float supply = 0.0f;      // value at +0x14 of the original node (added to the target's supply)
     float demand = 0.0f;      // value at +0x18 (added to the target's demand)
+};
+
+// Port: a saved total too far from what the buildings add up to for the small drift cities have on their own.
+inline bool FarFromBuildings(double total, double buildings, double difference) {
+    return total < -0.5 || difference > std::max(20.0, 0.02 * std::max(total, buildings));
+}
+
+// Port: what the city's totals were counted with. A building adds its jobs and residents to the totals when it opens and takes
+// them off when it closes, both with the figures it has at that moment, and a link between two demands passes on a share of every
+// change. The totals are saved, so a mod or plugin that changes those figures between two sessions would leave them wrong for good.
+struct DemandCounted {
+    struct Totals { double supply = 0, demand = 0; };
+    std::map<std::uint32_t, Totals> buildings;                                                         // by demand id
+    std::map<std::tuple<std::uint32_t, std::uint32_t, std::uint32_t>, float> links;                    // (owner, type, target) -> share
 };
 
 // One economy link of a demand channel (the multimap value of mEconomyLinkMap at +0xb0).
@@ -369,6 +388,13 @@ public:
     void ExtrapolateResidentialCensus(IDemandRegionCity* city, std::uint32_t demandType, float amount);  // @ 0x10022a2ec
     void ExtrapolateBusinessCensus(IDemandRegionCity* city, std::uint32_t demandType, float amount);     // @ 0x10022a588
     void ZeroCensusInfo(std::map<std::uint32_t, float>& census);                       // @ 0x100224a42
+
+    // Port: the record a city file keeps of the figures its totals were counted with, and the correction when it is opened.
+    DemandCounted Counted() const;
+    std::vector<std::uint32_t> CountedRecord() const;
+    static bool ReadCountedRecord(const std::vector<std::uint32_t>& words, DemandCounted& out);
+    int CorrectTotals(const DemandCounted& saved);   // the number of totals that changed
+    int CorrectIndustryTotals();   // for a city without the record: industry's job totals, when they are far from its buildings' jobs
 
     // statics
     static bool StaticInit(void* context);                                             // @ 0x1002243a0

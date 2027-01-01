@@ -199,6 +199,19 @@ int main() {
     for (cISC4Occupant* occupant : host.occupants) power->DoOccupantInserted(occupant);
     CHECK(power->Plants().size() == 1 && power->GetPowerPlantCount() == 1 && power->GetPowerPlantCount(1) == 1);
     CHECK(power->consumers == 2 && power->totalConsumption == 15);
+    {   // what stands adds up to the same, cell by cell; a total that went wrong is put back
+        auto counted = power->CountConsumption();
+        auto off = power->CompareConsumption(counted);
+        CHECK(counted.total == 15 && off.cells == 0 && off.total == 0 && !off.negative);
+        auto wrong = counted;
+        for (auto& column : wrong.map) for (auto& cell : column) cell = std::int16_t(-cell);
+        wrong.total = 0;
+        power->SetConsumption(wrong);
+        off = power->CompareConsumption(counted);
+        CHECK(off.cells == 2 && off.total == -15 && off.sum == 30 && off.negative);
+        power->SetConsumption(counted);
+        CHECK(power->totalConsumption == 15 && power->CompareConsumption(counted).cells == 0);
+    }
     CHECK(power->IsWired(0, 0) && power->IsWired(6, 6) && !power->IsWired(7, 7) && power->IsWired(38, 42));   // radius 2
 
     power->DoIdle();                                    // not established yet: nothing happens
