@@ -287,6 +287,36 @@ int main() {
     }
     CHECK(power->GetPowerRequirement() == std::uint32_t(power->totalConsumption) && power->GetPowerRequirement() > power->GetMonthlyDemand());
 
+    for (int cells : {256, 512}) {   // a line that turns at every cell reaches from corner to corner, in the largest city too
+        Host wide;
+        wide.cells = cells;
+        auto* large = new cSC4PowerSimulator(&wide, &random);
+        large->AddRef();
+        CHECK(large->Init());
+        const int last = cells - 10;
+        Building source(4, 4, 5, 5), user(last + 1, last + 1, last + 1, last + 1);
+        MakePlant(source, 1000);
+        MakeConsumer(user, 10);
+        std::vector<std::unique_ptr<Building>> line;
+        for (int i = 6; i <= last; ++i)
+            for (int x : {i, i + 1}) {
+                line.push_back(std::make_unique<Building>(x, i, x, i));
+                line.back()->type = kPowerOccupantPylon;
+            }
+        wide.occupants = {&source, &user};
+        for (auto& wire : line) wide.occupants.push_back(wire.get());
+        for (cISC4Occupant* occupant : wide.occupants) large->DoOccupantInserted(occupant);
+        auto* ready = new cRZMessage2Standard();
+        ready->AddRef();
+        ready->SetType(kMsgPowerCityEstablished);
+        large->DoMessage(ready);
+        ready->Release();
+        RunPass(*large);
+        CHECK(large->IsPowered(user.cells.x0, user.cells.z0));
+        large->Shutdown();
+        large->Release();
+    }
+
     // the plant goes: its cells are rewired from what is left and the next pass powers nothing
     host.occupants = {&near, &far, &late};
     power->DoOccupantRemoved(&plant);

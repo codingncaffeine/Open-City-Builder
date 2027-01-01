@@ -592,7 +592,8 @@ void cSC4PowerSimulator::UpdatePowerGrid(int x, int z) {
     Bit1_Clear(markBits_, size);
     SetMarkBit(x, z);
     int zMin = z, zMax = z + 1;
-    Bit1_SelectionGrow(markBits_, wireBits_, size, 600, &zMin, &zMax);
+    // The original's 600 passes are enough for its largest cities; a 512-cell city gets as many per cell.
+    Bit1_SelectionGrow(markBits_, wireBits_, size, size > 256 ? 600 * size / 256 : 600, &zMin, &zMax);
     if (zMax < zMin) { zMin = z; zMax = z + 1; }
     if (host_->CityCellsZ() <= zMax) zMax = host_->CityCellsZ() - 1;
 
