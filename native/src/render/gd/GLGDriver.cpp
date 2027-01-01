@@ -160,7 +160,7 @@ void main() {
     if ((c.texMode & 0x200u) != 0u) { fragColor = vec4(vColor.rgb, 1.0); return; }        // debug: the vertex colour only
     if ((c.texMode & 0x400u) != 0u) { fragColor = vec4(texture(t0, vUv0).rgb, 1.0); return; }   // debug: the first texture only
     if ((c.texMode & 0x800u) != 0u) { fragColor = vec4(fract(vUv0), 0.0, 1.0); return; }  // debug: the first coordinate set
-    fragColor = vec4(color.rgb, MARK == 0 ? color.a : MARK == 1 ? 0.0 : MARK == 3 ? 0.7 : 1.0);
+    fragColor = vec4(color.rgb, MARK == 0 ? color.a : MARK == 1 ? 0.0 : MARK == 3 ? 176.0 / 255.0 : 1.0);
 }
 )";
 
@@ -364,6 +364,7 @@ struct cGLGDriver::Impl {
         GLuint program = 0, framebuffer = 0;
         bool blend = false, depthTest = false, depthWrite = false, cull = false, scissor = false;
         GLenum blendSrc = 0, blendDst = 0, depthFunc = 0;
+        std::uint8_t layer = 0;
         int scissorRect[4] = {};
         eGDVertexFormat format = 0;
         int stride = 0;
@@ -985,7 +986,13 @@ struct cGLGDriver::Impl {
         if (m.blend != h.blend) { if (m.blend) glEnable(GL_BLEND); else glDisable(GL_BLEND); h.blend = m.blend; }
         if (m.blend) {
             const GLenum src = Factor(m.blendSrc), dst = Factor(m.blendDst);
-            if (src != h.blendSrc || dst != h.blendDst) { glBlendFuncSeparate(src, dst, GL_ZERO, GL_ONE); h.blendSrc = src; h.blendDst = dst; }
+            const LayerKind layer = LayerOf(m);
+            if (src != h.blendSrc || dst != h.blendDst || layer != h.layer) {
+                const bool scales = layer != kLayerNone && layer != kLayerStreet;
+                if (scales) glBlendColor(0.0f, 0.0f, 0.0f, LayerMark(layer));
+                glBlendFuncSeparate(src, dst, layer == kLayerStreet ? GL_ONE : GL_ZERO, scales ? GL_CONSTANT_ALPHA : GL_ONE);   // the frame's alpha: DrawMark
+                h.blendSrc = src; h.blendDst = dst; h.layer = layer;
+            }
         }
         // depth is only written while the depth test is on; GL skips depth writes too with the test off, so keep it on with ALWAYS
         bool test = m.depthTest, write = m.depthWrite;

@@ -763,6 +763,7 @@ void SC4DrawContext::SetDepthOffset(int offset) {
     const std::int32_t scale = renderProperties_ ? renderProperties_->IntValue(kPropDepthOffset) : 2;
     if (!camera_ || !driver_) return;
     camera_->SetDepthOffset(static_cast<float>(offset * scale));
+    driver_->Punt(gd::kDepthOffsetExtension, &offset);   // port: the ambient occlusion allows for it
     driver_->MatrixMode(1);
     const float* projection = camera_->ProjectionMatrix();
     float matrix[16];
@@ -925,8 +926,6 @@ void SC4DrawContext::RenderModelInstance(s3d::cIS3DModelInstance* instance, s3d:
         shadeOverride_ = true;
     }
 
-    bool model = true;   // port: the ambient occlusion tells models from the ground
-    driver_->Punt(gd::kModelDrawsExtension, &model);
     for (int index = 0; index < materialCount; ++index) {
         s3d::cS3DMaterial material;
         std::memcpy(&material, meshes->Material(index).data(), sizeof material);
@@ -943,8 +942,6 @@ void SC4DrawContext::RenderModelInstance(s3d::cIS3DModelInstance* instance, s3d:
             RenderMesh(mesh);
         }
     }
-    model = false;
-    driver_->Punt(gd::kModelDrawsExtension, &model);
     if (shadeOverride_) {
         driver_->ColorMultiplier(ambientLight_[0], ambientLight_[1], ambientLight_[2]);
         shadeOverride_ = false;

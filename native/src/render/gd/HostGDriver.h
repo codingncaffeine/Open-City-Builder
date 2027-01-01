@@ -70,8 +70,8 @@ public:
             *static_cast<IViewEffects**>(data) = effects;
             return effects != nullptr;
         }
-        if (code == kModelDrawsExtension && data) {
-            mirror_.model = *static_cast<const bool*>(data);
+        if (code == kDepthOffsetExtension && data) {
+            mirror_.depthOffset = *static_cast<const int*>(data);
             return true;
         }
         if (code == 0xe69bfe2a && data && colorBufferExtension_) {
