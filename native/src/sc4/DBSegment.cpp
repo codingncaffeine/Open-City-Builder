@@ -2,6 +2,7 @@
 #include <cstdlib>
 
 #include "sc4/DBSegment.h"
+#include "platform/CrashLog.h"
 #include "platform/LiveCount.h"
 
 #include "platform/DetTrace.h"
@@ -561,6 +562,7 @@ bool cSC4COMSerializer::LoadClassObjects(std::uint32_t version) {
                                 result = false;
                                 break;
                             }
+                            result = true;   // as in the original (Windows 0x005d3c10), a good object clears an earlier class's failure: the city opens without what was lost
                             std::uint64_t id = 0;
                             if (!SaveVersionHasWideIds(version)) {
                                 std::uint32_t narrow = 0;
@@ -604,7 +606,10 @@ bool cSC4COMSerializer::LoadClassObjects(std::uint32_t version) {
                     }
                     const bool classClosed = segment_->CloseIStream(stream);
                     if (info.expected != info.actual && std::getenv("SC4_DEBUG")) std::fprintf(stderr, "LoadClassObjects: class %08x expected %u objects, created %u\n", classId, info.expected, info.actual);
-                    if (info.expected != info.actual) result = false;
+                    if (info.expected != info.actual) {
+                        platform::LogStep("city: %u of %u objects of class %08x could not be loaded", info.expected - info.actual, info.expected, classId);
+                        result = false;
+                    }
                     if (!classClosed && std::getenv("SC4_DEBUG")) std::fprintf(stderr, "LoadClassObjects: class %08x stream close failed\n", classId);
                     if (!classClosed) result = false;
                     stream->Release();
