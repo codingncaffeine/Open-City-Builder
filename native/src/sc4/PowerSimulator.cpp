@@ -23,6 +23,7 @@ inline cRZRect ToRect(const PowerRect& r) { cRZRect out; out.left = r.left; out.
 // the original's float -> unsigned conversion (negative and NaN go to 0)
 inline std::uint32_t ToUnsigned(float v) { return v > 0.0f ? static_cast<std::uint32_t>(v) : 0u; }
 
+constexpr std::uint32_t kNeighborDealIid = 0x0773fef1;
 constexpr std::uint32_t kPlantCostPerPower = 0xc910b4ce;     // plant exemplar: generation cost per unit produced
 constexpr std::uint32_t kPlantBaseExpense = 0x2a58d350;      // the plant's budget item expense
 constexpr std::uint32_t kPlantExpenseByWear = 0x0911e2e7;    // curve: wear -> expense factor
@@ -235,12 +236,19 @@ bool cSC4PowerSimulator::DoMessage(cIGZMessage2* message) {
         if (host_->LotCentreIfStateOne(standard->GetIGZUnknown(), x, z) && IsPowered(x, z)) host_->SetLotPoweredAt(x, z);
         break;
     }
-    case kMsgPowerDealsChanged:
-        if (standard->GetData1() == 0) {   // a power deal changed: the next pass starts at once
+    case kMsgPowerDealsChanged: {
+        if (standard->GetData1() != 0) break;
+        cIGZUnknown* object = standard->GetIGZUnknown();
+        void* raw = nullptr;
+        if (!object || !object->QueryInterface(kNeighborDealIid, &raw) || !raw) break;
+        auto* deal = static_cast<cISC4NeighborDeal*>(raw);
+        if (deal->GetType() == kPowerDealExport || deal->GetType() == kPowerDealImport) {   // a power deal changed: the next pass starts at once
             state_ = 4;
             refresh_ = true;
         }
+        static_cast<cIGZUnknown*>(raw)->Release();
         break;
+    }
     default: break;
     }
     return true;

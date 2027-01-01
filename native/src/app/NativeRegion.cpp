@@ -604,9 +604,9 @@ public:
         out = double(item->GetFullExpenses());
         return true;
     }
-    // power i386 0x38 GetMonthlyProduction / 0x34 GetMonthlyRequirement; plumbing 0x40 GetWaterProductionCapacity / GetWaterDemand
+    // power i386 0x38 GetMonthlyProduction / 0x34 (Windows 0x2c) the need of every consumer; plumbing 0x40 GetWaterProductionCapacity / GetWaterDemand
     int PowerCapacity() override { auto* p = Part<sc4::cSC4PowerSimulator>(sc4::CityComponent::PowerSimulator); return p ? int(p->GetMonthlyProduction()) : 0; }
-    int PowerDemand() override { auto* p = Part<sc4::cSC4PowerSimulator>(sc4::CityComponent::PowerSimulator); return p ? int(p->GetMonthlyDemand()) : 0; }
+    int PowerDemand() override { auto* p = Part<sc4::cSC4PowerSimulator>(sc4::CityComponent::PowerSimulator); return p ? int(p->GetPowerRequirement()) : 0; }
     int WaterCapacity() override { auto* p = Part<sc4::cSC4PlumbingSimulator>(sc4::CityComponent::PlumbingSimulator); return p ? int(p->GetWaterProductionCapacity()) : 0; }
     int WaterDemand() override { auto* p = Part<sc4::cSC4PlumbingSimulator>(sc4::CityComponent::PlumbingSimulator); return p ? int(p->GetWaterDemand()) : 0; }
     // the landfill developer's GetLandfillUsage (used, capacity): the deal pass reads capacity - used as the free space
@@ -810,16 +810,18 @@ public:
     }
     void* CurrentCity() override { return NativeCurrentRegionalCity(); }
     double CurrentCityFunds() override { sc4::cSC4BudgetSimulator* b = Budget(); return b ? double(b->GetTotalFunds()) : 0.0; }
-    // sReportDealStatus<cSC4NeighborDeal>(post, status, deal) (Windows 0x006cf5c0): the setters SEND 0xea418d8f at once,
-    // data1 = status (SetAmount 0x006cf960: 0; UpdateCost 0x006cf9c0 / SetFlags 0x006cfa50: 1), the deal as its object.
-    void ReportDealStatus(bool changed, sc4::cSC4NeighborDeal* deal) override {
+    // sReportDealStatus<cSC4NeighborDeal>(post, status, deal) (Windows 0x006cf5c0): 0xea418d8f with data1 = status, 0 from all
+    // three setters, and the deal as its object. SetAmount (0x006cf960) sends it at once; UpdateCost (0x006cf9c0) and
+    // SetFlags (0x006cfa50) post it.
+    void ReportDealStatus(bool post, sc4::cSC4NeighborDeal* deal) override {
         if (!SL::spMS2) return;
         auto* message = new cRZMessage2Standard();
         message->AddRef();
         message->SetType(sc4::kNeighborsMessageDealStatus);
-        message->SetData1(changed ? 1 : 0);
+        message->SetData1(0);
         message->SetIGZUnknown(static_cast<cIGZUnknown*>(static_cast<sc4::cISC4NeighborDeal*>(deal)));
-        SL::spMS2->MessageSend(message);
+        if (post) SL::spMS2->MessagePost(message, false);
+        else SL::spMS2->MessageSend(message);
         message->Release();
     }
     double CurrentRegionalCityBudget() override {

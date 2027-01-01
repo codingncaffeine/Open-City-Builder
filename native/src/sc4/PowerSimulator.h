@@ -271,6 +271,7 @@ public:
     std::uint32_t GetMonthlyImport() const { return std::uint32_t(last.imported); }
     std::uint32_t GetMonthlyExport() const { return std::uint32_t(last.exported); }
     std::uint32_t GetMonthlyDemand() const { return std::uint32_t(last.demand); }
+    std::uint32_t GetPowerRequirement() const { return std::uint32_t(totalConsumption); }   // every consumer's need, powered or not
     std::uint32_t GetUnpoweredConsumerCount() const { return std::uint32_t(unpoweredConsumers); }
     std::uint32_t GetPoweredConsumerCount() const { return std::uint32_t(poweredConsumers); }
     std::uint32_t GetPowerPlantCount() const { return std::uint32_t(plantCount); }

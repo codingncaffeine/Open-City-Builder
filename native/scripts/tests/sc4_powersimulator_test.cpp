@@ -4,11 +4,13 @@
 #include <cstdio>
 #include <map>
 #include <set>
+#include <memory>
 #include <vector>
 
 #include "rz/PortMemoryStreams.h"
 #include "rz/cRZMessage2Standard.h"
 #include "sc4/Occupant.h"
+#include "sc4/NeighborDeal.h"
 #include "sc4/PowerSimulator.h"
 #include "sc4/SCProperty.h"
 #include "sc4/SCPropertyHelp.h"
@@ -39,7 +41,8 @@ struct Building final : cISC4Occupant {
     bool Shutdown() override { return true; }
     bool IsInitialized() const override { return true; }
     cISCPropertyHolder* AsPropertyHolder() override { return &properties; }
-    std::uint32_t GetType() const override { return kPowerOccupantBuilding; }
+    std::uint32_t type = kPowerOccupantBuilding;
+    std::uint32_t GetType() const override { return type; }
     void GetPosition(float* xyz) override {
         xyz[0] = (float(cells.x0) + float(cells.x1 + 1)) * 8.0f;
         xyz[1] = 0;
@@ -83,8 +86,9 @@ public:
     std::vector<std::uint32_t> posted;
     std::map<std::uint32_t, std::int64_t> history;
     std::int64_t generationCost = -1;
-    int CityCellsX() override { return kCells; }
-    int CityCellsZ() override { return kCells; }
+    int cells = kCells;
+    int CityCellsX() override { return cells; }
+    int CityCellsZ() override { return cells; }
     float CellSizeX() override { return 16.0f; }
     float CellSizeZ() override { return 16.0f; }
     void OccupantsInRect(const PowerRect& rect, std::vector<cISC4Occupant*>& out) override {
@@ -94,7 +98,12 @@ public:
             if (c.x1 >= rect.left && c.x0 <= rect.right && c.z1 >= rect.top && c.z0 <= rect.bottom) out.push_back(occupant);
         }
     }
-    bool WireCell(cISC4Occupant*, int&, int&) override { return false; }
+    bool WireCell(cISC4Occupant* o, int& x, int& z) override {
+        if (o->GetType() != kPowerOccupantPylon) return false;
+        x = static_cast<Building*>(o)->cells.x0;
+        z = static_cast<Building*>(o)->cells.z0;
+        return true;
+    }
     // DoTerrainHeightsChanged: a Building listed in `poles` is a pole at its first cell; in `lines` a line joining the two poles
     std::vector<cISC4Occupant*> poles, broken;
     std::map<cISC4Occupant*, std::pair<Building*, Building*>> lines;
@@ -249,6 +258,34 @@ int main() {
         CHECK(plant.refs == before);
         host.explicitFunding = false;
     }
+
+    {   // a changed deal starts the next pass at once when it is for power, and does nothing when it is for water
+        auto* deal = new cSC4NeighborDeal();
+        deal->AddRef();
+        auto send = [&](std::uint32_t dealType, std::uint32_t status) {
+            deal->SetType(dealType);
+            auto* changed = new cRZMessage2Standard();
+            changed->AddRef();
+            changed->SetType(kMsgPowerDealsChanged);
+            changed->SetData1(status);
+            changed->SetIGZUnknown(static_cast<cIGZUnknown*>(static_cast<cISC4NeighborDeal*>(deal)));
+            power->DoMessage(changed);
+            changed->Release();
+        };
+        RunPass(*power);
+        CHECK(!power->RefreshRequested());
+        send(0x4773ffe2, 0);
+        send(kPowerDealImport, 7);
+        CHECK(!power->RefreshRequested());
+        send(kPowerDealImport, 0);
+        CHECK(power->RefreshRequested());
+        RunPass(*power);
+        send(kPowerDealExport, 0);
+        CHECK(power->RefreshRequested());
+        RunPass(*power);
+        deal->Release();
+    }
+    CHECK(power->GetPowerRequirement() == std::uint32_t(power->totalConsumption) && power->GetPowerRequirement() > power->GetMonthlyDemand());
 
     // the plant goes: its cells are rewired from what is left and the next pass powers nothing
     host.occupants = {&near, &far, &late};
