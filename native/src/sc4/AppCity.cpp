@@ -636,7 +636,7 @@ bool cSC4App::SaveCityTo(const cRZString& path, bool alternate, const cRZString*
 
     cRZString previousSavePath;
     city_->GetCitySaveFilePath(previousSavePath);
-    city_->SetCitySaveFilePath(savePath);
+    if (!copyTo) city_->SetCitySaveFilePath(savePath);   // a copy leaves the city, and the region's record of it, on the city's own file
 
     bool success = false;
     struct Report {   // (port) the session log's line for this save, on every way out
@@ -717,7 +717,6 @@ bool cSC4App::SaveCityTo(const cRZString& path, bool alternate, const cRZString*
         }
         if (tempPath.Strlen() != 0 && cRZFile::FileExists(tempPath)) cRZFile::Remove(tempPath);
         if (std::getenv("SC4_DEBUG")) std::printf("save: copy %s %s\n", copyTo->ToChar(), success ? "done" : "FAILED");
-        city_->SetCitySaveFilePath(previousSavePath);
         RegisterCityDBSegment(previousSavePath);
         return success;
     }
