@@ -43,7 +43,21 @@ out vec4 vColor;
 out vec2 vUv0, vUv1;
 // The game's viewport as an exact transform inside the full frame (x, y scale; x, y offset, applied in clip space).
 uniform vec4 uViewport;
+#ifdef PICTURE_BOUNDS
+// with anti-aliasing, for cutouts: the first coordinates of the triangle's three corners, the same at each of them (TrianglesWithCorners),
+// and from them the part of the texture that the triangle shows. The Vulkan driver does this in a geometry shader (picture_bounds.glsl);
+// some OpenGL drivers (Apple's) take far too long over every draw that has one.
+layout(location = 4) in vec2 aCorner0;
+layout(location = 5) in vec2 aCorner1;
+layout(location = 6) in vec2 aCorner2;
+flat out vec4 vBounds;
+vec2 corner(vec2 uv) { return (c.texMode & 1u) != 0u ? (c.texMat0 * vec4(uv, 0.0, 1.0)).xy : uv; }
+#endif
 void main() {
+#ifdef PICTURE_BOUNDS
+    vec2 c0 = corner(aCorner0), c1 = corner(aCorner1), c2 = corner(aCorner2);
+    vBounds = vec4(min(min(c0, c1), c2), max(max(c0, c1), c2));
+#endif
     vec4 eye = c.view * (c.world * vec4(aPos, 1.0));
     gl_Position = c.projection * eye;
     gl_Position.xy = gl_Position.xy * uViewport.xy + uViewport.zw * gl_Position.w;
@@ -56,20 +70,6 @@ void main() {
     else if ((c.texMode & 2u) != 0u) vUv1 = (c.texMat1 * vec4(vUv1, 0.0, 1.0)).xy;
 }
 )";
-
-// with anti-aliasing, for cutouts: each triangle's part of the texture (render/shaders/picture_bounds.glsl)
-const char* const kBoundsHeader = R"(
-layout(triangles) in;
-layout(triangle_strip, max_vertices = 3) out;
-in vec4 gColor[];
-in vec2 gUv0[], gUv1[];
-out vec4 vColor;
-out vec2 vUv0, vUv1;
-flat out vec4 vBounds;
-)";
-const char* const kBoundsBody =
-#include "picture_bounds_glsl.inc"
-    ;
 
 const char* const kFragmentShader = R"(
 in vec4 vColor;
@@ -193,6 +193,33 @@ struct ProgramKey {
     bool bounds;              // an anti-aliased cutout made of triangles: blends only inside each triangle's part of the texture
     bool operator<(const ProgramKey& o) const { return std::memcmp(this, &o, sizeof *this) < 0; }
 };
+
+// The draw's triangles one after the other, each with three vertices of its own that carry the first texture coordinates of all three
+// corners behind them (the vertex shader's aCorner0..2). uvOffset: of those coordinates in a vertex, -1 without any (the shader uses 0, 0).
+constexpr int kCornerBytes = 3 * 2 * sizeof(float);
+int TrianglesWithCorners(GLenum primitive, const std::uint8_t* vertices, int stride, int uvOffset, const std::uint16_t* indices, int count,
+                         std::vector<std::uint8_t>& out) {
+    const int triangles = count < 3 ? 0 : primitive == GL_TRIANGLES ? count / 3 : count - 2;
+    const std::size_t bytes = std::size_t(stride), whole = bytes + kCornerBytes;
+    out.resize(std::size_t(triangles) * 3 * whole);
+    std::uint8_t* to = out.data();
+    for (int t = 0; t < triangles; ++t) {
+        int at[3] = {t * 3, t * 3 + 1, t * 3 + 2};
+        if (primitive == GL_TRIANGLE_FAN) { at[0] = 0; at[1] = t + 1; at[2] = t + 2; }
+        else if (primitive == GL_TRIANGLE_STRIP) { at[0] = t + (t & 1); at[1] = t + 1 - (t & 1); at[2] = t + 2; }   // every other one turned, so all face the same way
+        const std::uint8_t* corner[3];
+        std::uint8_t uv[kCornerBytes] = {};
+        for (int i = 0; i < 3; ++i) {
+            corner[i] = vertices + bytes * std::size_t(indices ? indices[at[i]] : at[i]);
+            if (uvOffset >= 0) std::memcpy(uv + i * 8, corner[i] + uvOffset, 8);
+        }
+        for (int i = 0; i < 3; ++i, to += whole) {
+            std::memcpy(to, corner[i], bytes);
+            std::memcpy(to + bytes, uv, kCornerBytes);
+        }
+    }
+    return triangles * 3;
+}
 
 GLuint Compile(GLenum type, const std::string& source) {
     const GLuint s = glCreateShader(type);
@@ -379,6 +406,7 @@ struct cGLGDriver::Impl {
     ProgramKey lastKey{};
     GLuint lastProgram = 0;
     ProgramInfo* lastInfo = nullptr;
+    std::vector<std::uint8_t> scratchVertices;   // an anti-aliased cutout's triangles (TrianglesWithCorners)
     std::vector<std::uint16_t> scratchIndices;   // generated / rebased indices, reused draw to draw
     std::vector<std::uint32_t> scratchWide;
 
@@ -489,7 +517,9 @@ struct cGLGDriver::Impl {
             fbo = t.fbo;
             color = t.color;
             depth = t.depth;
-            return glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+            w = width;
+            h = height;
+            return true;
         }
         void Destroy() override {
             m->Dirty();
@@ -901,18 +931,15 @@ struct cGLGDriver::Impl {
                 defines += line;
             }
         }
-        const std::string vertexNames = k.bounds ? "#define vColor gColor\n#define vUv0 gUv0\n#define vUv1 gUv1\n" : "";
-        const std::string boundsIn = k.bounds ? "#define PICTURE_BOUNDS 1\nflat in vec4 vBounds;\n" : "";
-        const GLuint vs = Compile(GL_VERTEX_SHADER, defines + vertexNames + kStateBlock + kVertexShader);
-        const GLuint gs = k.bounds ? Compile(GL_GEOMETRY_SHADER, defines + kBoundsHeader + kBoundsBody) : 0;
+        if (k.bounds) defines += "#define PICTURE_BOUNDS 1\n";
+        const std::string boundsIn = k.bounds ? "flat in vec4 vBounds;\n" : "";
+        const GLuint vs = Compile(GL_VERTEX_SHADER, defines + kStateBlock + kVertexShader);
         const GLuint fs = Compile(GL_FRAGMENT_SHADER, defines + boundsIn + kStateBlock + kFragmentShader + (samples > 1 ? kMultisampleBody : "") + kFragmentMain);
         const GLuint p = glCreateProgram();
         glAttachShader(p, vs);
-        if (gs) glAttachShader(p, gs);
         glAttachShader(p, fs);
         glLinkProgram(p);
         glDeleteShader(vs);
-        if (gs) glDeleteShader(gs);
         glDeleteShader(fs);
         GLint ok = 0;
         glGetProgramiv(p, GL_LINK_STATUS, &ok);
@@ -1449,7 +1476,9 @@ void cGLGDriver::Encode(unsigned primitive, const std::uint8_t* vertices, int ve
     }
     key.samples = std::uint8_t(s.At().samples);
     key.mark = MarkOf(mirror_, key.on[0], key.ops[0]);
-    key.bounds = key.mark == kDrawCutout && key.samples > 1 && primitive >= GL_TRIANGLES && primitive <= GL_TRIANGLE_FAN;
+    dx7::MetalRenderState dc = s.recorder.Snapshot();
+    // (4: coordinates made from the position, a picture of its own and not a part of one)
+    key.bounds = key.mark == kDrawCutout && key.samples > 1 && primitive >= GL_TRIANGLES && primitive <= GL_TRIANGLE_FAN && !(dc.texMode & 4u);
     if (s.lastProgram == 0 || std::memcmp(&key, &s.lastKey, sizeof key) != 0) {
         s.lastProgram = s.Program(key);
         s.lastInfo = &s.programInfo[s.lastProgram];
@@ -1469,7 +1498,6 @@ void cGLGDriver::Encode(unsigned primitive, const std::uint8_t* vertices, int ve
         info.viewportSet = true;
     }
 
-    dx7::MetalRenderState dc = s.recorder.Snapshot();
     dc.stride = static_cast<std::uint32_t>(s.stride);
     dc.alphaRef = AlphaRefByte(mirror_.alphaRef);
     if (Debug().red) dc.texMode |= 0x100u;
@@ -1481,33 +1509,48 @@ void cGLGDriver::Encode(unsigned primitive, const std::uint8_t* vertices, int ve
         h.state = dc;
     }
 
-    const std::size_t vertexAt = s.vertexRing.Append(vertices, std::size_t(vertexCount) * std::size_t(s.stride), std::size_t(s.stride));
+    int stride = s.stride;
+    if (key.bounds) {
+        vertexCount = TrianglesWithCorners(primitive, vertices, s.stride, s.stride >= 24 ? 16 : s.stride == 20 ? 12 : -1, indices,
+                                           indices ? indexCount : vertexCount, s.scratchVertices);
+        if (vertexCount == 0) return;
+        vertices = s.scratchVertices.data();
+        indices = nullptr;
+        primitive = GL_TRIANGLES;
+        stride += kCornerBytes;
+    }
+    const std::size_t vertexAt = s.vertexRing.Append(vertices, std::size_t(vertexCount) * std::size_t(stride), std::size_t(stride));
     if (vertexAt == SIZE_MAX) { Unsupported("draw larger than a quarter of the vertex ring"); return; }
-    const GLint firstVertex = GLint(vertexAt / std::size_t(s.stride));
+    const GLint firstVertex = GLint(vertexAt / std::size_t(stride));
 
     // V3F, C4UB, then one or two T2F sets (the Metal shader reads the same bytes by stride). V3F_T2F has no colour: the
     // vertices are white, as Direct3D lights a vertex without a diffuse component, and its T2F follows the position. The
     // pointers are relative to the ring's start; each draw starts at its own first vertex.
-    if (h.format != s.format || h.stride != s.stride) {
+    if (h.format != s.format || h.stride != stride) {
         glEnableVertexAttribArray(0);
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, s.stride, reinterpret_cast<const void*>(0));
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<const void*>(0));
         if (s.format == vf::V3F_T2F) {
             glDisableVertexAttribArray(1);
             glVertexAttrib4f(1, 1, 1, 1, 1);
             glEnableVertexAttribArray(2);
-            glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, s.stride, reinterpret_cast<const void*>(12));
+            glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<const void*>(12));
             glDisableVertexAttribArray(3);
             glVertexAttrib2f(3, 0, 0);
         } else {
             glEnableVertexAttribArray(1);
-            glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, s.stride, reinterpret_cast<const void*>(12));
-            if (s.stride >= 24) { glEnableVertexAttribArray(2); glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, s.stride, reinterpret_cast<const void*>(16)); }
+            glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, stride, reinterpret_cast<const void*>(12));
+            if (s.stride >= 24) { glEnableVertexAttribArray(2); glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<const void*>(16)); }
             else { glDisableVertexAttribArray(2); glVertexAttrib2f(2, 0, 0); }
-            if (s.stride >= 32) { glEnableVertexAttribArray(3); glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, s.stride, reinterpret_cast<const void*>(24)); }
+            if (s.stride >= 32) { glEnableVertexAttribArray(3); glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<const void*>(24)); }
             else { glDisableVertexAttribArray(3); glVertexAttrib2f(3, 0, 0); }
         }
+        for (GLuint i = 0; i < 3; ++i) {
+            if (!key.bounds) { glDisableVertexAttribArray(4 + i); continue; }
+            glEnableVertexAttribArray(4 + i);
+            glVertexAttribPointer(4 + i, 2, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<const void*>(std::uintptr_t(s.stride) + i * 8));
+        }
         h.format = s.format;
-        h.stride = s.stride;
+        h.stride = stride;
     }
 
     for (int st = 0; st < 2; ++st) {
