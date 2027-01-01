@@ -468,6 +468,7 @@ struct cGLGDriver::Impl {
         Impl* m;
         GLuint fbo = 0, color = 0, depth = 0;
         std::uint32_t w = 0, h = 0;
+        std::uint32_t wantedW = 0, wantedH = 0;   // the size last asked for, kept when there was no memory for it
         explicit Store(Impl* impl) : m(impl) {}
         bool Create(std::uint32_t width, std::uint32_t height) override {
             if (width == 0 || height == 0) return false;
@@ -475,10 +476,16 @@ struct cGLGDriver::Impl {
         }
         bool CreatePixels(std::uint32_t width, std::uint32_t height) {
             Destroy();
-            w = width;
-            h = height;
+            wantedW = width;
+            wantedH = height;
             Target t{0, 0, 0, m->sceneSamples};
-            m->MakeTarget(w, h, t);
+            m->MakeTarget(width, height, t);
+            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {   // no memory for it: there is no store
+                m->DeleteTarget(t);
+                for (int i = 0; i < 16 && glGetError() != GL_NO_ERROR; ++i) {}   // or the next new texture would be taken for a failed one
+                glBindFramebuffer(GL_FRAMEBUFFER, m->At().fbo);
+                return false;
+            }
             fbo = t.fbo;
             color = t.color;
             depth = t.depth;
@@ -1095,9 +1102,7 @@ bool cGLGDriver::ApplyAntiAliasing() {
     if (m.contextGone) return false;
     const int wanted = m.UsableSamples(CurrentAntiAliasing());
     if (wanted == m.asked) return false;
-    const bool store = m.store.Exists();
-    const std::uint32_t storeWidth = m.store.w, storeHeight = m.store.h;
-    if (store) m.store.Destroy();
+    if (m.store.Exists()) m.store.Destroy();
     m.Dirty();
     for (auto it = m.programs.begin(); it != m.programs.end();) {   // the scene's programs hold its sample positions
         if (it->first.samples <= 1) { ++it; continue; }
@@ -1110,7 +1115,7 @@ bool cGLGDriver::ApplyAntiAliasing() {
     m.effects.Reset();
     m.sceneSamples = m.asked = wanted;
     m.MakeScene();
-    if (store) m.store.CreatePixels(storeWidth, storeHeight);
+    if (m.store.wantedW) m.store.CreatePixels(m.store.wantedW, m.store.wantedH);   // also one that could not be made before
     glBindFramebuffer(GL_FRAMEBUFFER, m.frame.fbo);
     return true;
 }
