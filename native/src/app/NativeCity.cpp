@@ -192,6 +192,7 @@ struct CityHost final : sc4::ICityHost {
         out.clear();
         cGZCheatCodeManager* cheats = native::GameCheatCodeManager();
         std::uint32_t size = 0;
+        if (cheats) cheats->ClearCheatCodeHistory();   // the codes typed are not kept in the city (Windows 0x0045ca27)
         if (!cheats || !cheats->GetCheatCodeSaveData(nullptr, size) || size == 0) return;
         out.resize(size);
         cheats->GetCheatCodeSaveData(out.data(), size);
@@ -230,6 +231,8 @@ struct CityHost final : sc4::ICityHost {
         if (g_cityCheats.city != city) return;
         RemoveGameCheatListener(static_cast<cIGZMessageTarget2*>(&g_cityCheats), 0);
         g_cityCheats.city = nullptr;
+        UnregisterGameCheat(0xea73fcc2);
+        UnregisterGameCheat(0xea73fcd8);
     }
     void RegisterCityCommands(sc4::cSC4City* city) override {
         g_cityCommands.city = city;

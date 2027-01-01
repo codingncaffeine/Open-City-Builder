@@ -370,7 +370,6 @@ bool cSC4City::Init() {
 
 bool cSC4City::Shutdown() {
     if (!initialized_) return true;
-    host_->StopListeningToCheats(this);
     host_->OnCityShuttingDown();
     for (CityComponent id : kShutdownOrder) {
         auto& slot = components_[static_cast<std::size_t>(id)];
@@ -382,7 +381,9 @@ bool cSC4City::Shutdown() {
         slot = nullptr;
     }
     host_->OnCityComponentsShutDown();
+    host_->StopListeningToCheats(this);
     host_->UnregisterCityCommands(this);
+    host_->PumpMessageServer2();   // what the last components posted (Windows 0x0045ba56)
     initialized_ = false;
     return true;
 }
