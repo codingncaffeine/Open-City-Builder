@@ -31,7 +31,7 @@ int main() {
     CHECK(version.GetModuleVersion(std::uint32_t(3)) == 0xffffffffu);
     CHECK(version.GetCPUSpeed() == 2800 && version.GetCPUFlags() == 0 && !version.GetCPUName(s));
     std::uint32_t total = 0, available = 0;
-    CHECK(version.GetSystemMemory(total, available) && total == 8192 && available == 1004);   // rounded up to a multiple of 4
+    CHECK(version.GetSystemMemory(total, available) && total == 2048 && available == 1004);   // rounded up to a multiple of 4, at most 2 GB
     platform::FixedStepState().on = true;   // a counted run: always the same, with or without the platform's figure
     CHECK(version.GetSystemMemory(total, available) && total == 2048 && available == 2048);
     platform::FixedStepState().on = false;
