@@ -189,7 +189,7 @@ public:
     }
     static bool CellIsWater(int x, int z) {
         sc4::cSTETerrain* t = Terrain();
-        return t && t->IsWaterVertex(x, z) && t->IsWaterVertex(x + 1, z) && t->IsWaterVertex(x, z + 1) && t->IsWaterVertex(x + 1, z + 1);
+        return t && x >= 0 && z >= 0 && t->CellHasWater(static_cast<std::uint32_t>(x), static_cast<std::uint32_t>(z));   // water at any corner
     }
 };
 

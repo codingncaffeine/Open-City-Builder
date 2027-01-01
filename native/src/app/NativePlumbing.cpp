@@ -94,11 +94,10 @@ public:
         if (occupants->GetOccupantsByStandardCityCells(held_, cell, cell, type, 0xffffffffu))
             for (cISC4Occupant* occupant : held_) out.push_back(occupant);   // borrowed until the next query
     }
-    // The zone tools' test (all four corners of the cell under water).
+    // Water at any corner of the cell (terrain vslot 0x88).
     bool IsWaterCell(int x, int z) override {
         cSTETerrain* t = Terrain();
-        return t && t->IsWaterVertex(std::uint32_t(x), std::uint32_t(z)) && t->IsWaterVertex(std::uint32_t(x + 1), std::uint32_t(z)) &&
-               t->IsWaterVertex(std::uint32_t(x), std::uint32_t(z + 1)) && t->IsWaterVertex(std::uint32_t(x + 1), std::uint32_t(z + 1));
+        return t && x >= 0 && z >= 0 && t->CellHasWater(std::uint32_t(x), std::uint32_t(z));
     }
     void RedisplayTerrain(int lowX, int lowZ, int highX, int highZ) override {
         if (cSTETerrain* t = Terrain()) t->RedisplayTerrain(false, false, TerrainPointI{lowX, lowZ}, TerrainPointI{highX, highZ}, 0);

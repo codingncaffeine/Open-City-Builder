@@ -193,9 +193,9 @@ struct FakeLotDeveloper : IZoneDeveloperLotDeveloperApi {
 };
 
 struct FakeGrid : IZoneDeveloperGridApi {
-    int tractSize = 2;
+    int tractShift = 1;
     std::map<std::pair<int, int>, std::int16_t> values;
-    int TractSize() const override { return tractSize; }
+    int TractShift() const override { return tractShift; }
     std::int16_t TractValue(int x, int z) const override {
         auto it = values.find({x, z});
         return it != values.end() ? it->second : 0;
@@ -1670,7 +1670,7 @@ void TestDetermineLotSizeWithDeveloper() {
     medium.demand.value = 7.0f;
     medium.listsValid = true;
     medium.growthList.push_back({0, 0, 5});
-    medium.grid.tractSize = 2;
+    medium.grid.tractShift = 1;
     medium.grid.values[{0, 0}] = 30;
     host.buildingDevelopment.developers[0x1010] = &low;
     host.buildingDevelopment.developers[0x1020] = &medium;

@@ -368,12 +368,12 @@ struct CrimeApi final : IGrowthCrimeApi {   // crime simulator vslot 0x1c GetCri
     }
 } g_crime;
 
-// One demand channel: vslot 0x40 / 0x88 of cSC4Demand.
+// One demand channel: cSC4Demand.
 struct DemandChannel final : IGrowthDemandApi {
     cSC4Demand* demand = nullptr;
     float GetValue() const override { return demand ? demand->QuerySupplyValue() : 0.0f; }
     float GetActiveValue() const override { return demand ? demand->QueryActiveDemandValue() : 0.0f; }
-    void AddToSupply(float amount) override { if (demand) demand->AddToSupplyValue(amount); }
+    void AddToDemand(float amount) override { if (demand) demand->AddToDemandValue(amount); }
 };
 struct DemandSimulatorApi final : IGrowthDemandSimulatorApi {
     std::map<std::uint32_t, DemandChannel> channels;

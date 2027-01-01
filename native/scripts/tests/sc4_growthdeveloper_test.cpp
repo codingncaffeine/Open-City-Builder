@@ -230,7 +230,7 @@ struct FakeDemand final : IGrowthDemandApi {
     void AddRef() override { ++refs; }
     void Release() override { --refs; }
     float GetValue() const override { return value; }
-    void AddToSupply(float amount) override {
+    void AddToDemand(float amount) override {
         supplyCalls.push_back(amount);
         supply += amount;
     }
