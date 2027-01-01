@@ -39,6 +39,7 @@
 #include "sc4/cSC4City.h"
 #include "sc4/cSC4ZoneManager.h"
 #include "sc4/cSTETerrain.h"
+#include "sc4/cSTETerrainView3D.h"
 #include "sc4/BudgetSimulator.h"
 #include "s3d/ModelInstance.h"
 #include "sc4/FireProtectionSimulator.h"
@@ -67,6 +68,7 @@
 #include "gz/cGZPersistResourceKey.h"
 
 namespace native {
+extern sc4::cSTETerrainView3D* g_terrainView;   // app/NativeTerrainView.cpp
 namespace {
 using namespace sc4;
 
@@ -307,10 +309,6 @@ cISC4OccupantManager* Occupants() {
     manager->Release();
     return manager;
 }
-bool CellIsWater(int x, int z) {
-    cSTETerrain* t = TerrainOf();
-    return t && t->IsWaterVertex(x, z) && t->IsWaterVertex(x + 1, z) && t->IsWaterVertex(x, z + 1) && t->IsWaterVertex(x + 1, z + 1);
-}
 // The building exemplar of a building type (borrowed for the call).
 template <class F> bool WithBuildingExemplar(std::uint32_t type, F&& fn) {
     cGZPersistResourceKey key{};
@@ -414,14 +412,11 @@ private:
     std::uint32_t lastBuilding_ = 0, lastLot_ = 0;
 } g_viewAdapter;
 
-struct TerrainQuery final : IPlaceLotTerrainQuery {
-    bool IsWater(float x, float z) override { return CellIsWater(static_cast<int>(x / 16.0f), static_cast<int>(z / 16.0f)); }
-} g_terrainQuery;
 struct Terrain final : IPlaceLotTerrain {
     float CellSize() override { return 16.0f; }
     int CellCountX() override { cSC4City* c = HostCity(); return c ? c->CellCountX() : 0; }
     int CellCountZ() override { cSC4City* c = HostCity(); return c ? c->CellCountZ() : 0; }
-    IPlaceLotTerrainQuery* Query() override { return &g_terrainQuery; }
+    bool GridShown() override { return g_terrainView && g_terrainView->GetDisplayGridFlag(); }
 } g_terrain;
 
 // The traffic network map's cell: the network occupant on the cell that carries one of the asked flags.
